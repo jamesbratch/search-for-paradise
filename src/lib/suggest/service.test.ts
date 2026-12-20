@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AiError, type AiProvider } from "../ai";
+import { placeEntries } from "../place-index";
+import type { SuggestRequest } from "./options";
+import { cacheKey, createSuggestionService } from "./service";
+
+const REQUEST: SuggestRequest = {
+  countryCode: "TH",
+  startDate: "2027-11-03",
+  endDate: "2027-11-24",
+  interests: ["beaches", "diving"],
+  pace: "balanced",
+};
+const GOOD = {
+  options: [
+    {
+      title: "Andaman islands",
+      summary: "Beaches and reefs.",
+      seasonNote: null,
+      stops: [
+        { placeId: "phuket", nights: 7, reason: "Easy start." },
+        { placeId: "koh-phi-phi", nights: 7, reason: "Reefs." },
+        { placeId: "koh-lanta", nights: 7, reason: "Quiet beaches." },
+      ],
+    },
+  ],
+};
+
+let suggestRoutes: ReturnType<typeof vi.fn<AiProvider["suggestRoutes"]>>;
+const service = (dailyCap = 200, provider: AiProvider | null = { label: "Test AI", suggestRoutes }) =>
+  createSuggestionService({ getProvider: () => provider, entries: placeEntries, dailyCap });
+
+beforeEach(() => {
+  suggestRoutes = vi.fn<AiProvider["suggestRoutes"]>().mockResolvedValue(GOOD);
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("suggestion service", () => {
+  it("returns checked routes with their places", async () => {
+    const result = await service()(REQUEST, "ip");
+    expect(result).toMatchObject({ ok: true, generatedBy: "Test AI" });
+    if (!result.ok) return;
+    expect(result.options[0].stops.map((s) => [s.place.name, s.nights])).toEqual([
+      ["Phuket", 7], ["Koh Phi Phi", 7], ["Koh Lanta", 7],
+    ]);
+  });
+
+  it("sends only the country, month, nights, interests and pace", async () => {
+    await service()(REQUEST, "ip");
+    const { prompt, instructions, responseSchema } = suggestRoutes.mock.calls[0][0];
+    const sent = JSON.parse(prompt);
+    expect(Object.keys(sent)).toEqual(["country", "month", "nights", "interests", "pace", "candidates"]);
+    expect(sent).toMatchObject({
+      country: "Thailand", month: "November 2027", nights: 21,
+      interests: ["Beaches", "Diving & snorkelling"], pace: "Balanced",
+    });
+    expect(sent.candidates).toHaveLength(80);
+    expect(instructions).toContain("add up to exactly 21");
+    expect(instructions).toContain("3 to 4 stops");
+    expect(JSON.stringify(responseSchema)).toContain('"minItems":3');
+  });
+
+  it("asks a relaxed pace for 2 to 3 stops, and never more stops than nights", async () => {
+    await service()({ ...REQUEST, pace: "relaxed" }, "ip");
+    await service()({ ...REQUEST, pace: "packed", endDate: "2027-11-06" }, "ip");
+    expect(suggestRoutes.mock.calls[0][0].instructions).toContain("2 to 3 stops");
+    expect(suggestRoutes.mock.calls[1][0].instructions).toContain("3 to 3 stops");
+  });
+
+  it("caches the same request for 24 hours, for any dates in the same month", async () => {
+    const suggest = service();
+    const now = Date.parse("2027-01-01T00:00:00Z");
+    await suggest(REQUEST, "ip", now);
+    await suggest({ ...REQUEST, startDate: "2027-11-05", endDate: "2027-11-26", interests: ["diving", "beaches"] }, "ip", now);
+    expect(suggestRoutes).toHaveBeenCalledTimes(1);
+
+    await suggest({ ...REQUEST, pace: "packed" }, "ip", now);
+    expect(suggestRoutes).toHaveBeenCalledTimes(2);
+
+    await suggest(REQUEST, "ip2", now + 24 * 3600_000 + 1);
+    expect(suggestRoutes).toHaveBeenCalledTimes(3);
+  });
+
+  it("makes one AI call for the same request at the same time", async () => {
+    const suggest = service();
+    await Promise.all([suggest(REQUEST, "a"), suggest(REQUEST, "b")]);
+    expect(suggestRoutes).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not cache failures", async () => {
+    suggestRoutes.mockRejectedValueOnce(new AiError("failed", "500"));
+    const suggest = service();
+    expect(await suggest(REQUEST, "ip")).toEqual({ ok: false, error: "failed" });
+    expect((await suggest(REQUEST, "ip")).ok).toBe(true);
+  });
+
+  it("allows 5 requests a minute per address", async () => {
+    const suggest = service();
+    const now = Date.parse("2027-01-01T00:00:00Z");
+    for (let i = 0; i < 5; i++) expect((await suggest(REQUEST, "ip", now)).ok).toBe(true);
+    expect(await suggest(REQUEST, "ip", now)).toEqual({ ok: false, error: "busy" });
+    expect((await suggest(REQUEST, "other", now)).ok).toBe(true);
+    expect((await suggest(REQUEST, "ip", now + 60_000)).ok).toBe(true);
+  });
+
+  it("allows 30 requests a day per address", async () => {
+    const suggest = service();
+    const start = Date.parse("2027-01-01T00:00:00Z");
+    for (let i = 0; i < 30; i++) {
+      expect((await suggest(REQUEST, "ip", start + i * 61_000)).ok).toBe(true);
+    }
+    expect(await suggest(REQUEST, "ip", start + 31 * 61_000)).toEqual({ ok: false, error: "busy" });
+    expect((await suggest(REQUEST, "ip", start + 24 * 3600_000)).ok).toBe(true);
+  });
+
+  it("stops calling the AI at the daily cap for everyone", async () => {
+    const suggest = service(2);
+    const now = Date.parse("2027-01-01T00:00:00Z");
+    expect((await suggest(REQUEST, "a", now)).ok).toBe(true);
+    expect((await suggest({ ...REQUEST, pace: "packed" }, "b", now)).ok).toBe(true);
+    expect(await suggest({ ...REQUEST, pace: "relaxed" }, "c", now)).toEqual({ ok: false, error: "busy" });
+    // Cached answers cost nothing, so they are still given.
+    expect((await suggest(REQUEST, "d", now)).ok).toBe(true);
+    expect(suggestRoutes).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the AI's rate limit as busy", async () => {
+    suggestRoutes.mockRejectedValueOnce(new AiError("busy", "429"));
+    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "busy" });
+  });
+
+  it("reports no options when nothing survives checking", async () => {
+    suggestRoutes.mockResolvedValueOnce({ options: [{ title: "x", stops: [{ placeId: "atlantis", nights: 21 }] }] });
+    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "no-options" });
+  });
+
+  it("does not call the AI where there are too few places", async () => {
+    expect(await service()({ ...REQUEST, countryCode: "SG" }, "ip")).toEqual({ ok: false, error: "too-few-places" });
+    expect(suggestRoutes).not.toHaveBeenCalled();
+  });
+
+  it("fails without a configured provider", async () => {
+    expect(await service(200, null)(REQUEST, "ip")).toEqual({ ok: false, error: "failed" });
+  });
+
+  it("builds one cache key per country, month, nights, interests and pace", () => {
+    expect(cacheKey(REQUEST, 21)).toBe("TH|2027-11|21|beaches+diving|balanced");
+  });
+});

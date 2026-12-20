@@ -62,19 +62,41 @@ export function splitNights(
   totalNights: number,
   stopCount: number,
 ): SplitResult {
-  if (stopCount < 1) return { ok: false, error: "no-stops" };
-  if (stopCount > totalNights) {
+  return splitNightsByWeight(totalNights, Array(stopCount).fill(1));
+}
+
+/**
+ * Splits nights in proportion to the weights, each stop getting at least one.
+ * Rounding goes to the largest remainders, and to the earliest stops in a tie.
+ */
+export function splitNightsByWeight(
+  totalNights: number,
+  weights: number[],
+): SplitResult {
+  if (weights.length < 1) return { ok: false, error: "no-stops" };
+  if (weights.length > totalNights) {
     return { ok: false, error: "more-stops-than-nights" };
   }
-  const base = Math.floor(totalNights / stopCount);
-  const remainder = totalNights % stopCount;
-  return {
-    ok: true,
-    nights: Array.from(
-      { length: stopCount },
-      (_, i) => base + (i < remainder ? 1 : 0),
-    ),
-  };
+  const usable = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 1));
+  const sum = usable.reduce((a, b) => a + b, 0);
+  const shares = usable.map((w) => (w / sum) * totalNights);
+  const nights = shares.map((share) => Math.max(1, Math.floor(share)));
+  const byRemainder = shares
+    .map((share, index) => ({ index, remainder: share - Math.floor(share) }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+
+  let missing = totalNights - nights.reduce((a, b) => a + b, 0);
+  for (let i = 0; missing > 0; i = (i + 1) % byRemainder.length) {
+    nights[byRemainder[i].index]++;
+    missing--;
+  }
+  // Too many only when minimums of 1 were added: take from the largest stays.
+  while (missing < 0) {
+    const largest = nights.indexOf(Math.max(...nights));
+    nights[largest]--;
+    missing++;
+  }
+  return { ok: true, nights };
 }
 
 export type StopDates = { checkIn: string; checkOut: string };

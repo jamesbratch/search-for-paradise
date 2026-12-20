@@ -2,7 +2,8 @@
 
 Mobile-first island-hopping trip planner for Southeast Asia. So far: pick dates and
 search for places at `/`, then adjust the route, order and nights on a map at `/trip`,
-and see each stop's hotels with live Agoda prices at `/trip/hotels`.
+and see each stop's hotels with live Agoda prices at `/trip/hotels`. Typing a country
+in search offers AI route suggestions at `/suggest`.
 
 The trip lives only in the URL, so a refresh keeps it:
 `/trip?start=2027-11-03&end=2027-11-17&stops=agoda-9395:5,koh-lanta:5,area-ubud:4&adults=2&currency=USD`
@@ -64,3 +65,27 @@ Before going live:
 - The 15-minute price cache and the limit of 30 requests a minute per address are held
   in memory: each server instance has its own, and a restart clears them.
 - The rate limit trusts `x-forwarded-for`, so run the app behind a proxy that sets it.
+
+## AI route suggestions
+
+Searching for a country ("thai", "philippines") offers "Get suggestions for …". The
+`/suggest` form sends only the country, dates, interests and pace to
+`POST /api/suggest`; adults and currency stay in the browser.
+
+The server sends the AI a list of up to 80 places in that country (full guides, areas,
+and Agoda places with at least 50 hotels) and asks for 2–3 routes as JSON. It never
+trusts the reply (`src/lib/suggest/validate.ts`): unknown or repeated places are
+dropped, nights are rescaled to the trip length, and any text mentioning prices or
+travel times is removed. Answers are cached for 24 hours per country, month, length,
+interests and pace.
+
+Set `GEMINI_API_KEY` in `.env.local`. Optional: `AI_PROVIDER` (default `gemini`),
+`GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `SUGGEST_DAILY_CAP` (AI calls a
+day for everyone, default 200). Each address may make 5 requests a minute and 30 a day.
+Like the price cache, these counts are held in memory per server instance.
+
+To add another provider, write a file like `src/lib/ai/gemini.ts` that implements
+`AiProvider` and list it in `src/lib/ai/index.ts`.
+
+On Gemini's free tier, Google may use the prompts to improve its products. The prompts
+hold nothing personal, but use a paid tier if that matters.

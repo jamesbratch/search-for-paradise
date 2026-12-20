@@ -54,7 +54,8 @@ export default function RouteMap({
   /** Pixels at the bottom of the map hidden behind the mobile sheet. */
   coveredHeight: number;
   showNames: boolean;
-  onAdd: (placeId: string) => void;
+  /** Without it, the map shows only the route, with no pins to add places. */
+  onAdd?: (placeId: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -106,9 +107,9 @@ export default function RouteMap({
 
     const markers = [
       ...fullGuidePlaces
-        .filter((place) => !stops.some((s) => s.id === place.id))
+        .filter((place) => onAdd && !stops.some((s) => s.id === place.id))
         .map((place) =>
-          addMarker(place, createAddPin(place.name, () => onAdd(place.id))),
+          addMarker(place, createAddPin(place.name, () => onAdd?.(place.id))),
         ),
       ...stops.map((place, index) =>
         addMarker(place, createStopPin(place.name, index + 1)),

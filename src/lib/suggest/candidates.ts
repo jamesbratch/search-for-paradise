@@ -1,0 +1,62 @@
+// SERVER ONLY: built from the full place list.
+
+import { distanceKm } from "../geo";
+import type { SearchEntry } from "../place-search";
+import type { CountryCode, Place } from "../types";
+
+export const MAX_CANDIDATES = 80;
+export const MIN_CANDIDATE_HOTELS = 50;
+/** The places other candidates are described as being near. */
+const HUBS = 12;
+const NEAR_KM = 150;
+
+/** One place the AI may choose from. */
+export type Candidate = { id: string; name: string; region: string; hotelCount: number };
+
+const cityIdOf = (place: Place) =>
+  place.kind === "area" ? place.parentAgodaCityId : place.agodaCityId;
+
+/**
+ * The places in a country that the AI may suggest: every full guide and area, then
+ * Agoda places with at least 50 hotels, most hotels first, at most 80.
+ */
+export function buildCandidates(
+  countryCode: CountryCode,
+  entries: SearchEntry[],
+): Candidate[] {
+  const inCountry = entries.filter((e) => e.place.countryCode === countryCode);
+  const rank = (e: SearchEntry) =>
+    e.place.kind === "curated" ? 0 : e.place.kind === "area" ? 1 : 2;
+  const chosen = inCountry
+    .filter((e) => e.place.kind !== "agoda" || e.hotelCount >= MIN_CANDIDATE_HOTELS)
+    .sort((a, b) => rank(a) - rank(b) || b.hotelCount - a.hotelCount)
+    .slice(0, MAX_CANDIDATES);
+
+  const cities = inCountry.filter((e) => e.place.kind !== "area");
+  const hubs = cities
+    .toSorted((a, b) => b.hotelCount - a.hotelCount)
+    .slice(0, HUBS)
+    .map((e) => e.place);
+  const cityName = new Map(cities.map((e) => [cityIdOf(e.place), e.place.name]));
+
+  function region(place: Place): string {
+    if (place.kind === "area") {
+      const parent = cityName.get(place.parentAgodaCityId);
+      if (parent) return `area within ${parent}`;
+    }
+    const nearest = hubs
+      .filter((hub) => hub.id !== place.id)
+      .map((hub) => ({ hub, km: distanceKm(place, hub) }))
+      .sort((a, b) => a.km - b.km)[0];
+    return nearest && nearest.km <= NEAR_KM
+      ? `near ${nearest.hub.name}`
+      : `${place.lat.toFixed(1)}, ${place.lng.toFixed(1)}`;
+  }
+
+  return chosen.map(({ place, hotelCount }) => ({
+    id: place.id,
+    name: place.name,
+    region: region(place),
+    hotelCount,
+  }));
+}

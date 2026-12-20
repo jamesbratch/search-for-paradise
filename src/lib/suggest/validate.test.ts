@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { hasPriceOrDuration, validateSuggestions } from "./validate";
+
+const placeIds = new Set(["a", "b", "c", "d"]);
+const check = (raw: unknown, nights = 10) => validateSuggestions(raw, { placeIds, nights });
+
+const option = (stops: [string, number][], extra = {}) => ({
+  title: "Beaches and reefs",
+  summary: "Sand and snorkelling.",
+  seasonNote: "Dry season, calm seas.",
+  stops: stops.map(([placeId, nights]) => ({ placeId, nights, reason: "Good beaches." })),
+  ...extra,
+});
+
+describe("validateSuggestions", () => {
+  it("keeps a good option as it is", () => {
+    const { options, corrections } = check({ options: [option([["a", 4], ["b", 6]])] });
+    expect(options).toEqual([option([["a", 4], ["b", 6]])]);
+    expect(corrections).toEqual([]);
+  });
+
+  it("drops unknown and repeated places, then rescales the nights", () => {
+    const { options, corrections } = check({
+      options: [option([["a", 3], ["atlantis", 4], ["b", 3], ["a", 2]])],
+    });
+    expect(options[0].stops.map((s) => [s.placeId, s.nights])).toEqual([["a", 5], ["b", 5]]);
+    expect(corrections.map((c) => c.change)).toEqual([
+      'dropped stop: unknown placeId "atlantis"',
+      "dropped stop: a repeated",
+      "nights rescaled from [3,3] to [5,5]",
+    ]);
+  });
+
+  it("keeps relative weights when rescaling, with at least one night each", () => {
+    const stops = (raw: [string, number][], nights: number) =>
+      check({ options: [option(raw)] }, nights).options[0].stops.map((s) => s.nights);
+    expect(stops([["a", 2], ["b", 4], ["c", 6]], 6)).toEqual([1, 2, 3]);
+    expect(stops([["a", 1], ["b", 20]], 4)).toEqual([1, 3]);
+    expect(stops([["a", 0], ["b", 2.5], ["c", -1]], 9)).toEqual([2, 5, 2]);
+  });
+
+  it("drops options with fewer than 2 valid stops, and repeats", () => {
+    const { options } = check({
+      options: [
+        option([["a", 5], ["nowhere", 5]]),
+        option([["c", 5], ["d", 5]]),
+        option([["c", 3], ["d", 7]], { title: "Same route" }),
+      ],
+    });
+    expect(options.map((o) => o.stops.map((s) => s.placeId))).toEqual([["c", "d"]]);
+  });
+
+  it("drops stops beyond the number of nights or six", () => {
+    const { options } = check({ options: [option([["a", 1], ["b", 1], ["c", 1], ["d", 1]])] }, 3);
+    expect(options[0].stops.map((s) => s.placeId)).toEqual(["a", "b", "c"]);
+  });
+
+  it("removes text that mentions prices or travel times", () => {
+    const raw = option([["a", 5], ["b", 5]], {
+      title: "Islands from $30 a night",
+      summary: "Rooms around 1,500 THB.",
+      seasonNote: "Ferries take 2 hours in rough seas.",
+    });
+    raw.stops[0].reason = "Just 45 min by boat from the pier.";
+    const { options, corrections } = check({ options: [raw] });
+    expect(options[0]).toMatchObject({
+      title: "Route option 1",
+      summary: "",
+      seasonNote: null,
+      stops: [{ reason: "" }, { reason: "Good beaches." }],
+    });
+    expect(corrections.map((c) => c.change)).toContain("reason 1 removed: price or travel time");
+  });
+
+  it("shortens text that is too long", () => {
+    const { options } = check({ options: [option([["a", 5], ["b", 5]], { title: "word ".repeat(30) })] });
+    expect(options[0].title.length).toBeLessThanOrEqual(60);
+    expect(options[0].title.endsWith("…")).toBe(true);
+  });
+
+  it.each([
+    ["nothing", null],
+    ["no options", {}],
+    ["options that are not routes", { options: ["x", 3, { stops: "a" }] }],
+    ["only unknown places", { options: [option([["x", 5], ["y", 5]])] }],
+  ])("returns no options for %s", (_, raw) => {
+    expect(check(raw).options).toEqual([]);
+  });
+
+  it("keeps at most three options", () => {
+    const routes: [string, number][][] = [
+      [["a", 5], ["b", 5]], [["b", 5], ["c", 5]], [["c", 5], ["d", 5]], [["d", 5], ["a", 5]],
+    ];
+    expect(check({ options: routes.map((r) => option(r)) }).options).toHaveLength(3);
+  });
+});
+
+describe("hasPriceOrDuration", () => {
+  it.each([
+    "From $40", "£25 a night", "Rooms from €30", "฿900", "₱1500 tours", "Rp 200.000",
+    "500,000 VND", "1200 THB", "PHP 2000", "IDR 1m", "USD 30", "3h ferry", "2 hrs away",
+    "a 90-minute ride", "45 min", "two hours by speedboat", "half an hour away",
+    "1 day by bus", "two days by ferry",
+  ])("rejects %s", (text) => {
+    expect(hasPriceOrDuration(text)).toBe(true);
+  });
+
+  it.each([
+    "Spend 3 nights diving", "Great for 5 days of beaches", "Phi Phi has two viewpoints",
+    "Hike Mount Batur at dawn", "Philippine food", "Thai cooking classes", "Ho Chi Minh City",
+    "Top 10 reefs", "Dry season with calm seas",
+  ])("accepts %s", (text) => {
+    expect(hasPriceOrDuration(text)).toBe(false);
+  });
+});

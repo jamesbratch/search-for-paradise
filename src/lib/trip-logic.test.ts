@@ -13,6 +13,7 @@ import {
   nightsStatus,
   removeStop,
   splitNights,
+  splitNightsByWeight,
   stopDates,
   suggestOrder,
 } from "./trip-logic";
@@ -277,5 +278,29 @@ describe("editing stops", () => {
     expect(assignedNights(changeNights(stops, "phuket", 1))).toBe(15);
     expect(changeNights(stops, "phuket", -99)[0].nights).toBe(1);
     expect(changeNights(stops, "phuket", 99)[0].nights).toBe(60);
+  });
+});
+
+describe("splitNightsByWeight", () => {
+  it.each([
+    [10, [1, 1, 1], [4, 3, 3]],
+    [6, [2, 4, 6], [1, 2, 3]],
+    [4, [1, 20], [1, 3]],
+    [5, [1, 1, 100], [1, 1, 3]],
+    [21, [3, 3, 1], [9, 9, 3]],
+  ])("splits %s nights by %j", (total, weights, nights) => {
+    expect(splitNightsByWeight(total, weights)).toEqual({ ok: true, nights });
+  });
+
+  it("matches splitNights for equal weights", () => {
+    for (let total = 1; total <= 20; total++) {
+      for (let stops = 1; stops <= total; stops++) {
+        expect(splitNightsByWeight(total, Array(stops).fill(5))).toEqual(splitNights(total, stops));
+      }
+    }
+  });
+
+  it("refuses more stops than nights", () => {
+    expect(splitNightsByWeight(2, [1, 1, 1])).toEqual({ ok: false, error: "more-stops-than-nights" });
   });
 });

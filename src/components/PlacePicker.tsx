@@ -5,7 +5,8 @@ import { type FormEvent, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { formatNights } from "@/lib/format";
 import { buildStops, checkTripDates, MAX_TRIP_NIGHTS } from "@/lib/trip-logic";
-import { CURRENCIES, MAX_ADULTS } from "@/lib/schemas";
+import { CURRENCIES } from "@/lib/schemas";
+import { suggestPath } from "@/lib/suggest/links";
 import {
   DEFAULT_ADULTS,
   DEFAULT_CURRENCY,
@@ -14,6 +15,7 @@ import {
 import type { Currency, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { ChosenPlaces } from "./ChosenPlaces";
+import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
 import { PlaceSearch } from "./PlaceSearch";
 
 const DATE_ERRORS = {
@@ -22,9 +24,6 @@ const DATE_ERRORS = {
   "leave-not-after-arrive": "Your leave date must be after your arrive date.",
   "too-long": `Trips can be up to ${MAX_TRIP_NIGHTS} nights.`,
 };
-
-const FIELD_CLASS =
-  "mt-0.5 block h-11 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 text-base font-normal";
 
 export function PlacePicker({
   trip,
@@ -76,7 +75,20 @@ export function PlacePicker({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
-      <PlaceSearch chosenIds={chosenIds} onChoose={addPlace} />
+      <PlaceSearch
+        chosenIds={chosenIds}
+        onChoose={addPlace}
+        onChooseCountry={(country) =>
+          router.push(
+            suggestPath(country.countryCode, {
+              arrive: range.ok ? arrive : "",
+              leave: range.ok ? leave : "",
+              adults,
+              currency,
+            }),
+          )
+        }
+      />
 
       <div className="mt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -105,7 +117,7 @@ export function PlacePicker({
         <SelectField
           label="Adults"
           value={String(adults)}
-          options={Array.from({ length: MAX_ADULTS }, (_, i) => String(i + 1))}
+          options={ADULT_OPTIONS}
           onChange={(value) => setAdults(Number(value))}
         />
         <SelectField
@@ -157,58 +169,5 @@ export function PlacePicker({
         </p>
       </div>
     </form>
-  );
-}
-
-function DateField({
-  label,
-  value,
-  min,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  min?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="min-w-0 text-sm font-medium">
-      {label}
-      <input
-        type="date"
-        required
-        value={value}
-        min={min}
-        onChange={(event) => onChange(event.target.value)}
-        className={FIELD_CLASS}
-      />
-    </label>
-  );
-}
-
-function SelectField({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="min-w-0 text-sm font-medium">
-      {label}
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={FIELD_CLASS}
-      >
-        {options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-    </label>
   );
 }
