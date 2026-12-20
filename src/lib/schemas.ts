@@ -2,6 +2,7 @@ import { z } from "zod";
 import type {
   AgodaPlaceRecord,
   AreaRecord,
+  Currency,
   Destination,
   Hotel,
   Provenance,
@@ -79,6 +80,7 @@ export const areasSchema = z.array(
     lat,
     lng,
     hotelCount: positiveInt,
+    spreadKm: z.number().nonnegative(),
     provenance: provenanceSchema,
   }),
 ) satisfies z.ZodType<AreaRecord[]>;
@@ -89,12 +91,20 @@ export const tripStopSchema = z.strictObject({
   nights: z.int().nonnegative(),
 }) satisfies z.ZodType<TripStop>;
 
+export const CURRENCIES = ["USD", "GBP", "EUR", "AUD", "THB"] as const;
+export const MAX_ADULTS = 8;
+
+export const currencySchema = z.enum(CURRENCIES) satisfies z.ZodType<Currency>;
+export const adultsSchema = z.int().min(1).max(MAX_ADULTS);
+
 export const tripSchema = z
   .strictObject({
     id: text,
     startDate: z.iso.date().nullable(),
     endDate: z.iso.date().nullable(),
     stops: z.array(tripStopSchema),
+    adults: adultsSchema,
+    currency: currencySchema,
   })
   .refine((t) => !t.startDate || !t.endDate || t.startDate <= t.endDate, {
     path: ["endDate"],
@@ -138,13 +148,16 @@ export const transferLegSchema = z
     },
   ) satisfies z.ZodType<TransferLeg>;
 
-export const hotelSchema = z.strictObject({
-  agodaHotelId: positiveInt,
-  destinationId: slug,
-  name: text,
-  lat,
-  lng,
-  starRating: z.number().min(0).max(5),
-  reviewScore: z.number().min(0).max(10).nullable(),
-  provenance: provenanceSchema,
-}) satisfies z.ZodType<Hotel>;
+export const hotelsSchema = z.array(
+  z.strictObject({
+    agodaHotelId: positiveInt,
+    name: text,
+    lat,
+    lng,
+    starRating: z.number().min(0).max(5),
+    reviewScore: z.number().min(0).max(10).nullable(),
+    reviewCount: z.int().nonnegative(),
+    accommodationType: z.string(),
+    photoUrl: z.url({ protocol: /^https$/ }).nullable(),
+  }),
+) satisfies z.ZodType<Hotel[]>;

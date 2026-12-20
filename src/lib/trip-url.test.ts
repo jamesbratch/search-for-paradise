@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { isKnownPlace } from "./place-index";
-import { parseTripParams, serializeTrip, toUrlSearchParams } from "./trip-url";
+import {
+  hotelsPath,
+  parseStopNumber,
+  parseTripParams,
+  serializeTrip,
+  toUrlSearchParams,
+} from "./trip-url";
 
 const parse = (query: string) => parseTripParams(new URLSearchParams(query), isKnownPlace);
 
 const QUERY =
-  "start=2026-11-03&end=2026-11-24&stops=phuket:5,koh-phi-phi:4,koh-lanta:6,koh-lipe:6";
+  "start=2026-11-03&end=2026-11-24&stops=phuket:5,koh-phi-phi:4,koh-lanta:6,koh-lipe:6&adults=3&currency=THB";
 const DATES = "start=2026-11-03&end=2026-11-24";
 
 describe("trip URL", () => {
@@ -20,8 +26,33 @@ describe("trip URL", () => {
         { destinationId: "koh-lanta", order: 2, nights: 6 },
         { destinationId: "koh-lipe", order: 3, nights: 6 },
       ],
+      adults: 3,
+      currency: "THB",
     });
   });
+
+  it("gives older links, without adults or currency, 2 adults and USD", () => {
+    const trip = parse(`${DATES}&stops=phuket:5`)!;
+    expect(trip).toMatchObject({ adults: 2, currency: "USD" });
+    expect(serializeTrip(trip)).toBe(
+      `${DATES}&stops=phuket:5&adults=2&currency=USD`,
+    );
+  });
+
+  it("links to a stop's hotels, keeping the whole trip", () => {
+    const trip = parse(QUERY)!;
+    const url = new URL(hotelsPath(trip, 2), "http://localhost");
+    expect(url.pathname).toBe("/trip/hotels");
+    expect(parseTripParams(url.searchParams, isKnownPlace)).toEqual(trip);
+    expect(parseStopNumber(url.searchParams, 4)).toBe(2);
+  });
+
+  it.each(["", "stop=0", "stop=5", "stop=1.5", "stop=x"])(
+    "falls back to the first stop for '%s'",
+    (query) => {
+      expect(parseStopNumber(new URLSearchParams(query), 4)).toBe(1);
+    },
+  );
 
   it("round-trips", () => {
     const trip = parse(QUERY)!;
@@ -30,7 +61,7 @@ describe("trip URL", () => {
   });
 
   it("round-trips a mix of curated, Agoda and area stops", () => {
-    const query = `${DATES}&stops=agoda-9395:3,koh-lanta:8,area-ubud:10`;
+    const query = `${DATES}&stops=agoda-9395:3,koh-lanta:8,area-ubud:10&adults=2&currency=USD`;
     const trip = parse(query)!;
     expect(trip.stops.map((s) => s.destinationId)).toEqual([
       "agoda-9395",
@@ -68,6 +99,10 @@ describe("trip URL", () => {
     ["fractional nights", `${DATES}&stops=phuket:1.5`],
     ["huge nights", `${DATES}&stops=phuket:99999999999999999999`],
     ["missing nights", `${DATES}&stops=phuket`],
+    ["no adults", `${DATES}&stops=phuket:5&adults=0`],
+    ["9 adults", `${DATES}&stops=phuket:5&adults=9`],
+    ["adults as text", `${DATES}&stops=phuket:5&adults=two`],
+    ["unknown currency", `${DATES}&stops=phuket:5&currency=XXX`],
     ["trailing comma", `${DATES}&stops=phuket:5,`],
     ["markup", `${DATES}&stops=<script>:5`],
   ])("rejects %s", (_, query) => {

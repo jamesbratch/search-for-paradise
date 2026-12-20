@@ -7,12 +7,12 @@ type SearchParams = PageProps<"/">["searchParams"];
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-6">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-4">
       <p className="text-sm text-slate-600">Island Hopper (working title)</p>
       <Suspense fallback={null}>
         <LinkNotice searchParams={searchParams} />
       </Suspense>
-      <h1 className="mt-2 text-2xl font-semibold">Where are you going?</h1>
+      <h1 className="mt-1 text-2xl font-semibold">Where are you going?</h1>
       <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
         <Picker searchParams={searchParams} />
       </Suspense>

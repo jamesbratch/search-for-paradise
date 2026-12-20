@@ -10,8 +10,8 @@ export function ChosenPlaces({
 }) {
   if (!places.length) {
     return (
-      <p className="mt-2 rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">
-        Nothing here yet. Search above or tap a popular place.
+      <p className="mt-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600">
+        Nothing here yet. Search, or tap a popular place.
       </p>
     );
   }

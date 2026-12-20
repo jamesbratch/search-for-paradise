@@ -1,0 +1,8 @@
+[
+{"agodaHotelId":30121199,"name":"Hi TechSTAY","lat":5.43573,"lng":100.5551,"starRating":2,"reviewScore":7.5,"reviewCount":227,"accommodationType":"Apartment/Flat","photoUrl":"https://pix1.agoda.net/hotelimages/30121199/0/ddfc5ed70d7590670dd5498dfd51e436.jpg?s=312x&ca=26&ce=0"},
+{"agodaHotelId":5910224,"name":"LunaStay (Shared Common Area)","lat":5.4282,"lng":100.5545,"starRating":0,"reviewScore":7.9,"reviewCount":72,"accommodationType":"Inn","photoUrl":null},
+{"agodaHotelId":10934760,"name":"OYO 44058 MOTEL SRE BAYAM","lat":5.4172,"lng":100.54942,"starRating":2,"reviewScore":5,"reviewCount":69,"accommodationType":"Hotel","photoUrl":"https://pix5.agoda.net/hotelimages/10934760/-1/17b43fc0287333256765abbcfe694357.jpg?s=312x&ca=13&ce=1"},
+{"agodaHotelId":16626973,"name":"TWO SINGLE BED WITH SHARED BATHROOMS (ROOM ONLY)","lat":5.4227,"lng":100.53754,"starRating":5,"reviewScore":9.1,"reviewCount":44,"accommodationType":"Entire House","photoUrl":"https://pix1.agoda.net/hotelimages/16626973/0/af543159495244caec550fda5cb1094a.jpg?s=312x&ce=0"},
+{"agodaHotelId":35904740,"name":"Rentio Hotel Co- Living Concepts Lunas Kulim","lat":5.42301,"lng":100.53751,"starRating":2,"reviewScore":7.9,"reviewCount":43,"accommodationType":"Hotel","photoUrl":"https://pix1.agoda.net/hotelimages/35904740/-1/f3a70b959c94099f54b5a85b097505a6.png?s=312x&ce=0"},
+{"agodaHotelId":2521583,"name":"Lunas Bliss","lat":5.42397,"lng":100.53732,"starRating":0,"reviewScore":7,"reviewCount":29,"accommodationType":"Motel","photoUrl":null}
+]

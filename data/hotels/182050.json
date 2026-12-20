@@ -1,0 +1,5 @@
+[
+{"agodaHotelId":54321879,"name":"The Monaco Hotel","lat":14.5692,"lng":121.1325,"starRating":5,"reviewScore":9.2,"reviewCount":1095,"accommodationType":"Hotel","photoUrl":"https://pix5.agoda.net/hotelimages/54321879/0/4ed6f6513105be71668443d1be1c2d17.jpg?s=312x&ce=2"},
+{"agodaHotelId":25937182,"name":"Meaco Royal Hotel-Taytay","lat":14.57026,"lng":121.13181,"starRating":1,"reviewScore":7.4,"reviewCount":227,"accommodationType":"Inn","photoUrl":"https://pix1.agoda.net/hotelimages/259/25937182/25937182_210703132800103484418.jpg?s=312x"},
+{"agodaHotelId":84666779,"name":"LUNAN Boutique Hotel & Hostel Taytay","lat":14.54516,"lng":121.14611,"starRating":3,"reviewScore":8.6,"reviewCount":31,"accommodationType":"Bed & Breakfast","photoUrl":"https://pix4.agoda.net/hotelimages/84666779/0/1621d28fe4f9bd02010e6af7fa52d891.png?s=312x&ce=3"}
+]

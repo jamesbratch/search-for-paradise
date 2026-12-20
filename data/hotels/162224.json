@@ -1,0 +1,9 @@
+[
+{"agodaHotelId":626333,"name":"Hotel Centre Point","lat":2.46644,"lng":102.23153,"starRating":3,"reviewScore":7.1,"reviewCount":2541,"accommodationType":"Hotel","photoUrl":"https://pix1.agoda.net/hotelimages/626/626333/626333_14052316040019550986.jpg?s=312x&ca=2&ce=1"},
+{"agodaHotelId":572493,"name":"Caspari Hotel","lat":2.47164,"lng":102.23245,"starRating":3,"reviewScore":7.9,"reviewCount":1859,"accommodationType":"Hotel","photoUrl":"https://pix5.agoda.net/hotelimages/572493/-1/445699367471b9d9c2821be539507a64.jpg?s=312x&ce=0"},
+{"agodaHotelId":45189868,"name":"Hotel Seri Intan Tampin","lat":2.47577,"lng":102.22181,"starRating":3,"reviewScore":9,"reviewCount":1259,"accommodationType":"Hotel","photoUrl":"https://pix4.agoda.net/hotelimages/45189868/-1/2daf11a939f85f7abfeafb6293b5b58d.jpg?s=312x&ce=0"},
+{"agodaHotelId":11075517,"name":"Y&Z Hotel","lat":2.47452,"lng":102.22244,"starRating":3,"reviewScore":8.2,"reviewCount":1162,"accommodationType":"Inn","photoUrl":"https://pix2.agoda.net/hotelimages/110/11075517/11075517_19120917000085145251.jpg?s=312x&ca=9&ce=1"},
+{"agodaHotelId":983844,"name":"Gemas Golf Resort","lat":2.57127,"lng":102.60486,"starRating":0,"reviewScore":6.6,"reviewCount":378,"accommodationType":"Resort","photoUrl":"https://pix2.agoda.net/hotelimages/983/983844/983844_15090521150035649673.jpg?s=312x&ca=5&ce=1"},
+{"agodaHotelId":81603852,"name":"Glistar Hotel","lat":2.47304,"lng":102.23101,"starRating":2,"reviewScore":8.5,"reviewCount":127,"accommodationType":"Hotel","photoUrl":"https://pix5.agoda.net/hotelimages/81603852/0/75097c2d9d0db2fc52363e5d03d63109.jpg?s=312x&ce=3"},
+{"agodaHotelId":7807656,"name":"S&P Hotel","lat":2.47583,"lng":102.21823,"starRating":0,"reviewScore":8.6,"reviewCount":97,"accommodationType":"Hotel","photoUrl":null}
+]

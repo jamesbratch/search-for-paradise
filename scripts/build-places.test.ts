@@ -43,6 +43,7 @@ describe("build-places", async () => {
         lat: -8.502,
         lng: 115.262,
         hotelCount: 5,
+        spreadKm: 0.3,
         provenance: {
           source: "derived from Agoda hotel addresses",
           lastChecked: "2026-12-20",

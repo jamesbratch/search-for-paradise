@@ -1,10 +1,11 @@
 # Island Hopper (working title)
 
 Mobile-first island-hopping trip planner for Southeast Asia. So far: pick dates and
-search for places at `/`, then adjust the route, order and nights on a map at `/trip`.
+search for places at `/`, then adjust the route, order and nights on a map at `/trip`,
+and see each stop's hotels with live Agoda prices at `/trip/hotels`.
 
 The trip lives only in the URL, so a refresh keeps it:
-`/trip?start=2027-11-03&end=2027-11-17&stops=agoda-9395:5,koh-lanta:5,area-ubud:4`
+`/trip?start=2027-11-03&end=2027-11-17&stops=agoda-9395:5,koh-lanta:5,area-ubud:4&adults=2&currency=USD`
 (see `src/lib/trip-url.ts`). The line on the map shows route order, not a travel path.
 
 ```bash
@@ -36,3 +37,30 @@ npm run build:places -- /path/to/agoda-hotels.csv
 ```
 
 Curated coordinates are currently `unverified`, and areas are `indicative`.
+
+## Hotels and live prices
+
+Copy `.env.example` to `.env.local` and fill in `AGODA_SITE_ID` (the number alone) and
+`AGODA_API_KEY` (the key alone). Only the server reads the key. Without them the app
+still works, with "Check price on Agoda" links in place of prices.
+
+- `GET /api/hotels?place=koh-lanta`: up to 500 hotels, most reviewed first, read from
+  `data/hotels/<agodaCityId>.json`. A deployment must include that folder.
+- `POST /api/prices`: live prices from Agoda's Affiliate Lite API (Hotel List Search),
+  20 hotels per request. Prices are per night, **before taxes and fees**, for one room.
+  Any failure gives `unavailable`, never a guess.
+
+Regenerate the hotel files from the same CSV as the places:
+
+```bash
+npm run build:hotels -- /path/to/agoda-hotels.csv
+```
+
+Before going live:
+
+- **Keep the Agoda address on HTTPS.** Agoda's guide lists `http://` and says to ask
+  them about HTTPS. It worked when tested in December 2026, but confirm with your
+  account manager that it is supported. Over `http://` the key would travel unencrypted.
+- The 15-minute price cache and the limit of 30 requests a minute per address are held
+  in memory: each server instance has its own, and a restart clears them.
+- The rate limit trusts `x-forwarded-for`, so run the app behind a proxy that sets it.

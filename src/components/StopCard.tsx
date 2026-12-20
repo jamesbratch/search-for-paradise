@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDates, formatNights } from "@/lib/format";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
@@ -9,6 +10,7 @@ export function StopCard({
   place,
   nights,
   dates,
+  hotelsHref,
   isFirst,
   isLast,
   onChangeNights,
@@ -19,6 +21,7 @@ export function StopCard({
   place: Place;
   nights: number;
   dates: StopDates;
+  hotelsHref: string;
   isFirst: boolean;
   isLast: boolean;
   onChangeNights: (delta: -1 | 1) => void;
@@ -45,9 +48,19 @@ export function StopCard({
               Transport details not checked yet
             </p>
           )}
-          <p className="text-sm text-slate-600">
-            {formatDates(dates.checkIn, dates.checkOut)}
-          </p>
+          <div className="-mb-1 flex items-center justify-between">
+            <p className="text-sm text-slate-600">
+              {formatDates(dates.checkIn, dates.checkOut)}
+            </p>
+            <Link
+              href={hotelsHref}
+              prefetch={false}
+              aria-label={`Hotels in ${name}`}
+              className="-mr-2 flex h-11 items-center px-2 text-sm font-semibold text-teal-800"
+            >
+              Hotels<span aria-hidden="true">&nbsp;›</span>
+            </Link>
+          </div>
         </div>
       </div>
       <div className="mt-1 flex items-center justify-between">

@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:places": "node scripts/build-places.mjs"
+    "build:places": "node scripts/build-places.mjs",
+    "build:hotels": "node scripts/build-hotels.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.23.0",

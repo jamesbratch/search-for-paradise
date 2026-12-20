@@ -12,7 +12,7 @@ import {
   removeStop,
   stopDates,
 } from "@/lib/trip-logic";
-import { serializeTrip } from "@/lib/trip-url";
+import { hotelsPath, serializeTrip } from "@/lib/trip-url";
 import type { Place, PlannedTrip, TripStop } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { NightsBadge } from "./NightsBadge";
@@ -130,6 +130,7 @@ export function ItineraryPanel({
               place={places[index]}
               nights={stop.nights}
               dates={dates[index]}
+              hotelsHref={hotelsPath(trip, index + 1)}
               isFirst={index === 0}
               isLast={index === trip.stops.length - 1}
               onChangeNights={(delta) =>
@@ -152,19 +153,15 @@ export function ItineraryPanel({
       </div>
 
       <footer
-        className={`shrink-0 border-t border-slate-200 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center ${body}`}
+        className={`shrink-0 border-t border-slate-200 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
       >
-        <button
-          type="button"
-          disabled
-          aria-describedby="hotels-note"
-          className="h-11 w-full cursor-not-allowed rounded-lg bg-slate-200 font-semibold text-slate-600"
+        <Link
+          href={hotelsPath(trip, 1)}
+          prefetch={false}
+          className="flex h-11 w-full items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
         >
           See hotels for each stop
-        </button>
-        <p id="hotels-note" className="mt-1 text-xs text-slate-600">
-          Coming soon
-        </p>
+        </Link>
       </footer>
     </section>
   );

@@ -4,3 +4,8 @@
 .route-map .maplibregl-ctrl-bottom-right {
   bottom: var(--covered-height);
 }
+
+/* Keep a focused field clear of the sticky button on the first screen. */
+html {
+  scroll-padding-bottom: 7rem;
+}

@@ -3,24 +3,14 @@
 import {
   type GeoJSONSource,
   LngLatBounds,
-  Map as MapLibreMap,
+  type Map as MapLibreMap,
   Marker,
-  setWorkerUrl,
 } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { type CSSProperties, useEffect, useRef } from "react";
+import { createMap } from "@/lib/create-map";
 import { fullGuidePlaces } from "@/lib/destinations";
 import type { Place } from "@/lib/types";
 import { createAddPin, createStopPin } from "./map-pins";
-
-const MAP_STYLE_URL =
-  process.env.NEXT_PUBLIC_MAP_STYLE_URL ||
-  "https://tiles.openfreemap.org/styles/liberty";
-
-// MapLibre locates its worker relative to its own module URL, which bundling breaks.
-setWorkerUrl(
-  new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
-);
 
 const ROUTE_ID = "route-order";
 
@@ -73,12 +63,7 @@ export default function RouteMap({
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      style: MAP_STYLE_URL,
-      // Never collapse the OpenStreetMap credit behind an "i" button.
-      attributionControl: { compact: false },
-    });
+    const map = createMap(containerRef.current);
     mapRef.current = map;
 
     map.on("zoom", () => {

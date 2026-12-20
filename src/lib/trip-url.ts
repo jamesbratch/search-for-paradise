@@ -1,9 +1,13 @@
 import { tripSchema } from "./schemas";
 import { MAX_TRIP_NIGHTS, nightsBetween } from "./trip-logic";
-import type { PlannedTrip } from "./types";
+import type { Currency, PlannedTrip } from "./types";
 
 /** URL trips are not stored anywhere, so they all share one placeholder id. */
 export const DRAFT_TRIP_ID = "draft";
+
+/** Used when a link has no adults or currency, as older links do not. */
+export const DEFAULT_ADULTS = 2;
+export const DEFAULT_CURRENCY: Currency = "USD";
 
 /** Where to send someone whose trip link cannot be read. */
 export const INVALID_TRIP_PATH = "/?notice=invalid-trip";
@@ -40,6 +44,8 @@ export function parseTripParams(
       const [, destinationId, nights] = /^([^:]+):(\d+)$/.exec(part) ?? [];
       return { destinationId, order, nights: Number(nights) };
     }),
+    adults: Number(params.get("adults") ?? DEFAULT_ADULTS),
+    currency: params.get("currency") ?? DEFAULT_CURRENCY,
   });
   if (!result.success) return null;
 
@@ -54,11 +60,26 @@ export function parseTripParams(
 }
 
 /** Built by hand because URLSearchParams would escape ":" and ",". */
-export function serializeTrip(
-  trip: Pick<PlannedTrip, "startDate" | "endDate" | "stops">,
-): string {
+export function serializeTrip(trip: Omit<PlannedTrip, "id">): string {
   const stops = trip.stops
     .map((s) => `${s.destinationId}:${s.nights}`)
     .join(",");
-  return `start=${trip.startDate}&end=${trip.endDate}&stops=${stops}`;
+  return `start=${trip.startDate}&end=${trip.endDate}&stops=${stops}&adults=${trip.adults}&currency=${trip.currency}`;
+}
+
+/** The hotels screen for one stop, numbered from 1 as on the map. */
+export const hotelsPath = (trip: PlannedTrip, stopNumber: number) =>
+  `/trip/hotels?${serializeTrip(trip)}&stop=${stopNumber}`;
+
+/** The stop in a hotels link; anything missing or out of range means the first. */
+export function parseStopNumber(
+  params: URLSearchParams,
+  stopCount: number,
+): number {
+  const stopNumber = Number(params.get("stop"));
+  return Number.isInteger(stopNumber) &&
+    stopNumber >= 1 &&
+    stopNumber <= stopCount
+    ? stopNumber
+    : 1;
 }

@@ -44,7 +44,7 @@ export type Place = PlaceBase &
   (
     | { kind: "curated"; coverage: "full-guide"; agodaCityId: number }
     | { kind: "agoda"; coverage: "map-hotels"; agodaCityId: number }
-    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number }
+    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number; spreadKm: number }
   );
 
 /** An entry in places.json: an Agoda city. Built by scripts/build-places.mjs. */
@@ -57,6 +57,8 @@ export type AgodaPlaceRecord = PlaceBase & {
 export type AreaRecord = PlaceBase & {
   parentAgodaCityId: number;
   hotelCount: number;
+  /** Distance within which 90% of the area's hotels lie. */
+  spreadKm: number;
   provenance: Provenance;
 };
 
@@ -85,6 +87,8 @@ export type TripStop = {
   nights: number;
 };
 
+export type Currency = "USD" | "GBP" | "EUR" | "AUD" | "THB";
+
 export type Trip = {
   id: string;
   /** ISO date (YYYY-MM-DD). */
@@ -92,6 +96,8 @@ export type Trip = {
   /** ISO date (YYYY-MM-DD). */
   endDate: string | null;
   stops: TripStop[];
+  adults: number;
+  currency: Currency;
 };
 
 /** A trip whose dates have been chosen and validated. */
@@ -120,13 +126,32 @@ export type TransferLeg = {
   provenance: Provenance;
 };
 
+/** An entry in data/hotels/<agodaCityId>.json. Built by scripts/build-hotels.mjs. */
 export type Hotel = {
   agodaHotelId: number;
-  destinationId: string;
   name: string;
   lat: number;
   lng: number;
+  /** 0 when unrated. */
   starRating: number;
   reviewScore: number | null;
-  provenance: Provenance;
+  reviewCount: number;
+  /** One or more of Agoda's types, such as "Hotel" or "Hotel, Resort". */
+  accommodationType: string;
+  photoUrl: string | null;
 };
+
+/** A live price from Agoda, or a note that there is none. Never an estimate. */
+export type HotelPrice =
+  | {
+      hotelId: number;
+      /** Average per night for one room, before taxes and fees. */
+      dailyRate: number;
+      crossedOutRate: number | null;
+      currency: Currency;
+      /** Opens the hotel on Agoda for these dates, with our affiliate id. */
+      landingURL: string;
+      /** ISO date and time of the Agoda response. */
+      fetchedAt: string;
+    }
+  | { hotelId: number; unavailable: true };

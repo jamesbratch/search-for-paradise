@@ -1,3 +1,6 @@
+import type { Currency } from "./types";
+
+
 const dayMonth = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -23,3 +26,14 @@ export const formatDatesWithYear = (start: string, end: string) =>
 /** "1 night", "4 nights" */
 export const formatNights = (nights: number) =>
   `${nights} ${nights === 1 ? "night" : "nights"}`;
+
+/** "US$140.67": the symbol says which dollar, and the amount is not rounded. */
+export const formatPrice = (amount: number, currency: Currency) =>
+  new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);
+
+/** "10:42" in the user's own timezone. */
+export const formatTime = (isoDateTime: string) =>
+  new Date(isoDateTime).toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });

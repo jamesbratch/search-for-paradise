@@ -1,0 +1,9 @@
+hotel_id,hotel_name,city_id,countryisocode,latitude,longitude,star_rating,rating_average,number_of_reviews,accommodation_type,photo1,overview
+101,"Quiet  Bay
+Resort",500,TH,7.1234567,98.7654321,4.5,8.7,20,"Resort, Resort, Hotel",http://pix8.agoda.net/a.jpg?s=312x,"Says ""hi"", then leaves"
+102,Busy Beach Hotel,500,TH,7.2,98.8,0,,900,Hotel,,
+103,Nineteen Reviews,500,TH,7.2,98.8,3,9.1,19,Hotel,,
+104,No Coordinates,500,TH,0,0,3,9.1,50,Hotel,,
+105,Blank Coordinates,500,TH,,,3,9.1,50,Hotel,,
+106,Bali House,600,ID,-8.5,115.2,3,9.1,21,Homestay,https://pix8.agoda.net/b.jpg,
+107,Dublin Inn,700,IE,53.3,-6.2,3,9.1,500,Hotel,,

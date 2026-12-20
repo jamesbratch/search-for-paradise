@@ -1,0 +1,5 @@
+[
+{"agodaHotelId":801602,"name":"Red Dragon Hotel","lat":22.62248,"lng":97.3014,"starRating":1,"reviewScore":8.1,"reviewCount":255,"accommodationType":"Hotel","photoUrl":"https://pix2.agoda.net/hotelimages/801/801602/801602_17072416550054641588.jpg?s=312x&ca=6&ce=1"},
+{"agodaHotelId":478176,"name":"Mr Charles Guest House","lat":22.62215,"lng":97.30026,"starRating":1,"reviewScore":8.3,"reviewCount":238,"accommodationType":"Guesthouse/bed and breakfast","photoUrl":"https://pix5.agoda.net/hotelimages/478/478176/478176_15092913320036484093.jpg?s=312x&ca=5&ce=1"},
+{"agodaHotelId":767827,"name":"Mr Charles River View Lodge","lat":22.59787,"lng":97.28796,"starRating":3,"reviewScore":9.3,"reviewCount":49,"accommodationType":"Guesthouse/bed and breakfast, Lodge","photoUrl":"https://pix3.agoda.net/hotelimages/767/767827/767827_16062814530044181013.jpg?s=312x&ca=6&ce=1"}
+]

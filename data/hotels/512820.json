@@ -1,0 +1,10 @@
+[
+{"agodaHotelId":30701726,"name":"Balar Hotel and Spa","lat":13.41907,"lng":121.8222,"starRating":0,"reviewScore":9.3,"reviewCount":167,"accommodationType":"Hotel","photoUrl":"https://pix2.agoda.net/hotelimages/30701726/-1/94e95695f024f37fef09f14bf0f1b108.jpg?s=312x&ca=28&ce=0"},
+{"agodaHotelId":35721001,"name":"Nine Balconies Island Stay","lat":13.44845,"lng":121.84032,"starRating":4,"reviewScore":9.3,"reviewCount":148,"accommodationType":"Inn","photoUrl":"https://pix3.agoda.net/hotelimages/35721001/0/30fa0a4c39098f45f42e88a2b2fb978a.jpg?s=312x&ce=3"},
+{"agodaHotelId":7924791,"name":"Luxor Resort","lat":13.33517,"lng":121.83871,"starRating":3,"reviewScore":9.1,"reviewCount":91,"accommodationType":"Hotel","photoUrl":null},
+{"agodaHotelId":39851744,"name":"HoteI Zenturia","lat":13.44572,"lng":121.83889,"starRating":0,"reviewScore":8.9,"reviewCount":32,"accommodationType":"Hotel","photoUrl":null},
+{"agodaHotelId":30951772,"name":"Casa Basilisa Eco-Boutique Resort by Cocotel","lat":13.19363,"lng":123.60329,"starRating":0,"reviewScore":7.8,"reviewCount":30,"accommodationType":"Hotel","photoUrl":"https://pix2.agoda.net/hotelimages/30951772/-1/4fc2ef5208bb5e3bd5f9eb818d92f0cf.jpg?s=312x&ca=28&ce=0"},
+{"agodaHotelId":60555329,"name":"Cavesera Residencia Farm and Resort","lat":13.51774,"lng":121.99303,"starRating":3,"reviewScore":8.9,"reviewCount":25,"accommodationType":"Guesthouse/bed and breakfast","photoUrl":"https://pix1.agoda.net/hotelimages/60555329/-1/19477b844901488af08710f0fe223b72.png?s=312x&ce=0"},
+{"agodaHotelId":71477574,"name":"Casita Agnes Private Resort","lat":13.43442,"lng":121.81928,"starRating":2,"reviewScore":9.6,"reviewCount":21,"accommodationType":"Cabin","photoUrl":"https://pix1.agoda.net/hotelimages/71477574/0/cf9469fa7d5f6085bdf1d50102ea30b2.jpg?s=312x&ce=2"},
+{"agodaHotelId":71495726,"name":"Casita Agnes Private Resort","lat":13.43442,"lng":121.81928,"starRating":2,"reviewScore":9.2,"reviewCount":20,"accommodationType":"Cabin","photoUrl":"https://pix2.agoda.net/hotelimages/71495726/0/cf9469fa7d5f6085bdf1d50102ea30b2.jpg?s=312x&ce=2"}
+]

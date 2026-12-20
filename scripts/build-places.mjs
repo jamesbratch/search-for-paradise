@@ -1,18 +1,12 @@
 // Builds src/data/places.json and src/data/areas.json from Agoda's hotel data CSV.
 //
 //   npm run build:places -- /path/to/agoda-hotels.csv
-//
-// The CSV is about 1.6 GB, so it is streamed, and it must stay outside this repo.
 
-import { createReadStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse } from "csv-parse";
+import { COUNTRIES, csvPathFromArgs, readHotelRows } from "./agoda-csv.mjs";
 
-const COUNTRIES = new Set(
-  ["TH", "VN", "KH", "LA", "MM", "MY", "SG", "ID", "PH", "BN", "TL"],
-);
 const MIN_LISTINGS = 10;
 const MIN_AREA_MATCHES = 5;
 const MAX_AREA_SPREAD_KM = 15;
@@ -98,24 +92,10 @@ const medianPosition = (hotels) => ({
   lng: round4(median(hotels.map((h) => h.lng))),
 });
 
-/** Streams the CSV and returns the Southeast Asian hotels, trimmed to what we use. */
+/** Returns the Southeast Asian hotels, trimmed to what we use. */
 async function readHotels(csvPath) {
-  const input = createReadStream(csvPath);
-  const parser = parse({
-    bom: true,
-    columns: (header) => {
-      const missing = REQUIRED_COLUMNS.filter((c) => !header.includes(c));
-      if (missing.length) {
-        throw new Error(`CSV is missing columns: ${missing.join(", ")}`);
-      }
-      return header;
-    },
-  });
-  input.on("error", (error) => parser.destroy(error));
-
   const hotels = [];
-  for await (const row of input.pipe(parser)) {
-    if (!COUNTRIES.has(row.countryisocode)) continue;
+  for await (const row of readHotelRows(csvPath, REQUIRED_COLUMNS)) {
     hotels.push({
       cityId: Number(row.city_id),
       city: row.city.replace(/\s+/g, " ").trim(),
@@ -183,10 +163,11 @@ function buildAreas(hotels, today) {
       continue;
     }
     const position = medianPosition(matches);
-    const spreadKm = percentile(
+    const exactSpreadKm = percentile(
       matches.map((h) => distanceKm(position, h)),
       0.9,
     );
+    const spreadKm = Math.round(exactSpreadKm * 10) / 10;
     const warnings = [
       matches.length < MIN_AREA_MATCHES && `fewer than ${MIN_AREA_MATCHES} matches`,
       spreadKm > MAX_AREA_SPREAD_KM && `spread over ${MAX_AREA_SPREAD_KM} km`,
@@ -194,7 +175,7 @@ function buildAreas(hotels, today) {
     report.push({
       name,
       matches: matches.length,
-      spreadKm: Math.round(spreadKm * 10) / 10,
+      spreadKm,
       warning: warnings.join("; "),
     });
     areas.push({
@@ -205,6 +186,7 @@ function buildAreas(hotels, today) {
       parentAgodaCityId: mostCommon(matches.map((h) => h.cityId)),
       ...position,
       hotelCount: matches.length,
+      spreadKm,
       provenance: {
         source: "derived from Agoda hotel addresses",
         lastChecked: today,
@@ -226,11 +208,7 @@ const toJson = (entries) =>
   `[\n${entries.map((entry) => `  ${JSON.stringify(entry)}`).join(",\n")}\n]\n`;
 
 async function main() {
-  const csvPath = process.argv[2];
-  if (!csvPath) {
-    console.error("Usage: npm run build:places -- /path/to/agoda-hotels.csv");
-    process.exit(1);
-  }
+  const csvPath = csvPathFromArgs("build:places");
   const today = new Date().toISOString().slice(0, 10);
   const { places, summary, areas, report } = await buildPlaces(csvPath, today);
 

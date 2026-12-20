@@ -1,0 +1,5 @@
+[
+{"agodaHotelId":1032305,"name":"Hotel Ambulu","lat":-8.34378,"lng":113.59383,"starRating":1,"reviewScore":8.5,"reviewCount":117,"accommodationType":"Guesthouse/bed and breakfast","photoUrl":"https://pix4.agoda.net/hotelimages/1032305/0/507049472f6373f60fad9c80b5ea1583.jpg?s=312x&ca=20&ce=0"},
+{"agodaHotelId":81205635,"name":"De View Hotel Batu","lat":-7.65477,"lng":112.40527,"starRating":3,"reviewScore":7.5,"reviewCount":94,"accommodationType":"Hotel","photoUrl":"https://pix2.agoda.net/hotelimages/81205635/0/ef15c00edf83016baba5fd4bd3b3f815.png?s=312x&ce=3"},
+{"agodaHotelId":74245903,"name":"Hotel Sanra","lat":-8.25717,"lng":111.44348,"starRating":4,"reviewScore":9.1,"reviewCount":23,"accommodationType":"Hotel","photoUrl":"https://pix1.agoda.net/hotelimages/74245903/0/9f5f9031b32eb05765f4d08043cbe14e.jpg?s=312x&ce=2"}
+]

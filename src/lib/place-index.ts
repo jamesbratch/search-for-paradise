@@ -53,6 +53,7 @@ export const placeEntries: SearchEntry[] = [
       kind: "area",
       coverage: "map-hotels",
       parentAgodaCityId: area.parentAgodaCityId,
+      spreadKm: area.spreadKm,
     } as const,
     searchName: area.name,
     hotelCount: area.hotelCount,
