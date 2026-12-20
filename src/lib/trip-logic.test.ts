@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { distanceKm } from "./geo";
 import {
   addStop,
   assignedNights,
@@ -90,23 +91,39 @@ describe("past dates", () => {
 });
 
 describe("suggestOrder", () => {
-  it("sorts north to south without changing its input", () => {
-    const input = [
-      "koh-lipe",
-      "koh-lanta",
-      "phuket",
-      "koh-phi-phi",
-      "krabi-ao-nang",
-    ];
-    const copy = [...input];
-    expect(suggestOrder(input)).toEqual([
-      "krabi-ao-nang",
-      "phuket",
-      "koh-phi-phi",
-      "koh-lanta",
-      "koh-lipe",
-    ]);
-    expect(input).toEqual(copy);
+  // On a line, so distances are easy to read off.
+  const lngs: Record<string, number> = { a: 100, b: 101, c: 103, d: 106 };
+  const positionOf = (id: string) => ({ lat: 0, lng: lngs[id] });
+
+  it("goes to the nearest unvisited stop, starting from the first", () => {
+    const stops = makeStops(["b", 2], ["d", 5], ["a", 3], ["c", 4]);
+    expect(suggestOrder(stops, positionOf)).toEqual(
+      makeStops(["b", 2], ["a", 3], ["c", 4], ["d", 5]),
+    );
+  });
+
+  it("never changes the first stop or its input", () => {
+    const stops = makeStops(["d", 1], ["a", 1], ["b", 1], ["c", 1]);
+    const copy = structuredClone(stops);
+    expect(ids(suggestOrder(stops, positionOf))).toEqual(["d", "c", "b", "a"]);
+    expect(stops).toEqual(copy);
+  });
+
+  it("handles one stop and none", () => {
+    expect(suggestOrder([], positionOf)).toEqual([]);
+    expect(suggestOrder(makeStops(["a", 2]), positionOf)).toEqual(
+      makeStops(["a", 2]),
+    );
+  });
+});
+
+describe("distanceKm", () => {
+  it("measures great-circle distance", () => {
+    const bangkok = { lat: 13.7563, lng: 100.5018 };
+    const singapore = { lat: 1.3521, lng: 103.8198 };
+    expect(distanceKm(bangkok, bangkok)).toBe(0);
+    expect(distanceKm(bangkok, singapore)).toBeGreaterThan(1400);
+    expect(distanceKm(bangkok, singapore)).toBeLessThan(1450);
   });
 });
 
@@ -171,64 +188,60 @@ describe("nightsStatus", () => {
 });
 
 describe("buildStops", () => {
-  // Deliberately neither in suggested order nor evenly split.
   const custom = makeStops(["koh-lipe", 7], ["phuket", 2], ["koh-lanta", 3]);
 
-  it("uses the suggested order and an even split for a new trip", () => {
-    expect(buildStops([], ["koh-lipe", "phuket", "koh-lanta"], 10)).toEqual({
+  it("keeps the order places were added and splits nights evenly", () => {
+    expect(buildStops([], ["koh-lipe", "agoda-9395", "area-ubud"], 10)).toEqual({
       ok: true,
-      stops: makeStops(["phuket", 4], ["koh-lanta", 3], ["koh-lipe", 3]),
+      stops: makeStops(["koh-lipe", 4], ["agoda-9395", 3], ["area-ubud", 3]),
     });
   });
 
   it.each([12, 20, 5])(
-    "keeps custom order and nights for the same islands over %i nights",
+    "keeps custom order and nights for the same places over %i nights",
     (total) => {
       expect(
-        buildStops(custom, ["phuket", "koh-lanta", "koh-lipe"], total),
+        buildStops(custom, ["koh-lipe", "phuket", "koh-lanta"], total),
       ).toEqual({ ok: true, stops: custom });
     },
   );
 
-  it("keeps the remaining order and re-splits after a removal", () => {
-    expect(buildStops(custom, ["phuket", "koh-lipe"], 9)).toEqual({
+  it("keeps nights but follows the list when a place is removed and re-added", () => {
+    expect(
+      buildStops(custom, ["phuket", "koh-lanta", "koh-lipe"], 12),
+    ).toEqual({
+      ok: true,
+      stops: makeStops(["phuket", 2], ["koh-lanta", 3], ["koh-lipe", 7]),
+    });
+  });
+
+  it("re-splits after a removal, an addition or a swap", () => {
+    expect(buildStops(custom, ["koh-lipe", "phuket"], 9)).toEqual({
       ok: true,
       stops: makeStops(["koh-lipe", 5], ["phuket", 4]),
     });
-  });
-
-  it("inserts added islands as addStop does and re-splits", () => {
-    const result = buildStops(
-      custom,
-      ["koh-lipe", "phuket", "koh-lanta", "koh-phi-phi"],
-      12,
-    );
-    expect(result).toEqual({
+    expect(
+      buildStops(custom, ["koh-lipe", "phuket", "koh-lanta", "area-ubud"], 12),
+    ).toEqual({
       ok: true,
       stops: makeStops(
-        ["koh-phi-phi", 3],
         ["koh-lipe", 3],
         ["phuket", 3],
         ["koh-lanta", 3],
+        ["area-ubud", 3],
       ),
     });
-    expect(result.ok && ids(result.stops)).toEqual(
-      ids(addStop(custom, "koh-phi-phi")),
-    );
-  });
-
-  it("handles swapping one island for another", () => {
     expect(
-      buildStops(custom, ["koh-lipe", "phuket", "krabi-ao-nang"], 10),
+      buildStops(custom, ["koh-lipe", "phuket", "area-ubud"], 10),
     ).toEqual({
       ok: true,
-      stops: makeStops(["krabi-ao-nang", 4], ["koh-lipe", 3], ["phuket", 3]),
+      stops: makeStops(["koh-lipe", 4], ["phuket", 3], ["area-ubud", 3]),
     });
   });
 
-  it("rejects more islands than nights, even for the same islands", () => {
+  it("rejects more places than nights, even for the same places", () => {
     expect(
-      buildStops(custom, ["phuket", "koh-lanta", "koh-lipe"], 2),
+      buildStops(custom, ["koh-lipe", "phuket", "koh-lanta"], 2),
     ).toEqual({ ok: false, error: "more-stops-than-nights" });
   });
 });
@@ -236,20 +249,11 @@ describe("buildStops", () => {
 describe("editing stops", () => {
   const stops = makeStops(["phuket", 5], ["koh-lanta", 3], ["koh-lipe", 6]);
 
-  it("adds a 1-night stop in its suggested position", () => {
-    const result = addStop(stops, "koh-phi-phi");
-    expect(ids(result)).toEqual(suggestOrder(ids(result)));
-    expect(result[1]).toEqual({
-      destinationId: "koh-phi-phi",
-      order: 1,
-      nights: 1,
-    });
-    expect(result.map((s) => s.order)).toEqual([0, 1, 2, 3]);
-  });
-
-  it("adds at the start and the end, and ignores duplicates", () => {
-    expect(ids(addStop(stops, "krabi-ao-nang"))[0]).toBe("krabi-ao-nang");
-    expect(ids(addStop(stops.slice(0, 2), "koh-lipe")).at(-1)).toBe("koh-lipe");
+  it("adds a 1-night stop at the end and ignores duplicates", () => {
+    expect(addStop(stops, "krabi-ao-nang")).toEqual([
+      ...stops,
+      { destinationId: "krabi-ao-nang", order: 3, nights: 1 },
+    ]);
     expect(addStop(stops, "phuket")).toEqual(stops);
   });
 

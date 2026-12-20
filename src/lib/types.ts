@@ -12,11 +12,62 @@ export type Provenance = {
   confidence: Confidence;
 };
 
+/** Southeast Asian countries covered by the app (ISO 3166-1 alpha-2). */
+export type CountryCode =
+  | "TH"
+  | "VN"
+  | "KH"
+  | "LA"
+  | "MM"
+  | "MY"
+  | "SG"
+  | "ID"
+  | "PH"
+  | "BN"
+  | "TL";
+
+/** How much the app knows about a place. */
+export type Coverage = "full-guide" | "map-hotels";
+
+type PlaceBase = {
+  /** "koh-lipe", "agoda-17193" or "area-ubud". Used as the stop id in trip URLs. */
+  id: string;
+  name: string;
+  countryCode: CountryCode;
+  country: string;
+  lat: number;
+  lng: number;
+};
+
+/** Anywhere that can be a stop in a trip. */
+export type Place = PlaceBase &
+  (
+    | { kind: "curated"; coverage: "full-guide"; agodaCityId: number }
+    | { kind: "agoda"; coverage: "map-hotels"; agodaCityId: number }
+    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number }
+  );
+
+/** An entry in places.json: an Agoda city. Built by scripts/build-places.mjs. */
+export type AgodaPlaceRecord = PlaceBase & {
+  agodaCityId: number;
+  hotelCount: number;
+};
+
+/** An entry in areas.json: part of an Agoda city, located from hotel addresses. */
+export type AreaRecord = PlaceBase & {
+  parentAgodaCityId: number;
+  hotelCount: number;
+  provenance: Provenance;
+};
+
+/** One of the hand-written "Full guide" places. */
 export type Destination = {
   /** URL-safe slug, e.g. "koh-lipe". */
   id: string;
   name: string;
   region: string;
+  countryCode: CountryCode;
+  country: string;
   agodaCityId: number;
   lat: number;
   lng: number;
@@ -27,6 +78,7 @@ export type Destination = {
 };
 
 export type TripStop = {
+  /** The id of any Place. */
   destinationId: string;
   /** Zero-based position in the trip. */
   order: number;

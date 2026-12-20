@@ -1,7 +1,7 @@
-function createName(name: string) {
+/** `visibility` holds the classes that decide when the name shows. */
+function createName(name: string, visibility: string) {
   const label = document.createElement("span");
-  label.className =
-    "absolute top-9 left-1/2 hidden -translate-x-1/2 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-slate-900 shadow-sm group-data-[names=true]/map:block";
+  label.className = `absolute top-9 left-1/2 hidden -translate-x-1/2 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-slate-900 shadow-sm ${visibility}`;
   label.textContent = name;
   return label;
 }
@@ -19,17 +19,30 @@ export function createStopPin(name: string, number: number) {
   pin.setAttribute("role", "img");
   pin.setAttribute("aria-label", `Stop ${number}: ${name}`);
   pin.className = "pointer-events-none z-10 grid size-11 place-items-center";
-  pin.append(createDot(String(number), "size-7 bg-teal-700 text-sm"), createName(name));
+  pin.append(
+    createDot(String(number), "size-7 bg-teal-700 text-sm"),
+    createName(name, "group-data-[names=true]/map:block"),
+  );
   return pin;
 }
 
-/** A destination that is not in the trip; tapping it adds it. */
+/**
+ * A full-guide place that is not in the trip; tapping it adds it. These sit close
+ * together, so zoomed out their names only show on hover or focus.
+ */
 export function createAddPin(name: string, onAdd: () => void) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.setAttribute("aria-label", `Add ${name} to your trip`);
-  pin.className = "grid size-11 cursor-pointer place-items-center";
-  pin.append(createDot("+", "size-6 bg-slate-500 text-base leading-none"), createName(name));
+  pin.className = 
+    "group/pin grid size-11 cursor-pointer place-items-center hover:z-20 focus-visible:z-20";
+  pin.append(
+    createDot("+", "size-6 bg-slate-500 text-base leading-none"),
+    createName(
+      name,
+      "group-hover/pin:block group-focus-visible/pin:block group-data-[names=true]/map:group-data-[close=true]/map:block",
+    ),
+  );
   pin.addEventListener("click", onAdd);
   return pin;
 }

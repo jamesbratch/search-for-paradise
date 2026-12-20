@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { formatDates, formatNights } from "@/lib/format";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
+import type { Place } from "@/lib/types";
+import { CoverageLabel } from "./CoverageLabel";
 
 export function StopCard({
   number,
-  name,
+  place,
   nights,
   dates,
   isFirst,
@@ -14,7 +16,7 @@ export function StopCard({
   onRemove,
 }: {
   number: number;
-  name: string;
+  place: Place;
   nights: number;
   dates: StopDates;
   isFirst: boolean;
@@ -23,6 +25,7 @@ export function StopCard({
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
 }) {
+  const { name } = place;
   return (
     <div>
       <div className="flex items-start gap-3">
@@ -32,8 +35,16 @@ export function StopCard({
         >
           {number}
         </span>
-        <div className="min-w-0">
-          <h2 className="font-semibold">{name}</h2>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <h2 className="font-semibold">{name}</h2>
+            <CoverageLabel place={place} />
+          </div>
+          {place.coverage === "map-hotels" && (
+            <p className="text-xs text-slate-600">
+              Transport details not checked yet
+            </p>
+          )}
           <p className="text-sm text-slate-600">
             {formatDates(dates.checkIn, dates.checkOut)}
           </p>

@@ -1,0 +1,34 @@
+﻿hotel_id,hotel_name,addressline1,city,state,country,countryisocode,longitude,latitude,overview,city_id,number_of_reviews,rating_average,accommodation_type
+1,Beach Hotel 0,Jl. Pantai 0,Bali,,Indonesia,ID,115.1,-8.7,Plain overview,17193,0,,Hotel
+2,Beach Hotel 1,Jl. Pantai 1,Bali,,Indonesia,ID,115.11,-8.69,Plain overview,17193,0,,Hotel
+3,Beach Hotel 2,Jl. Pantai 2,Bali,,Indonesia,ID,115.11999999999999,-8.68,Plain overview,17193,0,,Hotel
+4,Beach Hotel 3,Jl. Pantai 3,Bali,,Indonesia,ID,115.13,-8.67,Plain overview,17193,0,,Hotel
+5,Beach Hotel 4,Jl. Pantai 4,Bali,,Indonesia,ID,115.14,-8.66,Plain overview,17193,0,,Hotel
+6,Rice View 0,Jl. Raya UBUD,Bali,,Indonesia,ID,115.26,-8.5,"First line, with a comma
+second line with a ""quote""",17193,0,,Hotel
+7,Rice View 1,Jl. Raya UBUD,Bali,,Indonesia,ID,115.26100000000001,-8.501,Plain overview,17193,0,,Hotel
+8,Rice View 2,Jl. Raya UBUD,Bali,,Indonesia,ID,115.262,-8.502,Plain overview,17193,0,,Hotel
+9,Rice View 3,Jl. Raya UBUD,Bali,,Indonesia,ID,115.263,-8.503,Plain overview,17193,0,,Hotel
+10,Rice View 4,Jl. Raya UBUD,Bali,,Indonesia,ID,115.26400000000001,-8.504,Plain overview,17193,0,,Hotel
+11,Zero Ubud,Nowhere,Bali,,Indonesia,ID,0,0,Plain overview,17193,0,,Hotel
+12,Blank Coordinates,Nowhere,Bali,,Indonesia,ID,,,Plain overview,17193,0,,Hotel
+13,Small 0,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+14,Small 1,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+15,Small 2,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+16,Small 3,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+17,Small 4,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+18,Small 5,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+19,Small 6,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+20,Small 7,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+21,Small 8,Main road,Small Town,,Thailand,TH,100,10,Plain overview,500,0,,Hotel
+22,Ubud Style Villa,Main road,Small City,,Indonesia,ID,106,-6,Plain overview,600,0,,Hotel
+23,Dublin 0,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+24,Dublin 1,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+25,Dublin 2,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+26,Dublin 3,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+27,Dublin 4,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+28,Dublin 5,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+29,Dublin 6,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+30,Dublin 7,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+31,Dublin 8,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel
+32,Dublin 9,Main road,Dublin,,Ireland,IE,-6,53,Plain overview,700,0,,Hotel

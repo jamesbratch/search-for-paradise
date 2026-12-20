@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:places": "node scripts/build-places.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.23.0",
@@ -22,6 +23,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "csv-parse": "^7.0.3",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",

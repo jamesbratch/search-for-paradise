@@ -1,18 +1,20 @@
 import rawDestinations from "../data/destinations.json";
 import { destinationsSchema } from "./schemas";
-import type { Destination } from "./types";
+import type { Destination, Place } from "./types";
 
 /** Validated on import: invalid catalogue data throws, failing the build. */
 export const destinations: Destination[] =
   destinationsSchema.parse(rawDestinations);
 
-const byId = new Map(destinations.map((d) => [d.id, d]));
-
-export const isKnownDestination = (id: string) => byId.has(id);
-
-/** Throws on unknown ids; check untrusted input with isKnownDestination first. */
-export function getDestination(id: string): Destination {
-  const destination = byId.get(id);
-  if (!destination) throw new Error(`Unknown destination: ${id}`);
-  return destination;
-}
+/** The curated places as map and itinerary stops. Small enough for the client. */
+export const fullGuidePlaces: Place[] = destinations.map((d) => ({
+  id: d.id,
+  name: d.name,
+  countryCode: d.countryCode,
+  country: d.country,
+  lat: d.lat,
+  lng: d.lng,
+  kind: "curated",
+  coverage: "full-guide",
+  agodaCityId: d.agodaCityId,
+}));

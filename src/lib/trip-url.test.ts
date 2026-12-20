@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseTripParams, serializeTrip } from "./trip-url";
+import { isKnownPlace } from "./place-index";
+import { parseTripParams, serializeTrip, toUrlSearchParams } from "./trip-url";
 
-const parse = (query: string) => parseTripParams(new URLSearchParams(query));
+const parse = (query: string) => parseTripParams(new URLSearchParams(query), isKnownPlace);
 
 const QUERY =
   "start=2026-11-03&end=2026-11-24&stops=phuket:5,koh-phi-phi:4,koh-lanta:6,koh-lipe:6";
@@ -28,6 +29,22 @@ describe("trip URL", () => {
     expect(parse(serializeTrip(trip))).toEqual(trip);
   });
 
+  it("round-trips a mix of curated, Agoda and area stops", () => {
+    const query = `${DATES}&stops=agoda-9395:3,koh-lanta:8,area-ubud:10`;
+    const trip = parse(query)!;
+    expect(trip.stops.map((s) => s.destinationId)).toEqual([
+      "agoda-9395",
+      "koh-lanta",
+      "area-ubud",
+    ]);
+    expect(serializeTrip(trip)).toBe(query);
+  });
+
+  it("reads the searchParams object a page receives", () => {
+    const params = toUrlSearchParams({ a: "1", b: ["2", "3"], c: undefined });
+    expect(params.toString()).toBe("a=1&b=2&b=3");
+  });
+
   it("accepts percent-encoded links and nights that do not match the dates", () => {
     expect(parse(`${DATES}&stops=phuket%3A2%2Ckoh-lipe%3A1`)?.stops).toHaveLength(2);
   });
@@ -43,6 +60,8 @@ describe("trip URL", () => {
     ["leave on arrival day", "start=2026-11-03&end=2026-11-03&stops=phuket:1"],
     ["over 60 nights", "start=2026-01-01&end=2026-04-01&stops=phuket:5"],
     ["unknown destination", `${DATES}&stops=atlantis:5`],
+    ["unknown Agoda city", `${DATES}&stops=agoda-1:5`],
+    ["unknown area", `${DATES}&stops=area-atlantis:5`],
     ["duplicate destination", `${DATES}&stops=phuket:5,phuket:3`],
     ["zero nights", `${DATES}&stops=phuket:0`],
     ["negative nights", `${DATES}&stops=phuket:-1`],

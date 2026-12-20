@@ -2,36 +2,44 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { getDestination } from "@/lib/destinations";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
 import {
   assignedNights,
   changeNights,
   isPastTrip,
-  localToday,
   moveStop,
   nightsStatus,
   removeStop,
   stopDates,
 } from "@/lib/trip-logic";
 import { serializeTrip } from "@/lib/trip-url";
-import type { PlannedTrip } from "@/lib/types";
+import type { Place, PlannedTrip, TripStop } from "@/lib/types";
+import { useToday } from "@/lib/use-today";
 import { NightsBadge } from "./NightsBadge";
 import { StopCard } from "./StopCard";
+import { SuggestOrder } from "./SuggestOrder";
 import type { EditStops } from "./TripPlanner";
 
 /** Bottom sheet over the map below 768px, 400px side panel from 768px up. */
 export function ItineraryPanel({
   trip,
+  places,
   expanded,
   onToggleExpanded,
   onEditStops,
+  undoStops,
+  onSuggestOrder,
   onCoveredHeightChange,
 }: {
   trip: PlannedTrip;
+  /** The place for each stop, in the same order as trip.stops. */
+  places: Place[];
   expanded: boolean;
   onToggleExpanded: () => void;
   onEditStops: EditStops;
+  /** The stops before "Suggest order", while that can still be undone. */
+  undoStops: TripStop[] | null;
+  onSuggestOrder: (suggested: TripStop[]) => void;
   onCoveredHeightChange: (height: number) => void;
 }) {
   const panelRef = useRef<HTMLElement>(null);
@@ -47,6 +55,7 @@ export function ItineraryPanel({
     return () => observer.disconnect();
   }, [onCoveredHeightChange]);
 
+  const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
   // The collapsed state only applies to the mobile sheet.
   const body = expanded ? "" : "max-md:hidden";
@@ -95,22 +104,30 @@ export function ItineraryPanel({
           </h1>
           <NightsBadge status={nightsStatus(trip)} />
         </div>
-        {isPastTrip(trip, localToday()) && (
+        {today && isPastTrip(trip, today) && (
           <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
             These dates are in the past
           </p>
         )}
       </header>
 
-      <ol
+      <div
         className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 ${body}`}
       >
+        <SuggestOrder
+          stops={trip.stops}
+          places={places}
+          canUndo={undoStops !== null}
+          onSuggest={onSuggestOrder}
+          onUndo={() => undoStops && onEditStops(() => undoStops)}
+        />
+        <ol>
         {trip.stops.map((stop, index) => (
           <li key={stop.destinationId}>
             {index > 0 && <TransferDivider />}
             <StopCard
               number={index + 1}
-              name={getDestination(stop.destinationId).name}
+              place={places[index]}
               nights={stop.nights}
               dates={dates[index]}
               isFirst={index === 0}
@@ -131,7 +148,8 @@ export function ItineraryPanel({
             />
           </li>
         ))}
-      </ol>
+        </ol>
+      </div>
 
       <footer
         className={`shrink-0 border-t border-slate-200 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center ${body}`}

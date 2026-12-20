@@ -1,4 +1,4 @@
-import { getDestination } from "./destinations";
+import { distanceKm, type Position } from "./geo";
 import type { PlannedTrip, TripStop } from "./types";
 
 export const MAX_TRIP_NIGHTS = 60;
@@ -52,18 +52,6 @@ export function checkTripDates(
 /** True once the leave date has passed; a trip still under way is not past. */
 export const isPastTrip = (trip: Pick<PlannedTrip, "endDate">, today: string) =>
   trip.endDate < today;
-
-/**
- * Orders destinations north to south by latitude.
- *
- * PLACEHOLDER: this ignores how people actually travel. Replace it once real
- * ferry connections exist in the data.
- */
-export function suggestOrder(destinationIds: string[]): string[] {
-  return [...destinationIds].sort(
-    (a, b) => getDestination(b).lat - getDestination(a).lat,
-  );
-}
 
 export type SplitResult =
   | { ok: true; nights: number[] }
@@ -127,52 +115,69 @@ export function nightsStatus(
 const renumber = (stops: TripStop[]): TripStop[] =>
   stops.map((stop, order) => ({ ...stop, order }));
 
-/**
- * Adds a 1-night stop before the first stop that lies further south. This agrees
- * with suggestOrder while leaving any manual reordering of other stops alone.
- */
-export function addStop(stops: TripStop[], destinationId: string): TripStop[] {
-  if (stops.some((s) => s.destinationId === destinationId)) return stops;
-  const { lat } = getDestination(destinationId);
-  const next = stops.findIndex((s) => getDestination(s.destinationId).lat < lat);
-  const index = next === -1 ? stops.length : next;
-  return renumber(
-    stops.toSpliced(index, 0, { destinationId, order: index, nights: 1 }),
-  );
-}
-
 export type BuildResult =
   | { ok: true; stops: TripStop[] }
   | Extract<SplitResult, { ok: false }>;
 
 /**
- * Turns the selected islands into stops, keeping earlier work where possible:
- * - same islands as before: order and nights are kept as they are;
- * - islands added or removed: remaining islands keep their order, new ones go in
- *   their suggested position, and the nights are split evenly again;
- * - no earlier stops: suggested order with an even split.
+ * Turns the chosen places into stops, in the order given. Coming back from Edit
+ * with the same places keeps each one's nights; otherwise nights are split evenly.
  */
 export function buildStops(
   previous: TripStop[],
-  selectedIds: string[],
+  placeIds: string[],
   totalNights: number,
 ): BuildResult {
-  const split = splitNights(totalNights, selectedIds.length);
+  const split = splitNights(totalNights, placeIds.length);
   if (!split.ok) return split;
 
-  const kept = previous.filter((s) => selectedIds.includes(s.destinationId));
-  const addedIds = selectedIds.filter(
-    (id) => !previous.some((s) => s.destinationId === id),
-  );
-  if (kept.length === previous.length && addedIds.length === 0) {
-    return { ok: true, stops: previous };
-  }
+  const nightsById = new Map(previous.map((s) => [s.destinationId, s.nights]));
+  const samePlaces =
+    placeIds.length === previous.length &&
+    placeIds.every((id) => nightsById.has(id));
 
-  const stops = suggestOrder(addedIds).reduce(addStop, kept);
   return {
     ok: true,
-    stops: renumber(stops).map((s, i) => ({ ...s, nights: split.nights[i] })),
+    stops: placeIds.map((destinationId, order) => ({
+      destinationId,
+      order,
+      nights: samePlaces
+        ? nightsById.get(destinationId)!
+        : split.nights[order],
+    })),
   };
+}
+
+/** Adds a 1-night stop at the end. */
+export function addStop(stops: TripStop[], destinationId: string): TripStop[] {
+  if (stops.some((s) => s.destinationId === destinationId)) return stops;
+  return [...stops, { destinationId, order: stops.length, nights: 1 }];
+}
+
+/**
+ * Keeps the first stop, then repeatedly goes to the nearest stop not yet visited
+ * (great-circle distance). Each stop keeps its nights.
+ *
+ * PLACEHOLDER until there is real transport data: straight-line distance says
+ * nothing about whether, or how, people can travel between two places.
+ */
+export function suggestOrder(
+  stops: TripStop[],
+  positionOf: (destinationId: string) => Position,
+): TripStop[] {
+  const [first, ...remaining] = stops;
+  if (!first) return stops;
+
+  const ordered = [first];
+  while (remaining.length) {
+    const here = positionOf(ordered[ordered.length - 1].destinationId);
+    const distances = remaining.map((s) =>
+      distanceKm(here, positionOf(s.destinationId)),
+    );
+    const nearest = distances.indexOf(Math.min(...distances));
+    ordered.push(...remaining.splice(nearest, 1));
+  }
+  return renumber(ordered);
 }
 
 /** A trip always keeps at least one stop. */

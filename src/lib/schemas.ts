@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type {
+  AgodaPlaceRecord,
+  AreaRecord,
   Destination,
   Hotel,
   Provenance,
@@ -17,6 +19,20 @@ const lat = z.number().min(-90).max(90);
 const lng = z.number().min(-180).max(180);
 const positiveInt = z.int().positive();
 
+const countryCode = z.enum([
+  "TH",
+  "VN",
+  "KH",
+  "LA",
+  "MM",
+  "MY",
+  "SG",
+  "ID",
+  "PH",
+  "BN",
+  "TL",
+]);
+
 export const provenanceSchema = z.strictObject({
   source: text,
   lastChecked: z.iso.date().nullable(),
@@ -27,6 +43,8 @@ export const destinationSchema = z.strictObject({
   id: slug,
   name: text,
   region: text,
+  countryCode,
+  country: text,
   agodaCityId: positiveInt,
   lat,
   lng,
@@ -37,6 +55,33 @@ export const destinationSchema = z.strictObject({
 }) satisfies z.ZodType<Destination>;
 
 export const destinationsSchema = z.array(destinationSchema);
+
+export const agodaPlacesSchema = z.array(
+  z.strictObject({
+    id: z.string().regex(/^agoda-\d+$/),
+    agodaCityId: positiveInt,
+    name: text,
+    countryCode,
+    country: text,
+    lat,
+    lng,
+    hotelCount: positiveInt,
+  }),
+) satisfies z.ZodType<AgodaPlaceRecord[]>;
+
+export const areasSchema = z.array(
+  z.strictObject({
+    id: slug.startsWith("area-"),
+    name: text,
+    countryCode,
+    country: text,
+    parentAgodaCityId: positiveInt,
+    lat,
+    lng,
+    hotelCount: positiveInt,
+    provenance: provenanceSchema,
+  }),
+) satisfies z.ZodType<AreaRecord[]>;
 
 export const tripStopSchema = z.strictObject({
   destinationId: slug,

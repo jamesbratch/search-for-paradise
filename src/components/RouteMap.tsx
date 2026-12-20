@@ -9,8 +9,8 @@ import {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { type CSSProperties, useEffect, useRef } from "react";
-import { destinations, getDestination } from "@/lib/destinations";
-import type { TripStop } from "@/lib/types";
+import { fullGuidePlaces } from "@/lib/destinations";
+import type { Place } from "@/lib/types";
 import { createAddPin, createStopPin } from "./map-pins";
 
 const MAP_STYLE_URL =
@@ -24,17 +24,20 @@ setWorkerUrl(
 
 const ROUTE_ID = "route-order";
 
-const position = (id: string): [number, number] => {
-  const { lng, lat } = getDestination(id);
-  return [lng, lat];
-};
+/** A trip with one stop, or close ones, should still show its surroundings. */
+const MAX_FIT_ZOOM = 10;
 
-const routeLine = (stops: TripStop[]) => ({
+/** From this zoom there is room to name the "add" pins. */
+const ADD_PIN_NAMES_ZOOM = 7;
+
+const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
+
+const routeLine = (stops: Place[]) => ({
   type: "Feature" as const,
   properties: {},
   geometry: {
     type: "LineString" as const,
-    coordinates: stops.map((s) => position(s.destinationId)),
+    coordinates: stops.map(position),
   },
 });
 
@@ -44,27 +47,32 @@ export default function RouteMap({
   showNames,
   onAdd,
 }: {
-  stops: TripStop[];
+  /** The trip's places, in order. */
+  stops: Place[];
   /** Pixels at the bottom of the map hidden behind the mobile sheet. */
   coveredHeight: number;
   showNames: boolean;
-  onAdd: (destinationId: string) => void;
+  onAdd: (placeId: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const stopsRef = useRef(stops);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
     const map = new MapLibreMap({
       container: containerRef.current,
       style: MAP_STYLE_URL,
-      center: position(destinations[0].id),
-      zoom: 7,
       // Never collapse the OpenStreetMap credit behind an "i" button.
       attributionControl: { compact: false },
     });
     mapRef.current = map;
+
+    map.on("zoom", () => {
+      const close = map.getZoom() >= ADD_PIN_NAMES_ZOOM;
+      wrapperRef.current?.setAttribute("data-close", String(close));
+    });
 
     map.on("style.load", () => {
       map.addSource(ROUTE_ID, {
@@ -97,25 +105,34 @@ export default function RouteMap({
     stopsRef.current = stops;
     map.getSource<GeoJSONSource>(ROUTE_ID)?.setData(routeLine(stops));
 
-    const markers = destinations.map((d) => {
-      const index = stops.findIndex((s) => s.destinationId === d.id);
-      const element =
-        index === -1
-          ? createAddPin(d.name, () => onAdd(d.id))
-          : createStopPin(d.name, index + 1);
-      return new Marker({ element }).setLngLat(position(d.id)).addTo(map);
-    });
+    const addMarker = (place: Place, element: HTMLElement) =>
+      new Marker({ element }).setLngLat(position(place)).addTo(map);
+
+    const markers = [
+      ...fullGuidePlaces
+        .filter((place) => !stops.some((s) => s.id === place.id))
+        .map((place) =>
+          addMarker(place, createAddPin(place.name, () => onAdd(place.id))),
+        ),
+      ...stops.map((place, index) =>
+        addMarker(place, createStopPin(place.name, index + 1)),
+      ),
+    ];
     return () => markers.forEach((marker) => marker.remove());
   }, [stops, onAdd]);
+
+  // Changes only when a stop is added or removed, so that changing nights or the
+  // order never moves the map.
+  const stopPositions = JSON.stringify(stops.map(position).sort());
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    // Every destination has a pin, in the trip or not, so always fit all of them.
     const bounds = new LngLatBounds();
-    for (const d of destinations) bounds.extend(position(d.id));
+    for (const lngLat of JSON.parse(stopPositions)) bounds.extend(lngLat);
     map.fitBounds(bounds, {
       animate: false,
+      maxZoom: MAX_FIT_ZOOM,
       padding: {
         top: 32,
         // Clears the attribution, plus the pin's name when shown.
@@ -124,10 +141,11 @@ export default function RouteMap({
         right: 56,
       },
     });
-  }, [coveredHeight, showNames]);
+  }, [stopPositions, coveredHeight, showNames]);
 
   return (
     <div
+      ref={wrapperRef}
       data-names={showNames}
       style={{ "--covered-height": `${coveredHeight}px` } as CSSProperties}
       className="route-map group/map h-full w-full"

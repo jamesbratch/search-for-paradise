@@ -1,4 +1,3 @@
-import { isKnownDestination } from "./destinations";
 import { tripSchema } from "./schemas";
 import { MAX_TRIP_NIGHTS, nightsBetween } from "./trip-logic";
 import type { PlannedTrip } from "./types";
@@ -9,10 +8,25 @@ export const DRAFT_TRIP_ID = "draft";
 /** Where to send someone whose trip link cannot be read. */
 export const INVALID_TRIP_PATH = "/?notice=invalid-trip";
 
-type ReadableParams = Pick<URLSearchParams, "get">;
+/** Converts the `searchParams` a Next.js page receives. */
+export function toUrlSearchParams(
+  searchParams: Record<string, string | string[] | undefined>,
+): URLSearchParams {
+  return new URLSearchParams(
+    Object.entries(searchParams).flatMap(([key, value]) =>
+      [value ?? []].flat().map((item) => [key, item]),
+    ),
+  );
+}
 
-/** Returns null for anything missing, malformed, unknown or out of range. */
-export function parseTripParams(params: ReadableParams): PlannedTrip | null {
+/**
+ * Returns null for anything missing, malformed, unknown or out of range.
+ * `isKnownPlace` is passed in because only the server has the full place list.
+ */
+export function parseTripParams(
+  params: URLSearchParams,
+  isKnownPlace: (id: string) => boolean,
+): PlannedTrip | null {
   const startDate = params.get("start");
   const endDate = params.get("end");
   const stops = params.get("stops");
@@ -33,7 +47,7 @@ export function parseTripParams(params: ReadableParams): PlannedTrip | null {
   const ids = trip.stops.map((s) => s.destinationId);
   const valid =
     nightsBetween(startDate, endDate).ok &&
-    ids.every(isKnownDestination) &&
+    ids.every(isKnownPlace) &&
     new Set(ids).size === ids.length &&
     trip.stops.every((s) => s.nights >= 1 && s.nights <= MAX_TRIP_NIGHTS);
   return valid ? { ...trip, startDate, endDate } : null;
