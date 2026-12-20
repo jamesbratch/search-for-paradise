@@ -1,0 +1,102 @@
+[
+  {
+    "id": "phuket",
+    "name": "Phuket",
+    "region": "Phuket Province",
+    "agodaCityId": 16056,
+    "lat": 7.8881,
+    "lng": 98.3975,
+    "shortDescription": "Thailand's largest island, on the Andaman Sea and linked to the mainland by road bridge. The marker shows Phuket Town, on the south-east side of the island.",
+    "bestFor": [
+      "beaches",
+      "nightlife",
+      "old town"
+    ],
+    "seasonNote": null,
+    "provenance": {
+      "source": "approximate, needs verification",
+      "lastChecked": null,
+      "confidence": "unverified"
+    }
+  },
+  {
+    "id": "krabi-ao-nang",
+    "name": "Krabi (Ao Nang)",
+    "region": "Krabi Province",
+    "agodaCityId": 14865,
+    "lat": 8.0314,
+    "lng": 98.8225,
+    "shortDescription": "Beach town on the mainland coast of Krabi Province, facing the Andaman Sea.",
+    "bestFor": [
+      "beaches",
+      "limestone scenery",
+      "rock climbing"
+    ],
+    "seasonNote": null,
+    "provenance": {
+      "source": "approximate, needs verification",
+      "lastChecked": null,
+      "confidence": "unverified"
+    }
+  },
+  {
+    "id": "ko-phi-phi",
+    "name": "Ko Phi Phi",
+    "region": "Krabi Province",
+    "agodaCityId": 15878,
+    "lat": 7.739,
+    "lng": 98.7704,
+    "shortDescription": "Small island group in the Andaman Sea between Phuket and the Krabi mainland. Accommodation is on the largest island, Ko Phi Phi Don.",
+    "bestFor": [
+      "snorkelling",
+      "diving",
+      "nightlife"
+    ],
+    "seasonNote": null,
+    "provenance": {
+      "source": "approximate, needs verification",
+      "lastChecked": null,
+      "confidence": "unverified"
+    }
+  },
+  {
+    "id": "koh-lanta",
+    "name": "Koh Lanta",
+    "region": "Krabi Province",
+    "agodaCityId": 17026,
+    "lat": 7.6493,
+    "lng": 99.0379,
+    "shortDescription": "Island area off the coast of southern Krabi Province. Most visitor accommodation is on Ko Lanta Yai; the marker shows Ban Saladan at its northern end.",
+    "bestFor": [
+      "beaches",
+      "families",
+      "diving"
+    ],
+    "seasonNote": null,
+    "provenance": {
+      "source": "approximate, needs verification",
+      "lastChecked": null,
+      "confidence": "unverified"
+    }
+  },
+  {
+    "id": "ko-lipe",
+    "name": "Ko Lipe",
+    "region": "Satun Province",
+    "agodaCityId": 105662,
+    "lat": 6.4894,
+    "lng": 99.3018,
+    "shortDescription": "Small island in the Andaman Sea in Satun Province, close to the Malaysian maritime border.",
+    "bestFor": [
+      "beaches",
+      "snorkelling",
+      "diving"
+    ],
+    "seasonNote": null,
+    "provenance": {
+      "source": "approximate, needs verification",
+      "lastChecked": null,
+      "confidence": "unverified"
+    }
+  }
+]
