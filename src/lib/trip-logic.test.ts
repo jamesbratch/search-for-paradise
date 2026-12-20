@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   addStop,
   assignedNights,
+  buildStops,
   changeNights,
+  checkTripDates,
+  isPastTrip,
+  localToday,
   moveStop,
   nightsBetween,
   nightsStatus,
@@ -42,6 +46,46 @@ describe("nightsBetween", () => {
     ["2026-13-01", "2026-13-04", "invalid-date"],
   ])("%s to %s is rejected as %s", (start, end, error) => {
     expect(nightsBetween(start, end)).toEqual({ ok: false, error });
+  });
+});
+
+describe("past dates", () => {
+  const today = "2026-12-20";
+
+  it("uses the local calendar date, at either end of the day", () => {
+    expect(localToday(new Date(2026, 0, 5, 0, 1))).toBe("2026-01-05");
+    expect(localToday(new Date(2026, 11, 20, 23, 59))).toBe("2026-12-20");
+  });
+
+  it("rejects arriving before today, even without a leave date", () => {
+    const error = { ok: false, error: "arrive-in-past" };
+    expect(checkTripDates("2026-12-19", "2026-12-27", today)).toEqual(error);
+    expect(checkTripDates("2026-12-19", "", today)).toEqual(error);
+  });
+
+  it("accepts arriving today or later", () => {
+    expect(checkTripDates(today, "2026-12-27", today)).toEqual({
+      ok: true,
+      nights: 7,
+    });
+    expect(checkTripDates("2027-01-03", "2027-01-05", today).ok).toBe(true);
+  });
+
+  it("still applies the other date rules", () => {
+    expect(checkTripDates("", "", today)).toEqual({
+      ok: false,
+      error: "invalid-date",
+    });
+    expect(checkTripDates("2027-01-03", "2027-01-03", today)).toEqual({
+      ok: false,
+      error: "leave-not-after-arrive",
+    });
+  });
+
+  it("treats a trip as past only after its leave date", () => {
+    expect(isPastTrip({ endDate: "2026-12-19" }, today)).toBe(true);
+    expect(isPastTrip({ endDate: "2026-12-20" }, today)).toBe(false);
+    expect(isPastTrip({ endDate: "2026-12-21" }, today)).toBe(false);
   });
 });
 
@@ -123,6 +167,69 @@ describe("nightsStatus", () => {
         stops: makeStops(["phuket", nights]),
       }),
     ).toEqual(expected);
+  });
+});
+
+describe("buildStops", () => {
+  // Deliberately neither in suggested order nor evenly split.
+  const custom = makeStops(["koh-lipe", 7], ["phuket", 2], ["koh-lanta", 3]);
+
+  it("uses the suggested order and an even split for a new trip", () => {
+    expect(buildStops([], ["koh-lipe", "phuket", "koh-lanta"], 10)).toEqual({
+      ok: true,
+      stops: makeStops(["phuket", 4], ["koh-lanta", 3], ["koh-lipe", 3]),
+    });
+  });
+
+  it.each([12, 20, 5])(
+    "keeps custom order and nights for the same islands over %i nights",
+    (total) => {
+      expect(
+        buildStops(custom, ["phuket", "koh-lanta", "koh-lipe"], total),
+      ).toEqual({ ok: true, stops: custom });
+    },
+  );
+
+  it("keeps the remaining order and re-splits after a removal", () => {
+    expect(buildStops(custom, ["phuket", "koh-lipe"], 9)).toEqual({
+      ok: true,
+      stops: makeStops(["koh-lipe", 5], ["phuket", 4]),
+    });
+  });
+
+  it("inserts added islands as addStop does and re-splits", () => {
+    const result = buildStops(
+      custom,
+      ["koh-lipe", "phuket", "koh-lanta", "koh-phi-phi"],
+      12,
+    );
+    expect(result).toEqual({
+      ok: true,
+      stops: makeStops(
+        ["koh-phi-phi", 3],
+        ["koh-lipe", 3],
+        ["phuket", 3],
+        ["koh-lanta", 3],
+      ),
+    });
+    expect(result.ok && ids(result.stops)).toEqual(
+      ids(addStop(custom, "koh-phi-phi")),
+    );
+  });
+
+  it("handles swapping one island for another", () => {
+    expect(
+      buildStops(custom, ["koh-lipe", "phuket", "krabi-ao-nang"], 10),
+    ).toEqual({
+      ok: true,
+      stops: makeStops(["krabi-ao-nang", 4], ["koh-lipe", 3], ["phuket", 3]),
+    });
+  });
+
+  it("rejects more islands than nights, even for the same islands", () => {
+    expect(
+      buildStops(custom, ["phuket", "koh-lanta", "koh-lipe"], 2),
+    ).toEqual({ ok: false, error: "more-stops-than-nights" });
   });
 });
 

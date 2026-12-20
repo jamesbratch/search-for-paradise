@@ -26,6 +26,33 @@ export function nightsBetween(start: string, end: string): NightsResult {
   return { ok: true, nights };
 }
 
+/** Today as YYYY-MM-DD in the user's own timezone. */
+export function localToday(now = new Date()): string {
+  const pad = (value: number, length: number) =>
+    String(value).padStart(length, "0");
+  return [
+    pad(now.getFullYear(), 4),
+    pad(now.getMonth() + 1, 2),
+    pad(now.getDate(), 2),
+  ].join("-");
+}
+
+/** The date rules for planning a trip: nightsBetween, plus no past arrivals. */
+export function checkTripDates(
+  arrive: string,
+  leave: string,
+  today: string,
+): NightsResult | { ok: false; error: "arrive-in-past" } {
+  if (ISO_DATE.test(arrive) && arrive < today) {
+    return { ok: false, error: "arrive-in-past" };
+  }
+  return nightsBetween(arrive, leave);
+}
+
+/** True once the leave date has passed; a trip still under way is not past. */
+export const isPastTrip = (trip: Pick<PlannedTrip, "endDate">, today: string) =>
+  trip.endDate < today;
+
 /**
  * Orders destinations north to south by latitude.
  *
@@ -112,6 +139,40 @@ export function addStop(stops: TripStop[], destinationId: string): TripStop[] {
   return renumber(
     stops.toSpliced(index, 0, { destinationId, order: index, nights: 1 }),
   );
+}
+
+export type BuildResult =
+  | { ok: true; stops: TripStop[] }
+  | Extract<SplitResult, { ok: false }>;
+
+/**
+ * Turns the selected islands into stops, keeping earlier work where possible:
+ * - same islands as before: order and nights are kept as they are;
+ * - islands added or removed: remaining islands keep their order, new ones go in
+ *   their suggested position, and the nights are split evenly again;
+ * - no earlier stops: suggested order with an even split.
+ */
+export function buildStops(
+  previous: TripStop[],
+  selectedIds: string[],
+  totalNights: number,
+): BuildResult {
+  const split = splitNights(totalNights, selectedIds.length);
+  if (!split.ok) return split;
+
+  const kept = previous.filter((s) => selectedIds.includes(s.destinationId));
+  const addedIds = selectedIds.filter(
+    (id) => !previous.some((s) => s.destinationId === id),
+  );
+  if (kept.length === previous.length && addedIds.length === 0) {
+    return { ok: true, stops: previous };
+  }
+
+  const stops = suggestOrder(addedIds).reduce(addStop, kept);
+  return {
+    ok: true,
+    stops: renumber(stops).map((s, i) => ({ ...s, nights: split.nights[i] })),
+  };
 }
 
 /** A trip always keeps at least one stop. */

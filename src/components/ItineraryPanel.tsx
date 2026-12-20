@@ -7,6 +7,8 @@ import { formatDatesWithYear, formatNights } from "@/lib/format";
 import {
   assignedNights,
   changeNights,
+  isPastTrip,
+  localToday,
   moveStop,
   nightsStatus,
   removeStop,
@@ -93,6 +95,11 @@ export function ItineraryPanel({
           </h1>
           <NightsBadge status={nightsStatus(trip)} />
         </div>
+        {isPastTrip(trip, localToday()) && (
+          <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
+            These dates are in the past
+          </p>
+        )}
       </header>
 
       <ol
