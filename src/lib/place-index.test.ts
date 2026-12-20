@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rawPlaces from "../data/places.json";
 import { destinations, fullGuidePlaces } from "./destinations";
-import { getPlace, isKnownPlace, placeEntries } from "./place-index";
+import { displayName, getPlace, isKnownPlace, placeEntries } from "./place-index";
 
 const places = placeEntries.map((e) => e.place);
 
@@ -46,6 +46,26 @@ describe("place index", () => {
       parentAgodaCityId: 17193,
     });
     expect(getPlace("atlantis")).toBeUndefined();
+  });
+
+  it("shows Thai islands as Koh but keeps Agoda's spelling for search", () => {
+    const entry = placeEntries.find((e) => e.place.id === "agoda-17389");
+    expect(entry?.place.name).toBe("Koh Tao");
+    expect(entry?.searchName).toBe("Ko Tao");
+    expect(getPlace("agoda-17402")?.name).toBe("Koh Pha-ngan");
+    expect(
+      places.filter((p) => p.countryCode === "TH" && p.name.startsWith("Ko ")),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["Ko Tao", "TH", "Koh Tao"],
+    ["Koh Samui", "TH", "Koh Samui"],
+    ["Kosum Phisai", "TH", "Kosum Phisai"],
+    ["Laem Ko Tao", "TH", "Laem Ko Tao"],
+    ["Ko Example", "KH", "Ko Example"],
+  ] as const)("displayName(%s, %s) is %s", (name, countryCode, expected) => {
+    expect(displayName(name, countryCode)).toBe(expected);
   });
 
   it("uses the same curated places as the client", () => {

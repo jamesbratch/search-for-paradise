@@ -91,7 +91,7 @@ export function PlaceSearch({
     message = `No places found for “${result.query}”.`;
 
   return (
-    <div className="mt-5">
+    <div className="mt-3">
       <label htmlFor={`${id}-input`} className="text-sm font-medium">
         Search a place in Southeast Asia
       </label>

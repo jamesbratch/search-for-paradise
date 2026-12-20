@@ -28,19 +28,20 @@ export function createStopPin(name: string, number: number) {
 
 /**
  * A full-guide place that is not in the trip; tapping it adds it. These sit close
- * together, so zoomed out their names only show on hover or focus.
+ * together, so zooming out first hides their names (until hover or focus), then
+ * the pins. RouteMap sets data-zoom to "far", "middle" or "close".
  */
 export function createAddPin(name: string, onAdd: () => void) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.setAttribute("aria-label", `Add ${name} to your trip`);
   pin.className = 
-    "group/pin grid size-11 cursor-pointer place-items-center hover:z-20 focus-visible:z-20";
+    "group/pin grid size-11 cursor-pointer place-items-center group-data-[zoom=far]/map:hidden hover:z-20 focus-visible:z-20";
   pin.append(
     createDot("+", "size-6 bg-slate-500 text-base leading-none"),
     createName(
       name,
-      "group-hover/pin:block group-focus-visible/pin:block group-data-[names=true]/map:group-data-[close=true]/map:block",
+      "group-hover/pin:block group-focus-visible/pin:block group-data-[names=true]/map:group-data-[zoom=close]/map:block",
     ),
   );
   pin.addEventListener("click", onAdd);

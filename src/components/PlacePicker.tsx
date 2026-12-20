@@ -60,16 +60,6 @@ export function PlacePicker({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <DateField
-          label="Arrive"
-          value={arrive}
-          min={today ?? undefined}
-          onChange={setArrive}
-        />
-        <DateField label="Leave" value={leave} onChange={setLeave} />
-      </div>
-
       <PlaceSearch chosenIds={chosenIds} onChoose={addPlace} />
 
       <h2 className="mt-5 text-sm font-medium">Popular in Thailand</h2>
@@ -93,7 +83,7 @@ export function PlacePicker({
         })}
       </ul>
 
-      <div className="mt-6 mb-6">
+      <div className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <h2 className="font-semibold">Your places</h2>
           <p aria-live="polite" className="text-sm text-slate-700">
@@ -107,6 +97,16 @@ export function PlacePicker({
             setChosen((places) => places.filter((p) => p.id !== id))
           }
         />
+      </div>
+
+      <div className="mt-6 mb-6 grid grid-cols-2 gap-3">
+        <DateField
+          label="Arrive"
+          value={arrive}
+          min={today ?? undefined}
+          onChange={setArrive}
+        />
+        <DateField label="Leave" value={leave} onChange={setLeave} />
       </div>
 
       <div className="sticky bottom-0 -mx-4 mt-auto border-t border-slate-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

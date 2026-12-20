@@ -8,6 +8,7 @@ const entry = (
   coverage: "full-guide" | "map-hotels" = "map-hotels",
 ): SearchEntry => ({
   hotelCount,
+  searchName: name,
   place: {
     id: name,
     name,
@@ -63,6 +64,13 @@ describe("searchPlaces ranking", () => {
     expect(names("koh", entries)).toEqual(["Koh C", "Koh B", "Koh A"]);
   });
 
+  it("matches the search name, not the displayed name", () => {
+    const renamed = entry("Agoda Spelling");
+    renamed.place = { ...renamed.place, name: "Shown Name" };
+    expect(names("agoda", [renamed])).toEqual(["Shown Name"]);
+    expect(names("shown", [renamed])).toEqual([]);
+  });
+
   it("returns at most 8", () => {
     const entries = Array.from({ length: 20 }, (_, i) => entry(`Place ${i}`));
     expect(names("place", entries)).toHaveLength(8);
@@ -77,14 +85,18 @@ describe("searching the real places", () => {
   it.each([
     ["bali", "Bali"],
     ["ubud", "Ubud"],
-    ["koh tao", "Ko Tao"],
-    ["ko tao", "Ko Tao"],
+    ["koh tao", "Koh Tao"],
+    ["ko tao", "Koh Tao"],
     ["hoi an", "Hoi An"],
     ["Hội An", "Hoi An"],
     ["el nido", "El Nido"],
-    ["phangan", "Ko Pha-ngan"],
-    ["pha-ngan", "Ko Pha-ngan"],
-    ["Koh Pha Ngan", "Ko Pha-ngan"],
+    ["phangan", "Koh Pha-ngan"],
+    ["pha-ngan", "Koh Pha-ngan"],
+    ["Koh Pha Ngan", "Koh Pha-ngan"],
+    ["Ko Pha-ngan", "Koh Pha-ngan"],
+    ["Ko Samet", "Koh Samet"],
+    ["Koh Samet", "Koh Samet"],
+    ["Ko Phi Phi", "Koh Phi Phi"],
     ["danang", "Da Nang"],
     ["PHUKET", "Phuket"],
     ["ao nang", "Krabi (Ao Nang)"],

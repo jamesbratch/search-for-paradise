@@ -77,6 +77,13 @@ function distanceKm(a, b) {
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * Matches any of the terms as whole words, in any letter case, so "coron" matches
+ * "Coron, Palawan" but not "Corong Corong". Terms must not contain regex syntax.
+ */
+export const wholeWords = (terms) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:${terms.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+
 /** The value that occurs most often. */
 function mostCommon(values) {
   const counts = new Map();
@@ -117,7 +124,7 @@ async function readHotels(csvPath) {
       // Blank coordinates become 0, which is ignored along with real zeros.
       lat: Number(row.latitude) || 0,
       lng: Number(row.longitude) || 0,
-      searchText: `${row.addressline1}\n${row.hotel_name}`.toLowerCase(),
+      searchText: `${row.addressline1}\n${row.hotel_name}`,
     });
   }
   return hotels;
@@ -164,11 +171,12 @@ function buildAreas(hotels, today) {
   const areas = [];
   const report = [];
   for (const { name, countryCode, terms, parent } of AREAS) {
+    const pattern = wholeWords(terms);
     const matches = located(hotels).filter(
       (h) =>
         h.countryCode === countryCode &&
         (parent === null || h.city === parent) &&
-        terms.some((term) => h.searchText.includes(term)),
+        pattern.test(h.searchText),
     );
     if (!matches.length) {
       report.push({ name, matches: 0, spreadKm: null, warning: "no matches, left out" });

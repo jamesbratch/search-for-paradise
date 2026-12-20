@@ -3,7 +3,12 @@ import type { Place } from "./types";
 export const MIN_QUERY_LENGTH = 2;
 const MAX_RESULTS = 8;
 
-export type SearchEntry = { place: Place; hotelCount: number };
+export type SearchEntry = {
+  place: Place;
+  /** Matched instead of place.name, which may be spelled differently for display. */
+  searchName: string;
+  hotelCount: number;
+};
 
 /**
  * Lower-case words without accents or punctuation, so "Hội An" becomes
@@ -43,7 +48,7 @@ export function searchPlaces(query: string, entries: SearchEntry[]): Place[] {
 
   return entries
     .flatMap((entry) => {
-      const quality = matchQuality(entry.place.name, compactQuery);
+      const quality = matchQuality(entry.searchName, compactQuery);
       return quality === null ? [] : [{ ...entry, quality }];
     })
     .sort(

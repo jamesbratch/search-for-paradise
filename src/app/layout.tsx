@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Island Hopper (working title)",
-  description: "Thailand island-hopping trip planner",
+  description: "Island-hopping trip planner for Southeast Asia",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

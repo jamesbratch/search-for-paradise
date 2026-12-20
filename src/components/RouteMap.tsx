@@ -27,8 +27,20 @@ const ROUTE_ID = "route-order";
 /** A trip with one stop, or close ones, should still show its surroundings. */
 const MAX_FIT_ZOOM = 10;
 
-/** From this zoom there is room to name the "add" pins. */
+/**
+ * Below this zoom the "add" pins are hidden. The closest two, Koh Phi Phi and Koh
+ * Lanta, are then under 36px apart, and by zoom 5.9 their 24px circles would touch.
+ * Any higher would hide them on small phones even for a trip around those islands.
+ */
+const ADD_PINS_ZOOM = 6.5;
+
+/** From this zoom there is also room for their names. */
 const ADD_PIN_NAMES_ZOOM = 7;
+
+const zoomLevel = (zoom: number) => {
+  if (zoom < ADD_PINS_ZOOM) return "far";
+  return zoom < ADD_PIN_NAMES_ZOOM ? "middle" : "close";
+};
 
 const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
 
@@ -70,8 +82,7 @@ export default function RouteMap({
     mapRef.current = map;
 
     map.on("zoom", () => {
-      const close = map.getZoom() >= ADD_PIN_NAMES_ZOOM;
-      wrapperRef.current?.setAttribute("data-close", String(close));
+      wrapperRef.current?.setAttribute("data-zoom", zoomLevel(map.getZoom()));
     });
 
     map.on("style.load", () => {
