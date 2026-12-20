@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isKnownPlace } from "../place-index";
 import { parseTripParams } from "../trip-url";
-import { routeTripPath, suggestPath } from "./links";
+import { parseSuggestParams, routeTripPath, suggestPath } from "./links";
 
 const values = { arrive: "2027-11-03", leave: "2027-11-24", adults: 3, currency: "GBP" } as const;
 
@@ -35,5 +35,34 @@ describe("suggestPath", () => {
     expect(suggestPath("VN", { ...values, arrive: "", leave: "" })).toBe(
       "/suggest?country=VN&adults=3&currency=GBP",
     );
+  });
+});
+
+describe("interests and pace in the URL", () => {
+  const choices = { interests: ["beaches", "diving"] as const, pace: "relaxed" as const };
+
+  it("adds interests, pace and the routes view", () => {
+    expect(suggestPath("TH", values, { interests: [...choices.interests], pace: choices.pace, showRoutes: true })).toBe(
+      "/suggest?country=TH&start=2027-11-03&end=2027-11-24&adults=3&currency=GBP&interests=beaches,diving&pace=relaxed&view=routes",
+    );
+  });
+
+  it("round-trips", () => {
+    const path = suggestPath("TH", values, { interests: [...choices.interests], pace: "packed", showRoutes: true });
+    expect(parseSuggestParams(new URL(path, "http://x").searchParams)).toEqual({
+      countryCode: "TH", ...values, interests: ["beaches", "diving"], pace: "packed", showRoutes: true,
+    });
+  });
+
+  it("reads old links and bad values leniently", () => {
+    const parse = (q: string) => parseSuggestParams(new URLSearchParams(q));
+    expect(parse("country=VN")).toEqual({
+      countryCode: "VN", arrive: "", leave: "", adults: 2, currency: "USD", interests: [], pace: "balanced", showRoutes: false,
+    });
+    expect(parse("country=VN&interests=food,golf,food,surf,beaches,budget,luxury&pace=slow&adults=9&start=x")).toMatchObject({
+      interests: ["food", "surf", "beaches", "budget"], pace: "balanced", adults: 2, arrive: "",
+    });
+    expect(parse("country=FR")).toBeNull();
+    expect(parse("country=VN&interests=hasOwnProperty")?.interests).toEqual([]);
   });
 });

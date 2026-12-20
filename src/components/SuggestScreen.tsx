@@ -2,10 +2,16 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { formatDates, formatNights } from "@/lib/format";
 import { CURRENCIES } from "@/lib/schemas";
-import { routeTripPath } from "@/lib/suggest/links";
+import {
+  parseSuggestParams,
+  routeTripPath,
+  type SuggestState,
+  suggestPath,
+} from "@/lib/suggest/links";
 import {
   INTERESTS,
   type Interest,
@@ -17,7 +23,7 @@ import {
 } from "@/lib/suggest/options";
 import type { SuggestedRoute } from "@/lib/suggest/service";
 import { checkTripDates } from "@/lib/trip-logic";
-import type { CountryCode, Currency } from "@/lib/types";
+import type { Currency } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { CoverageLabel } from "./CoverageLabel";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
@@ -53,37 +59,116 @@ const ERROR_BY_STATUS: Record<number, ErrorKind> = {
   422: "too-few-places",
 };
 
-type Results = { generatedBy: string; options: SuggestedRoute[]; values: Values };
+type Results = {
+  key: string;
+  generatedBy: string;
+  options: SuggestedRoute[];
+  values: Values;
+};
 
+/** What stops a request; null when the choices are complete. */
+function problemWith(
+  state: Pick<SuggestState, "arrive" | "leave" | "interests">,
+  today: string,
+): string | null {
+  const range = checkTripDates(state.arrive, state.leave, today);
+  if (!range.ok) return DATE_ERRORS[range.error];
+  if (range.nights < MIN_SUGGEST_NIGHTS)
+    return `Suggestions need at least ${formatNights(MIN_SUGGEST_NIGHTS)}.`;
+  if (!state.interests.length) return "Choose at least one interest.";
+  return null;
+}
+
+/**
+ * Every choice lives in the URL, and "view=routes" means routes were asked for.
+ * So a refresh, or Back from the trip, asks again, and the server's cache answers
+ * without another AI call.
+ */
 export function SuggestScreen({
-  countryCode,
   countryName,
   canSuggest,
   initial,
 }: {
-  countryCode: CountryCode;
   countryName: string;
   canSuggest: boolean;
-  initial: Values;
+  initial: SuggestState;
 }) {
   const today = useToday();
-  const [values, setValues] = useState(initial);
-  const [interests, setInterests] = useState<Interest[]>([]);
-  const [pace, setPace] = useState<Pace>("balanced");
-  const [loading, setLoading] = useState(false);
+  const searchParams = useSearchParams();
+  const url = useMemo(
+    () => parseSuggestParams(new URLSearchParams(searchParams.toString())) ?? initial,
+    [searchParams, initial],
+  );
+  const { countryCode } = initial;
+  const [values, setValues] = useState<Values>(initial);
+  const [interests, setInterests] = useState<Interest[]>(initial.interests);
+  const [pace, setPace] = useState<Pace>(initial.pace);
   const [error, setError] = useState<ErrorKind | null>(
     canSuggest ? null : "too-few-places",
   );
   const [results, setResults] = useState<Results | null>(null);
+  /** True when this page added the routes entry to history, so Back returns to the form. */
+  const [pushedRoutes, setPushedRoutes] = useState(false);
 
   const set = (change: Partial<Values>) => setValues((v) => ({ ...v, ...change }));
-  const range = checkTripDates(values.arrive, values.leave, today ?? "");
+  const problem = problemWith({ ...values, interests }, today ?? "");
 
-  let problem: string | null = null;
-  if (!range.ok) problem = DATE_ERRORS[range.error];
-  else if (range.nights < MIN_SUGGEST_NIGHTS)
-    problem = `Suggestions need at least ${formatNights(MIN_SUGGEST_NIGHTS)}.`;
-  else if (!interests.length) problem = "Choose at least one interest.";
+  // The request the URL asks for, once today's date is known on this device.
+  const request =
+    url.showRoutes && canSuggest && today !== null && !problemWith(url, today)
+      ? {
+          countryCode,
+          startDate: url.arrive,
+          endDate: url.leave,
+          interests: url.interests,
+          pace: url.pace,
+        }
+      : null;
+  // Only these go to the server: nothing about the traveller.
+  const requestKey = request ? JSON.stringify(request) : null;
+  const shown = results && results.key === requestKey ? results : null;
+  const loading = requestKey !== null && !shown && !error;
+
+  useEffect(() => {
+    if (!requestKey || results?.key === requestKey) return;
+    const controller = new AbortController();
+    const values = { arrive: url.arrive, leave: url.leave, adults: url.adults, currency: url.currency };
+    const formPath = suggestPath(countryCode, values, { interests: url.interests, pace: url.pace });
+    async function load() {
+      try {
+        const response = await fetch("/api/suggest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: requestKey,
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          setError(ERROR_BY_STATUS[response.status] ?? "failed");
+          window.history.replaceState(null, "", formPath);
+          return;
+        }
+        const { generatedBy, options } = await response.json();
+        setResults({ key: requestKey!, generatedBy, options, values });
+      } catch {
+        if (controller.signal.aborted) return;
+        setError("failed");
+        window.history.replaceState(null, "", formPath);
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [requestKey, results?.key, countryCode, url]);
+
+  // A routes link that cannot be requested (e.g. dates now past) shows the form instead.
+  useEffect(() => {
+    if (url.showRoutes && today !== null && !requestKey && canSuggest) {
+      window.history.replaceState(
+        null,
+        "",
+        suggestPath(countryCode, url, { interests: url.interests, pace: url.pace }),
+      );
+    }
+  }, [url, today, requestKey, canSuggest, countryCode]);
 
   function toggleInterest(interest: Interest) {
     setInterests((list) =>
@@ -95,44 +180,38 @@ export function SuggestScreen({
     );
   }
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (problem || loading || !canSuggest) return;
-    setLoading(true);
     setError(null);
-    try {
-      const response = await fetch("/api/suggest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Only these: nothing about the traveller goes to the AI.
-        body: JSON.stringify({
-          countryCode,
-          startDate: values.arrive,
-          endDate: values.leave,
-          interests,
-          pace,
-        }),
-      });
-      if (!response.ok) {
-        setError(ERROR_BY_STATUS[response.status] ?? "failed");
-        return;
-      }
-      const { generatedBy, options } = await response.json();
-      setResults({ generatedBy, options, values });
-    } catch {
-      setError("failed");
-    } finally {
-      setLoading(false);
+    const choices = { interests, pace };
+    // The form entry keeps these choices, so Back from the routes returns to them.
+    window.history.replaceState(null, "", suggestPath(countryCode, values, choices));
+    window.history.pushState(
+      null,
+      "",
+      suggestPath(countryCode, values, { ...choices, showRoutes: true }),
+    );
+    setPushedRoutes(true);
+  }
+
+  function backToForm() {
+    if (pushedRoutes) {
+      setPushedRoutes(false);
+      window.history.back();
+    } else {
+      // Opened straight on the routes (a refresh or a link): Back returns to them.
+      window.history.pushState(
+        null,
+        "",
+        suggestPath(countryCode, url, { interests: url.interests, pace: url.pace }),
+      );
     }
   }
 
-  if (results) {
+  if (shown) {
     return (
-      <SuggestResults
-        countryName={countryName}
-        results={results}
-        onBack={() => setResults(null)}
-      />
+      <SuggestResults countryName={countryName} results={shown} onBack={backToForm} />
     );
   }
 

@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { normalizeWords } from "../place-search";
 import { splitNightsByWeight } from "../trip-logic";
+import type { Candidate } from "./candidates";
 import { MAX_SUGGEST_STOPS } from "./options";
 import { TEXT_LIMITS } from "./prompt";
 
@@ -47,22 +49,35 @@ const looseOption = z.object({
     .array(
       z.object({
         placeId: z.string().catch(""),
+        placeName: z.string().catch(""),
         nights: z.number().catch(1),
         reason: z.string().catch(""),
-      }).catch({ placeId: "", nights: 1, reason: "" }),
+      }).catch({ placeId: "", placeName: "", nights: 1, reason: "" }),
     )
     .catch([]),
 });
 
+/** Names compared without case, accents or punctuation; "Ko" and "Koh" match. */
+const nameKey = (name: string) => normalizeWords(name).join(" ");
+
 /**
  * Turns whatever the model returned into routes we can show, never trusting it:
- * only known places, each once, nights adding up to the trip, and no prices or
- * travel times in any text.
+ * only known places, each once, never an area together with its own city, nights
+ * adding up to the trip, and no prices or travel times in any text.
  */
 export function validateSuggestions(
   raw: unknown,
-  { placeIds, nights }: { placeIds: ReadonlySet<string>; nights: number },
+  { candidates, nights }: { candidates: Pick<Candidate, "id" | "name" | "parentId">[]; nights: number },
 ): { options: ValidOption[]; corrections: Correction[] } {
+  const placeIds = new Set(candidates.map((c) => c.id));
+  const idsByName = new Map<string, string[]>();
+  for (const { id, name } of candidates) {
+    const key = nameKey(name);
+    idsByName.set(key, [...(idsByName.get(key) ?? []), id]);
+  }
+  const parentOf = new Map(
+    candidates.flatMap((c) => (c.parentId ? [[c.id, c.parentId] as const] : [])),
+  );
   const corrections: Correction[] = [];
   const rawOptions = z.object({ options: z.array(z.unknown()) }).safeParse(raw);
   if (!rawOptions.success) {
@@ -79,18 +94,40 @@ export function validateSuggestions(
     if (!parsed.success) return note("dropped: not an option");
     const option = parsed.data;
 
-    const seen = new Set<string>();
-    let stops = option.stops.filter(({ placeId }) => {
-      if (!placeIds.has(placeId)) {
-        note(`dropped stop: unknown placeId "${placeId.slice(0, 40)}"`);
-        return false;
+    // An unknown id is recovered only when its name matches exactly one candidate.
+    const known = option.stops.flatMap((stop) => {
+      if (placeIds.has(stop.placeId)) return [stop];
+      const matches = idsByName.get(nameKey(stop.placeName)) ?? [];
+      const shownId = `"${stop.placeId.slice(0, 40)}"`;
+      if (matches.length === 1) {
+        note(`recovered stop: unknown placeId ${shownId} matched by name to ${matches[0]}`);
+        return [{ ...stop, placeId: matches[0] }];
       }
+      note(
+        `dropped stop: unknown placeId ${shownId}${matches.length > 1 ? `, name matches ${matches.length} places` : ""}`,
+      );
+      return [];
+    });
+
+    const seen = new Set<string>();
+    const deduped = known.filter(({ placeId }) => {
       if (seen.has(placeId)) {
         note(`dropped stop: ${placeId} repeated`);
         return false;
       }
       seen.add(placeId);
       return true;
+    });
+
+    // An area is part of its city, so a route never has both: keep the area.
+    const areaParents = new Set(
+      deduped.flatMap(({ placeId }) => parentOf.get(placeId) ?? []),
+    );
+    let stops = deduped.filter(({ placeId }) => {
+      if (!areaParents.has(placeId)) return true;
+      const area = deduped.find((s) => parentOf.get(s.placeId) === placeId)!;
+      note(`dropped stop: ${placeId} is the city of area ${area.placeId}`);
+      return false;
     });
     const cap = Math.min(MAX_SUGGEST_STOPS, nights);
     if (stops.length > cap) {

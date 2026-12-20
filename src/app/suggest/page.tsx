@@ -3,11 +3,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SuggestScreen } from "@/components/SuggestScreen";
 import { placeEntries } from "@/lib/place-index";
-import { currencySchema, adultsSchema } from "@/lib/schemas";
 import { buildCandidates } from "@/lib/suggest/candidates";
 import { countryName } from "@/lib/suggest/countries";
-import { countryCodeSchema } from "@/lib/suggest/options";
-import { DEFAULT_ADULTS, DEFAULT_CURRENCY, toUrlSearchParams } from "@/lib/trip-url";
+import { parseSuggestParams } from "@/lib/suggest/links";
+import { toUrlSearchParams } from "@/lib/trip-url";
 
 export const metadata: Metadata = {
   title: "Route suggestions · Island Hopper (working title)",
@@ -23,32 +22,15 @@ export default function SuggestPage({ searchParams }: PageProps<"/suggest">) {
   );
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 async function Suggest({ searchParams }: { searchParams: SearchParams }) {
-  const params = toUrlSearchParams(await searchParams);
-  const country = countryCodeSchema.safeParse(params.get("country"));
-  if (!country.success) redirect("/");
-
-  // Anything missing or invalid is simply left for the user to fill in.
-  const date = (key: string) => {
-    const value = params.get(key) ?? "";
-    return ISO_DATE.test(value) ? value : "";
-  };
-  const adults = adultsSchema.safeParse(Number(params.get("adults")));
-  const currency = currencySchema.safeParse(params.get("currency"));
+  const state = parseSuggestParams(toUrlSearchParams(await searchParams));
+  if (!state) redirect("/");
 
   return (
     <SuggestScreen
-      countryCode={country.data}
-      countryName={countryName(country.data)}
-      canSuggest={buildCandidates(country.data, placeEntries).length >= 2}
-      initial={{
-        arrive: date("start"),
-        leave: date("end"),
-        adults: adults.success ? adults.data : DEFAULT_ADULTS,
-        currency: currency.success ? currency.data : DEFAULT_CURRENCY,
-      }}
+      countryName={countryName(state.countryCode)}
+      canSuggest={buildCandidates(state.countryCode, placeEntries).length >= 2}
+      initial={state}
     />
   );
 }

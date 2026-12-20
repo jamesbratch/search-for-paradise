@@ -68,7 +68,7 @@ export function createSuggestionService({
     }
 
     const { options, corrections } = validateSuggestions(raw, {
-      placeIds: new Set(candidates.map((c) => c.id)),
+      candidates,
       nights,
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);

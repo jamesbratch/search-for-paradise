@@ -65,3 +65,11 @@ describe("buildCandidates", () => {
     }
   });
 });
+
+describe("area parents", () => {
+  it("records each area's city, for the validator only", () => {
+    const list = buildCandidates("ID", placeEntries);
+    expect(list.find((c) => c.id === "area-ubud")?.parentId).toBe("agoda-17193");
+    expect(list.find((c) => c.id === "agoda-17193")?.parentId).toBeUndefined();
+  });
+});

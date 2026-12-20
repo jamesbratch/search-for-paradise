@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { hasPriceOrDuration, validateSuggestions } from "./validate";
 
-const placeIds = new Set(["a", "b", "c", "d"]);
-const check = (raw: unknown, nights = 10) => validateSuggestions(raw, { placeIds, nights });
+const candidates = [
+  { id: "a", name: "A" },
+  { id: "b", name: "B" },
+  { id: "c", name: "C" },
+  { id: "d", name: "D" },
+];
+const check = (raw: unknown, nights = 10, list = candidates) =>
+  validateSuggestions(raw, { candidates: list, nights });
 
 const option = (stops: [string, number][], extra = {}) => ({
   title: "Beaches and reefs",
   summary: "Sand and snorkelling.",
   seasonNote: "Dry season, calm seas.",
-  stops: stops.map(([placeId, nights]) => ({ placeId, nights, reason: "Good beaches." })),
+  stops: stops.map(([placeId, nights]) => ({ placeId, placeName: placeId.toUpperCase(), nights, reason: "Good beaches." })),
   ...extra,
 });
 
 describe("validateSuggestions", () => {
   it("keeps a good option as it is", () => {
     const { options, corrections } = check({ options: [option([["a", 4], ["b", 6]])] });
-    expect(options).toEqual([option([["a", 4], ["b", 6]])]);
+    const { stops, ...rest } = option([["a", 4], ["b", 6]]);
+    // The name is only for recovery; routes carry the id.
+    expect(options).toEqual([{ ...rest, stops: stops.map(({ placeId, nights, reason }) => ({ placeId, nights, reason })) }]);
     expect(corrections).toEqual([]);
   });
 
@@ -29,6 +37,69 @@ describe("validateSuggestions", () => {
       "dropped stop: a repeated",
       "nights rescaled from [3,3] to [5,5]",
     ]);
+  });
+
+  it("recovers an unknown id when its name matches exactly one candidate", () => {
+    const list = [
+      { id: "agoda-17191", name: "Khao Lak" },
+      { id: "koh-lanta", name: "Koh Lanta" },
+      { id: "agoda-1", name: "San Jose" },
+      { id: "agoda-2", name: "San José" },
+    ];
+    const stop = (placeId: string, placeName: string, nights: number) => ({ placeId, placeName, nights, reason: "" });
+    const raw = {
+      options: [{
+        title: "T", summary: "", seasonNote: null,
+        stops: [
+          stop("khao-lak", "KHAO  lak", 4),
+          stop("lanta", "Ko Lanta", 3),
+          stop("san-jose", "San Jose", 2),
+          stop("krabi", "Krabi", 1),
+        ],
+      }],
+    };
+    const { options, corrections } = check(raw, 10, list);
+    expect(options[0].stops.map((s) => [s.placeId, s.nights])).toEqual([["agoda-17191", 6], ["koh-lanta", 4]]);
+    expect(corrections.map((c) => c.change)).toEqual([
+      'recovered stop: unknown placeId "khao-lak" matched by name to agoda-17191',
+      'recovered stop: unknown placeId "lanta" matched by name to koh-lanta',
+      'dropped stop: unknown placeId "san-jose", name matches 2 places',
+      'dropped stop: unknown placeId "krabi"',
+      "nights rescaled from [4,3] to [6,4]",
+    ]);
+  });
+
+  it("never recovers by a name that only partly matches", () => {
+    const raw = { options: [option([["a", 5], ["b", 5]])] };
+    raw.options[0].stops[1] = { placeId: "x", placeName: "B Island", nights: 5, reason: "" };
+    expect(check(raw).options).toEqual([]);
+  });
+
+  it("keeps an area and drops its city, then rescales", () => {
+    const list = [
+      { id: "agoda-17193", name: "Bali" },
+      { id: "area-ubud", name: "Ubud", parentId: "agoda-17193" },
+      { id: "area-canggu", name: "Canggu", parentId: "agoda-17193" },
+      { id: "agoda-9", name: "Gili" },
+    ];
+    const { options, corrections } = check(
+      { options: [option([["agoda-17193", 4], ["area-ubud", 3], ["agoda-9", 3]]), option([["area-canggu", 5], ["area-ubud", 5]])] },
+      10,
+      list,
+    );
+    expect(options.map((o) => o.stops.map((s) => [s.placeId, s.nights]))).toEqual([
+      [["area-ubud", 5], ["agoda-9", 5]],
+      [["area-canggu", 5], ["area-ubud", 5]],
+    ]);
+    expect(corrections.map((c) => c.change)).toEqual([
+      "dropped stop: agoda-17193 is the city of area area-ubud",
+      "nights rescaled from [3,3] to [5,5]",
+    ]);
+  });
+
+  it("drops an option left with one stop after removing the city", () => {
+    const list = [{ id: "city", name: "City" }, { id: "area", name: "Area", parentId: "city" }];
+    expect(check({ options: [option([["city", 5], ["area", 5]])] }, 10, list).options).toEqual([]);
   });
 
   it("keeps relative weights when rescaling, with at least one night each", () => {

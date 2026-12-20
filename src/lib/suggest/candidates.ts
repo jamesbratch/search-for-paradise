@@ -11,7 +11,14 @@ const HUBS = 12;
 const NEAR_KM = 150;
 
 /** One place the AI may choose from. */
-export type Candidate = { id: string; name: string; region: string; hotelCount: number };
+export type Candidate = {
+  id: string;
+  name: string;
+  region: string;
+  hotelCount: number;
+  /** For an area, the id of the city it is part of. Never sent to the AI. */
+  parentId?: string;
+};
 
 const cityIdOf = (place: Place) =>
   place.kind === "area" ? place.parentAgodaCityId : place.agodaCityId;
@@ -37,12 +44,12 @@ export function buildCandidates(
     .toSorted((a, b) => b.hotelCount - a.hotelCount)
     .slice(0, HUBS)
     .map((e) => e.place);
-  const cityName = new Map(cities.map((e) => [cityIdOf(e.place), e.place.name]));
+  const cityByAgodaId = new Map(cities.map((e) => [cityIdOf(e.place), e.place]));
 
   function region(place: Place): string {
     if (place.kind === "area") {
-      const parent = cityName.get(place.parentAgodaCityId);
-      if (parent) return `area within ${parent}`;
+      const parent = cityByAgodaId.get(place.parentAgodaCityId);
+      if (parent) return `area within ${parent.name}`;
     }
     const nearest = hubs
       .filter((hub) => hub.id !== place.id)
@@ -53,10 +60,15 @@ export function buildCandidates(
       : `${place.lat.toFixed(1)}, ${place.lng.toFixed(1)}`;
   }
 
-  return chosen.map(({ place, hotelCount }) => ({
-    id: place.id,
-    name: place.name,
-    region: region(place),
-    hotelCount,
-  }));
+  return chosen.map(({ place, hotelCount }) => {
+    const parent =
+      place.kind === "area" ? cityByAgodaId.get(place.parentAgodaCityId) : undefined;
+    return {
+      id: place.id,
+      name: place.name,
+      region: region(place),
+      hotelCount,
+      ...(parent && { parentId: parent.id }),
+    };
+  });
 }
