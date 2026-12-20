@@ -40,13 +40,13 @@
     }
   },
   {
-    "id": "ko-phi-phi",
-    "name": "Ko Phi Phi",
+    "id": "koh-phi-phi",
+    "name": "Koh Phi Phi",
     "region": "Krabi Province",
     "agodaCityId": 15878,
     "lat": 7.739,
     "lng": 98.7704,
-    "shortDescription": "Small island group in the Andaman Sea between Phuket and the Krabi mainland. Accommodation is on the largest island, Ko Phi Phi Don.",
+    "shortDescription": "Small island group in the Andaman Sea between Phuket and the Krabi mainland. Accommodation is on the largest island, Koh Phi Phi Don.",
     "bestFor": [
       "snorkelling",
       "diving",
@@ -66,7 +66,7 @@
     "agodaCityId": 17026,
     "lat": 7.6493,
     "lng": 99.0379,
-    "shortDescription": "Island area off the coast of southern Krabi Province. Most visitor accommodation is on Ko Lanta Yai; the marker shows Ban Saladan at its northern end.",
+    "shortDescription": "Island area off the coast of southern Krabi Province. Most visitor accommodation is on Koh Lanta Yai; the marker shows Ban Saladan at its northern end.",
     "bestFor": [
       "beaches",
       "families",
@@ -80,8 +80,8 @@
     }
   },
   {
-    "id": "ko-lipe",
-    "name": "Ko Lipe",
+    "id": "koh-lipe",
+    "name": "Koh Lipe",
     "region": "Satun Province",
     "agodaCityId": 105662,
     "lat": 6.4894,

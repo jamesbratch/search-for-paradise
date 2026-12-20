@@ -13,7 +13,7 @@ export type Provenance = {
 };
 
 export type Destination = {
-  /** URL-safe slug, e.g. "ko-lipe". */
+  /** URL-safe slug, e.g. "koh-lipe". */
   id: string;
   name: string;
   region: string;
@@ -41,6 +41,9 @@ export type Trip = {
   endDate: string | null;
   stops: TripStop[];
 };
+
+/** A trip whose dates have been chosen and validated. */
+export type PlannedTrip = Trip & { startDate: string; endDate: string };
 
 export type TransferMode =
   | "ferry"

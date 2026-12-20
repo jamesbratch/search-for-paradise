@@ -1,0 +1,117 @@
+import type { ReactNode } from "react";
+import { formatDates, formatNights } from "@/lib/format";
+import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
+
+export function StopCard({
+  number,
+  name,
+  nights,
+  dates,
+  isFirst,
+  isLast,
+  onChangeNights,
+  onMove,
+  onRemove,
+}: {
+  number: number;
+  name: string;
+  nights: number;
+  dates: StopDates;
+  isFirst: boolean;
+  isLast: boolean;
+  onChangeNights: (delta: -1 | 1) => void;
+  onMove: (offset: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-7 shrink-0 place-items-center rounded-full bg-teal-700 text-sm font-semibold text-white"
+        >
+          {number}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-semibold">{name}</h2>
+          <p className="text-sm text-slate-600">
+            {formatDates(dates.checkIn, dates.checkOut)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-1 flex items-center justify-between">
+        <div className="flex items-center" role="group" aria-label={`Nights in ${name}`}>
+          <IconButton
+            label={`One night less in ${name}`}
+            disabled={nights <= 1}
+            onClick={() => onChangeNights(-1)}
+          >
+            −
+          </IconButton>
+          <span aria-live="polite" className="min-w-16 text-center text-sm">
+            {formatNights(nights)}
+          </span>
+          <IconButton
+            label={`One night more in ${name}`}
+            disabled={nights >= MAX_TRIP_NIGHTS}
+            onClick={() => onChangeNights(1)}
+          >
+            +
+          </IconButton>
+        </div>
+        <div className="flex items-center">
+          <IconButton
+            label={`Move ${name} up`}
+            disabled={isFirst}
+            onClick={() => onMove(-1)}
+          >
+            ↑
+          </IconButton>
+          <IconButton
+            label={`Move ${name} down`}
+            disabled={isLast}
+            onClick={() => onMove(1)}
+          >
+            ↓
+          </IconButton>
+          <button
+            type="button"
+            aria-label={`Remove ${name}`}
+            // A trip needs at least one stop.
+            disabled={isFirst && isLast}
+            onClick={onRemove}
+            className="-mr-2 h-11 cursor-pointer px-2 text-sm text-red-800 disabled:cursor-not-allowed disabled:text-slate-400"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="group grid size-11 cursor-pointer place-items-center disabled:cursor-not-allowed"
+    >
+      <span className="grid size-8 place-items-center rounded-full border border-slate-400 text-lg leading-none group-hover:bg-slate-100 group-disabled:border-slate-200 group-disabled:bg-white group-disabled:text-slate-400">
+        {children}
+      </span>
+    </button>
+  );
+}

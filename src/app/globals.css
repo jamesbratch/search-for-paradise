@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+/* Lift MapLibre's attribution above the mobile itinerary sheet. */
+.route-map .maplibregl-ctrl-bottom-right {
+  bottom: var(--covered-height);
+}
