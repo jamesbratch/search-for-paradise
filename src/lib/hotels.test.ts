@@ -94,3 +94,9 @@ describe("filterHotels", () => {
     );
   });
 });
+
+describe("places without hotels", () => {
+  it("returns none for Badung, which has no hotel file", async () => {
+    expect(await getHotels(getPlace("agoda-717279")!)).toEqual([]);
+  });
+});

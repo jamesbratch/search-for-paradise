@@ -27,6 +27,10 @@ export const formatDatesWithYear = (start: string, end: string) =>
 export const formatNights = (nights: number) =>
   `${nights} ${nights === 1 ? "night" : "nights"}`;
 
+/** "1 room, 3 adults": the only occupancy that Agoda prices are searched for. */
+export const formatOccupancy = (adults: number) =>
+  `1 room, ${adults} ${adults === 1 ? "adult" : "adults"}`;
+
 /** "US$140.67": the symbol says which dollar, and the amount is not rounded. */
 export const formatPrice = (amount: number, currency: Currency) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);

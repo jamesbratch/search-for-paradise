@@ -3,8 +3,12 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildAgodaLink } from "@/lib/agoda-link";
-import { formatDates } from "@/lib/format";
+import {
+  agodaCityIdOf,
+  buildAgodaCityLink,
+  buildAgodaLink,
+} from "@/lib/agoda-link";
+import { formatDates, formatOccupancy } from "@/lib/format";
 import {
   filterHotels,
   type HotelFilters,
@@ -86,6 +90,8 @@ export function HotelsScreen({
   ];
   const today = useToday();
   const bookable = today !== null && checkIn >= today;
+  const stay = bookable ? { checkIn, checkOut } : null;
+  const noHotels = status === "ready" && !hotels.length;
   const prices = useHotelPrices(
     cards.map((h) => h.agodaHotelId),
     bookable ? { checkIn, checkOut, adults, currency } : null,
@@ -112,8 +118,6 @@ export function HotelsScreen({
   if (status === "loading") message = "Loading hotels…";
   else if (status === "failed")
     message = "Hotels aren’t loading right now. Go back and try again.";
-  else if (!hotels.length)
-    message = "We don’t have any hotels for this place yet.";
   else if (!matching.length) message = "No hotels match these filters.";
 
   return (
@@ -133,8 +137,10 @@ export function HotelsScreen({
           Hotels in {place.name}
         </h1>
         <p className="text-sm text-slate-600">
-          {formatDates(checkIn, checkOut)} · {adults}{" "}
-          {adults === 1 ? "adult" : "adults"}
+          {formatDates(checkIn, checkOut)} ·{" "}
+          {noHotels
+            ? formatOccupancy(adults)
+            : `Prices for ${formatOccupancy(adults)}`}
           {place.kind === "area" && " · approximate area"}
         </p>
         {place.coverage === "map-hotels" && (
@@ -147,7 +153,9 @@ export function HotelsScreen({
             These dates have started or passed, so there are no live prices.
           </p>
         )}
-        <HotelFilterChips filters={filters} onChange={changeFilters} />
+        {!noHotels && (
+          <HotelFilterChips filters={filters} onChange={changeFilters} />
+        )}
       </header>
 
       <div className="relative isolate min-h-0 bg-slate-100 md:col-start-2 md:row-span-3 md:row-start-1">
@@ -163,7 +171,30 @@ export function HotelsScreen({
       {/* As tall as a row of cards from the start, so that the map does not shrink
           after it has been fitted to the hotels. */}
       <div className="min-h-48 border-t border-slate-200 md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
-        {message ? (
+        {noHotels ? (
+          <div className="p-4">
+            <p className="font-semibold">We don’t list hotels here yet</p>
+            <p className="mt-1 text-sm text-slate-600">
+              Agoda may still have places to stay in {place.name} for your
+              dates.
+            </p>
+            <a
+              href={buildAgodaCityLink({
+                cid,
+                cityId: agodaCityIdOf(place),
+                currency,
+                adults,
+                stay,
+              })}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              className="mt-3 flex h-11 items-center justify-center rounded-lg border border-teal-700 text-sm font-semibold text-teal-800 hover:bg-teal-50 md:max-w-xs"
+            >
+              Search hotels on Agoda
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </div>
+        ) : message ? (
           <p role="status" className="p-4 text-slate-700">
             {message}
           </p>
@@ -189,7 +220,7 @@ export function HotelsScreen({
                   hotelId: hotel.agodaHotelId,
                   currency,
                   adults,
-                  stay: bookable ? { checkIn, checkOut } : null,
+                  stay,
                 })}
               />
             ))}
@@ -209,8 +240,9 @@ export function HotelsScreen({
       </div>
 
       <footer className="border-t border-slate-200 px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-600 md:border-r">
-        Prices from Agoda for your dates. Affiliate links: we may earn a
-        commission at no extra cost to you.
+        {noHotels
+          ? "Affiliate link: we may earn a commission at no extra cost to you."
+          : "Prices from Agoda for your dates. Affiliate links: we may earn a commission at no extra cost to you."}
       </footer>
     </main>
   );

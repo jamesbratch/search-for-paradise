@@ -2,6 +2,7 @@
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { agodaCityIdOf } from "./agoda-link";
 import { distanceKm } from "./geo";
 import { hotelsSchema } from "./schemas";
 import type { Hotel, Place } from "./types";
@@ -28,9 +29,12 @@ export function selectHotels(cityHotels: Hotel[], place: Place): Hotel[] {
 }
 
 export async function getHotels(place: Place): Promise<Hotel[]> {
-  const cityId =
-    place.kind === "area" ? place.parentAgodaCityId : place.agodaCityId;
-  const file = path.join(process.cwd(), "data", "hotels", `${cityId}.json`);
+  const file = path.join(
+    process.cwd(),
+    "data",
+    "hotels",
+    `${agodaCityIdOf(place)}.json`,
+  );
   let json: string;
   try {
     json = await readFile(file, "utf8");
