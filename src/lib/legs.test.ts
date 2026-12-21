@@ -6,6 +6,7 @@ import {
   NO_TRANSPORT,
   type PlaceTransport,
   twelveGoLink,
+  withTravelDate,
 } from "./legs";
 import { transportFor, transportForPlaces } from "./transport";
 import type { Place } from "./types";
@@ -35,6 +36,7 @@ describe("twelveGoLink", () => {
     expect(twelveGoLink({ ...verified, date: "2027-01-05", today: "2026-12-21" })).toEqual({
       href: "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494",
       label: "See times & book on 12Go",
+      source: "verified-slugs",
     });
   });
 
@@ -57,10 +59,45 @@ describe("twelveGoLink", () => {
     const search = {
       href: "https://12go.asia/en/?z=17995494",
       label: "Search on 12Go",
+      source: "search",
     };
     const date = "2027-01-05";
     expect(twelveGoLink({ fromSlug: "manila", toSlug: null, date, today: null })).toEqual(search);
     expect(twelveGoLink({ fromSlug: null, toSlug: "el-nido", date, today: null })).toEqual(search);
+  });
+});
+
+describe("twelveGoLink with a timetable link", () => {
+  const timetableLink = "https://12go.asia/en/travel/phi-phi/koh-lanta?z=17995494&curr=USD";
+
+  it("uses the timetable's route link when the slugs are not verified", () => {
+    expect(
+      twelveGoLink({ fromSlug: "koh-phi-phi", toSlug: null, timetableLink, date: "2027-01-09", today: "2026-12-21" }),
+    ).toEqual({
+      href: "https://12go.asia/en/travel/phi-phi/koh-lanta?z=17995494&curr=USD&date=2027-01-09",
+      label: "See times & book on 12Go",
+      source: "timetable",
+    });
+  });
+
+  it("leaves a past date out of the timetable link", () => {
+    expect(
+      twelveGoLink({ fromSlug: null, toSlug: null, timetableLink, date: "2026-12-01", today: "2026-12-21" }).href,
+    ).toBe(timetableLink);
+  });
+
+  it("prefers verified slugs over the timetable link", () => {
+    expect(
+      twelveGoLink({ fromSlug: "phuket", toSlug: "koh-phi-phi", timetableLink, date: "2027-01-09", today: null }).source,
+    ).toBe("verified-slugs");
+  });
+});
+
+describe("withTravelDate", () => {
+  it("replaces any date and affiliate id already in the link", () => {
+    expect(
+      withTravelDate("https://12go.asia/en/travel/a/b?date=2020-01-01&z=1", "2027-01-09", "2026-12-21"),
+    ).toBe("https://12go.asia/en/travel/a/b?z=17995494&date=2027-01-09");
   });
 });
 

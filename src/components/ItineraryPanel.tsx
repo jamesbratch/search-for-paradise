@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
-import { buildLeg, NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
+import { NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
 import {
   assignedNights,
   changeNights,
@@ -131,14 +131,12 @@ export function ItineraryPanel({
           <li key={stop.destinationId}>
             {index > 0 && (
               <LegCard
-                leg={buildLeg({
-                  from: places[index - 1],
-                  to: places[index],
-                  fromTransport: transport[places[index - 1].id] ?? NO_TRANSPORT,
-                  toTransport: transport[places[index].id] ?? NO_TRANSPORT,
-                  date: dates[index - 1].checkOut,
-                  today,
-                })}
+                from={places[index - 1]}
+                to={places[index]}
+                fromTransport={transport[places[index - 1].id] ?? NO_TRANSPORT}
+                toTransport={transport[places[index].id] ?? NO_TRANSPORT}
+                date={dates[index - 1].checkOut}
+                today={today}
               />
             )}
             <StopCard

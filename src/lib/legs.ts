@@ -35,36 +35,59 @@ export function legGuide(km: number, bothHaveAirports: boolean): LegGuide {
   return bothHaveAirports ? "flight" : "long";
 }
 
-export type TwelveGoLink = { href: string; label: string };
+export type LinkSource = "verified-slugs" | "timetable" | "search";
+
+export type TwelveGoLink = { href: string; label: string; source: LinkSource };
+
+/** Adds the travel date to a 12Go link unless it has passed (or `today` is unknown: keep it). */
+export function withTravelDate(href: string, date: string, today: string | null): string {
+  const url = new URL(href);
+  url.searchParams.delete("date");
+  if (!today || date >= today) url.searchParams.set("date", date);
+  url.searchParams.set("z", TWELVE_GO_AFFILIATE_ID);
+  return url.toString();
+}
+
+const ROUTE_LABEL = "See times & book on 12Go";
 
 /**
- * The route page when 12Go's slugs for both places are verified, otherwise 12Go's
- * search page. The date is left out when it has passed. `today` is null while
- * rendering on the server, which cannot know the user's date.
+ * The route page when 12Go's slugs for both places are verified, else the route
+ * link from 12Go's timetable for the leg, else 12Go's search page. The date is left
+ * out when it has passed. `today` is null while rendering on the server, which
+ * cannot know the user's date.
  */
 export function twelveGoLink({
   fromSlug,
   toSlug,
+  timetableLink = null,
   date,
   today,
 }: {
   fromSlug: string | null;
   toSlug: string | null;
+  /** Already checked (https, 12Go's hosts, our affiliate id): see timetable/parse.ts. */
+  timetableLink?: string | null;
   date: string;
   today: string | null;
 }): TwelveGoLink {
-  if (!fromSlug || !toSlug || fromSlug === toSlug) {
+  if (fromSlug && toSlug && fromSlug !== toSlug) {
     return {
-      href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}`,
-      label: "Search on 12Go",
+      href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}`, date, today),
+      label: ROUTE_LABEL,
+      source: "verified-slugs",
     };
   }
-  const params = new URLSearchParams();
-  if (!today || date >= today) params.set("date", date);
-  params.set("z", TWELVE_GO_AFFILIATE_ID);
+  if (timetableLink) {
+    return {
+      href: withTravelDate(timetableLink, date, today),
+      label: ROUTE_LABEL,
+      source: "timetable",
+    };
+  }
   return {
-    href: `${TWELVE_GO}/travel/${fromSlug}/${toSlug}?${params}`,
-    label: "See times & book on 12Go",
+    href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}`,
+    label: "Search on 12Go",
+    source: "search",
   };
 }
 
@@ -85,6 +108,7 @@ export function buildLeg({
   to,
   fromTransport,
   toTransport,
+  timetableLink = null,
   date,
   today,
 }: {
@@ -92,6 +116,7 @@ export function buildLeg({
   to: Place;
   fromTransport: PlaceTransport;
   toTransport: PlaceTransport;
+  timetableLink?: string | null;
   date: string;
   today: string | null;
 }): Leg {
@@ -109,6 +134,7 @@ export function buildLeg({
     link: twelveGoLink({
       fromSlug: fromTransport.twelveGoSlug,
       toSlug: toTransport.twelveGoSlug,
+      timetableLink,
       date,
       today,
     }),
