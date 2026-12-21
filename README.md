@@ -86,6 +86,21 @@ The rules are in `src/lib/legs.ts`.
   Checking slugs by requesting 12go.asia is not possible from a script: its
   `/en/travel/` pages answer with an AWS WAF bot check (HTTP 202,
   `x-amzn-waf-action: challenge`).
+- **Typical timetables** (`src/lib/timetable/`, `GET /api/timetable?from=&to=`): a leg
+  card asks for 12Go's official Timetable Service once it scrolls into view. This is
+  the only 12Go address the app requests. The server tries our place name (Koh/Ko
+  spellings, then known corrections such as Denpasar → Bali, then an area's city),
+  at most 4 requests per leg, 20 s timeout, and keeps each result for 24 hours
+  (failures for 10 minutes; at most 30 requests a minute to 12Go per server; 60
+  requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup
+  reaches our pages, and only https links on 12go.asia / 12go.com are kept. A page
+  whose routes are not the leg asked for (12Go answered Hue → Hoi An with Hue → Da
+  Nang) counts as no timetable. While it loads, the card says "Checking 12Go…". When
+  there is one, the card shows one summary line per kind of transport, each with its
+  own price (US$) and duration ranges, and a "Typical timetable" expander, and its
+  route link replaces "Search on 12Go". Each
+  lookup logs one line, e.g. `[timetable] phuket → koh-phi-phi: ok as
+  Phuket/Koh-Phi-Phi, route link`.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
   links.

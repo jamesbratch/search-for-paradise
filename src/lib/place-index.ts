@@ -64,3 +64,14 @@ const byId = new Map(placeEntries.map(({ place }) => [place.id, place]));
 
 export const getPlace = (id: string): Place | undefined => byId.get(id);
 export const isKnownPlace = (id: string) => byId.has(id);
+
+const cityByAgodaId = new Map(
+  placeEntries
+    .map(({ place }) => place)
+    .filter((p) => p.kind !== "area")
+    .map((p) => [p.agodaCityId, p]),
+);
+
+/** The city an area belongs to, as a place (a full guide when there is one). */
+export const parentCity = (place: Place): Place | undefined =>
+  place.kind === "area" ? cityByAgodaId.get(place.parentAgodaCityId) : undefined;
