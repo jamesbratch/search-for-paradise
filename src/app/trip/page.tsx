@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TripPlanner } from "@/components/TripPlanner";
+import { fullGuidePlaces } from "@/lib/destinations";
 import { getPlace, isKnownPlace } from "@/lib/place-index";
+import { transportForPlaces } from "@/lib/transport";
 import {
   INVALID_TRIP_PATH,
   parseTripParams,
@@ -33,9 +35,12 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
   );
   if (!trip) redirect(INVALID_TRIP_PATH);
 
+  const ids = trip.stops.map((s) => s.destinationId);
   return (
     <TripPlanner
-      tripPlaces={trip.stops.map((s) => getPlace(s.destinationId)!)}
+      tripPlaces={ids.map((id) => getPlace(id)!)}
+      // Stops added on this page are always full guides, so include all of them.
+      transport={transportForPlaces([...ids, ...fullGuidePlaces.map((p) => p.id)])}
     />
   );
 }

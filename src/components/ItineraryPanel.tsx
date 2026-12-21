@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
+import { buildLeg, NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
 import {
   assignedNights,
   changeNights,
@@ -15,6 +16,7 @@ import {
 import { hotelsPath, serializeTrip } from "@/lib/trip-url";
 import type { Place, PlannedTrip, TripStop } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
+import { LegCard } from "./LegCard";
 import { NightsBadge } from "./NightsBadge";
 import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
@@ -24,6 +26,7 @@ import type { EditStops } from "./TripPlanner";
 export function ItineraryPanel({
   trip,
   places,
+  transport,
   expanded,
   onToggleExpanded,
   onEditStops,
@@ -34,6 +37,8 @@ export function ItineraryPanel({
   trip: PlannedTrip;
   /** The place for each stop, in the same order as trip.stops. */
   places: Place[];
+  /** Airport and 12Go slug by place id; places without either are missing. */
+  transport: Record<string, PlaceTransport>;
   expanded: boolean;
   onToggleExpanded: () => void;
   onEditStops: EditStops;
@@ -124,7 +129,18 @@ export function ItineraryPanel({
         <ol>
         {trip.stops.map((stop, index) => (
           <li key={stop.destinationId}>
-            {index > 0 && <TransferDivider />}
+            {index > 0 && (
+              <LegCard
+                leg={buildLeg({
+                  from: places[index - 1],
+                  to: places[index],
+                  fromTransport: transport[places[index - 1].id] ?? NO_TRANSPORT,
+                  toTransport: transport[places[index].id] ?? NO_TRANSPORT,
+                  date: dates[index - 1].checkOut,
+                  today,
+                })}
+              />
+            )}
             <StopCard
               number={index + 1}
               place={places[index]}
@@ -162,17 +178,14 @@ export function ItineraryPanel({
         >
           See hotels for each stop
         </Link>
+        {trip.stops.length > 1 && (
+          <p className="mt-1 text-center text-[11px] leading-4 text-slate-600">
+            Transport links go to 12Go. Affiliate links: we may earn a commission
+            at no extra cost to you.
+          </p>
+        )}
       </footer>
     </section>
   );
 }
 
-function TransferDivider() {
-  return (
-    <div className="flex items-center gap-3 py-2 text-xs text-slate-600">
-      <span className="h-px flex-1 bg-slate-300" />
-      Transfer
-      <span className="h-px flex-1 bg-slate-300" />
-    </div>
-  );
-}
