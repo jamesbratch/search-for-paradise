@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { addStop } from "@/lib/trip-logic";
 import { parseTripParams, serializeTrip } from "@/lib/trip-url";
+import type { PlaceTransport } from "@/lib/legs";
 import type { Place, TripStop } from "@/lib/types";
 import { ItineraryPanel } from "./ItineraryPanel";
 
@@ -20,8 +21,15 @@ export type EditStops = (edit: (stops: TripStop[]) => TripStop[]) => void;
 /**
  * `tripPlaces` are the stops in the URL when the page loaded. Edits here only ever
  * add full-guide places, so together they cover every stop without the full list.
+ * `transport` covers the same places.
  */
-export function TripPlanner({ tripPlaces }: { tripPlaces: Place[] }) {
+export function TripPlanner({
+  tripPlaces,
+  transport,
+}: {
+  tripPlaces: Place[];
+  transport: Record<string, PlaceTransport>;
+}) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
     () => new Map([...fullGuidePlaces, ...tripPlaces].map((p) => [p.id, p])),
@@ -85,6 +93,7 @@ export function TripPlanner({ tripPlaces }: { tripPlaces: Place[] }) {
       <ItineraryPanel
         trip={trip}
         places={places}
+        transport={transport}
         expanded={expanded}
         onToggleExpanded={() => setExpanded((value) => !value)}
         onEditStops={editStops}

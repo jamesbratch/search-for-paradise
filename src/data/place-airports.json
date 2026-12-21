@@ -1,0 +1,3457 @@
+{
+ "agoda-101019": {
+  "iata": "AMQ",
+  "name": "Pattimura International Airport",
+  "distanceKm": 11
+ },
+ "agoda-102326": {
+  "iata": "DGT",
+  "name": "Sibulan Airport",
+  "distanceKm": 28
+ },
+ "agoda-102461": {
+  "iata": "HKT",
+  "name": "Phuket International Airport",
+  "distanceKm": 31
+ },
+ "agoda-102465": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 40
+ },
+ "agoda-102473": {
+  "iata": "MPH",
+  "name": "Godofredo P. Ramos Airport",
+  "distanceKm": 2
+ },
+ "agoda-102475": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 39
+ },
+ "agoda-102488": {
+  "iata": "CGK",
+  "name": "Soekarno-Hatta International Airport",
+  "distanceKm": 17
+ },
+ "agoda-102496": {
+  "iata": "KTG",
+  "name": "Rahadi Osman Airport",
+  "distanceKm": 3
+ },
+ "agoda-102497": {
+  "iata": "BDJ",
+  "name": "Syamsudin Noor International Airport",
+  "distanceKm": 22
+ },
+ "agoda-102498": {
+  "iata": "TRK",
+  "name": "Juwata International Airport / Suharnoko Harbani AFB",
+  "distanceKm": 3
+ },
+ "agoda-102505": {
+  "iata": "MLG",
+  "name": "Abdul Rachman Saleh Airport",
+  "distanceKm": 29
+ },
+ "agoda-1037": {
+  "iata": "UNN",
+  "name": "Ranong Airport",
+  "distanceKm": 21
+ },
+ "agoda-105614": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 11
+ },
+ "agoda-105619": {
+  "iata": "BTU",
+  "name": "Bintulu Airport",
+  "distanceKm": 8
+ },
+ "agoda-10562": {
+  "iata": "BCD",
+  "name": "Bacolod-Silay International Airport",
+  "distanceKm": 13
+ },
+ "agoda-105624": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 46
+ },
+ "agoda-105626": {
+  "iata": "UTH",
+  "name": "Udon Thani International Airport",
+  "distanceKm": 55
+ },
+ "agoda-105644": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 68
+ },
+ "agoda-105645": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 51
+ },
+ "agoda-105650": {
+  "iata": "LDU",
+  "name": "Lahad Datu Airport",
+  "distanceKm": 1
+ },
+ "agoda-105652": {
+  "iata": "VCS",
+  "name": "Con Dao Airport",
+  "distanceKm": 6
+ },
+ "agoda-105661": {
+  "iata": "THD",
+  "name": "Tho Xuan Airport",
+  "distanceKm": 50
+ },
+ "agoda-105938": {
+  "iata": "BFV",
+  "name": "Buri Ram Airport",
+  "distanceKm": 33
+ },
+ "agoda-105945": {
+  "iata": "UBP",
+  "name": "Ubon Ratchathani Airport",
+  "distanceKm": 60
+ },
+ "agoda-105948": {
+  "iata": "DJJ",
+  "name": "Dortheys Hiyo Eluay International Airport",
+  "distanceKm": 14
+ },
+ "agoda-105961": {
+  "iata": "CGM",
+  "name": "Camiguin Airport",
+  "distanceKm": 4
+ },
+ "agoda-105965": {
+  "iata": "LOE",
+  "name": "Loei Airport",
+  "distanceKm": 51
+ },
+ "agoda-105971": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 16
+ },
+ "agoda-105977": {
+  "iata": "PLW",
+  "name": "Mutiara - SIS Al-Jufrie Airport",
+  "distanceKm": 4
+ },
+ "agoda-105980": {
+  "iata": "BCD",
+  "name": "Bacolod-Silay International Airport",
+  "distanceKm": 7
+ },
+ "agoda-105987": {
+  "iata": "SBW",
+  "name": "Sibu Airport",
+  "distanceKm": 16
+ },
+ "agoda-105991": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 25
+ },
+ "agoda-105996": {
+  "iata": "URT",
+  "name": "Surat Thani Airport",
+  "distanceKm": 71
+ },
+ "agoda-105999": {
+  "iata": "KOE",
+  "name": "El Tari Airport",
+  "distanceKm": 7
+ },
+ "agoda-106012": {
+  "iata": "VKG",
+  "name": "Rach Gia Airport",
+  "distanceKm": 6
+ },
+ "agoda-106013": {
+  "iata": "KDI",
+  "name": "Haluoleo Airport",
+  "distanceKm": 16
+ },
+ "agoda-106017": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 24
+ },
+ "agoda-106018": {
+  "iata": "SDK",
+  "name": "Sandakan Airport",
+  "distanceKm": 5
+ },
+ "agoda-106021": {
+  "iata": "TWU",
+  "name": "Tawau Airport",
+  "distanceKm": 57
+ },
+ "agoda-106023": {
+  "iata": "PKY",
+  "name": "Tjilik Riwut Airport",
+  "distanceKm": 5
+ },
+ "agoda-106025": {
+  "iata": "TWU",
+  "name": "Tawau Airport",
+  "distanceKm": 25
+ },
+ "agoda-106026": {
+  "iata": "TOD",
+  "name": "Tioman Airport",
+  "distanceKm": 56
+ },
+ "agoda-106028": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 44
+ },
+ "agoda-106031": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 7
+ },
+ "agoda-106032": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 48
+ },
+ "agoda-106033": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 78
+ },
+ "agoda-106034": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 36
+ },
+ "agoda-106037": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 73
+ },
+ "agoda-106038": {
+  "iata": "PGK",
+  "name": "Depati Amir Airport",
+  "distanceKm": 4
+ },
+ "agoda-106046": {
+  "iata": "TJQ",
+  "name": "H A S Hanandjoeddin International Airport",
+  "distanceKm": 12
+ },
+ "agoda-106056": {
+  "iata": "CJN",
+  "name": "Nusawiru Airport",
+  "distanceKm": 18
+ },
+ "agoda-106057": {
+  "iata": "BDO",
+  "name": "Husein Sastranegara International Airport",
+  "distanceKm": 48
+ },
+ "agoda-106060": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 57
+ },
+ "agoda-106063": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 58
+ },
+ "agoda-106065": {
+  "iata": "BWX",
+  "name": "Banyuwangi Airport",
+  "distanceKm": 10
+ },
+ "agoda-106067": {
+  "iata": "VCL",
+  "name": "Chu Lai Airport",
+  "distanceKm": 33
+ },
+ "agoda-106070": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 35
+ },
+ "agoda-106079": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 78
+ },
+ "agoda-106083": {
+  "iata": "PKZ",
+  "name": "Pakse International Airport",
+  "distanceKm": 29
+ },
+ "agoda-106088": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 31
+ },
+ "agoda-10779": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 12
+ },
+ "agoda-10787": {
+  "iata": "UTH",
+  "name": "Udon Thani International Airport",
+  "distanceKm": 3
+ },
+ "agoda-10871": {
+  "iata": "VTE",
+  "name": "Wattay International Airport",
+  "distanceKm": 5
+ },
+ "agoda-1102": {
+  "iata": "MYY",
+  "name": "Miri Airport",
+  "distanceKm": 8
+ },
+ "agoda-115622": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 45
+ },
+ "agoda-115625": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 27
+ },
+ "agoda-115629": {
+  "iata": "CAH",
+  "name": "Cà Mau Airport",
+  "distanceKm": 3
+ },
+ "agoda-115635": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 43
+ },
+ "agoda-115651": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 69
+ },
+ "agoda-115663": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 42
+ },
+ "agoda-115666": {
+  "iata": "VII",
+  "name": "Vinh Airport",
+  "distanceKm": 6
+ },
+ "agoda-115678": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 17
+ },
+ "agoda-115695": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 29
+ },
+ "agoda-115712": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 22
+ },
+ "agoda-115734": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 34
+ },
+ "agoda-115735": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 24
+ },
+ "agoda-115740": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 16
+ },
+ "agoda-115742": {
+  "iata": "VCL",
+  "name": "Chu Lai Airport",
+  "distanceKm": 31
+ },
+ "agoda-115748": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 61
+ },
+ "agoda-115753": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 58
+ },
+ "agoda-115754": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 40
+ },
+ "agoda-115756": {
+  "iata": "THD",
+  "name": "Tho Xuan Airport",
+  "distanceKm": 34
+ },
+ "agoda-11743": {
+  "iata": "LPT",
+  "name": "Lampang Airport",
+  "distanceKm": 69
+ },
+ "agoda-12384": {
+  "iata": "LPT",
+  "name": "Lampang Airport",
+  "distanceKm": 2
+ },
+ "agoda-12546": {
+  "iata": "THS",
+  "name": "Sukhothai Airport",
+  "distanceKm": 25
+ },
+ "agoda-127844": {
+  "iata": "BKK",
+  "name": "Suvarnabhumi Airport",
+  "distanceKm": 36
+ },
+ "agoda-127848": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 72
+ },
+ "agoda-127869": {
+  "iata": "DMK",
+  "name": "Don Mueang International Airport",
+  "distanceKm": 16
+ },
+ "agoda-127873": {
+  "iata": "PHS",
+  "name": "Phitsanulok Airport",
+  "distanceKm": 40
+ },
+ "agoda-127901": {
+  "iata": "NAW",
+  "name": "Narathiwat Airport",
+  "distanceKm": 51
+ },
+ "agoda-12820": {
+  "iata": "BDO",
+  "name": "Husein Sastranegara International Airport",
+  "distanceKm": 71
+ },
+ "agoda-13170": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 7
+ },
+ "agoda-1399": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 33
+ },
+ "agoda-14018": {
+  "iata": "JOG",
+  "name": "Adisutjipto International Airport",
+  "distanceKm": 6
+ },
+ "agoda-14242": {
+  "iata": "LBU",
+  "name": "Labuan Airport",
+  "distanceKm": 2
+ },
+ "agoda-14472": {
+  "iata": "BDO",
+  "name": "Husein Sastranegara International Airport",
+  "distanceKm": 41
+ },
+ "agoda-14523": {
+  "iata": "KCH",
+  "name": "Kuching International Airport",
+  "distanceKm": 4
+ },
+ "agoda-14524": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 17
+ },
+ "agoda-14865": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 17
+ },
+ "agoda-15121": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 7
+ },
+ "agoda-15395": {
+  "iata": "HGN",
+  "name": "Mae Hong Son Airport",
+  "distanceKm": 3
+ },
+ "agoda-15523": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 4
+ },
+ "agoda-15780": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 5
+ },
+ "agoda-15878": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 46
+ },
+ "agoda-15903": {
+  "iata": "MPH",
+  "name": "Godofredo P. Ramos Airport",
+  "distanceKm": 5
+ },
+ "agoda-15932": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 23
+ },
+ "agoda-15936": {
+  "iata": "PHS",
+  "name": "Phitsanulok Airport",
+  "distanceKm": 4
+ },
+ "agoda-16012": {
+  "iata": "TOD",
+  "name": "Tioman Airport",
+  "distanceKm": 3
+ },
+ "agoda-16056": {
+  "iata": "HKT",
+  "name": "Phuket International Airport",
+  "distanceKm": 24
+ },
+ "agoda-16079": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 10
+ },
+ "agoda-16087": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 14
+ },
+ "agoda-16089": {
+  "iata": "PHY",
+  "name": "Phetchabun Airport",
+  "distanceKm": 12
+ },
+ "agoda-16115": {
+  "iata": "NNT",
+  "name": "Nan Airport",
+  "distanceKm": 13
+ },
+ "agoda-161623": {
+  "iata": "BKS",
+  "name": "Fatmawati Soekarno Airport",
+  "distanceKm": 9
+ },
+ "agoda-161657": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 29
+ },
+ "agoda-161672": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 13
+ },
+ "agoda-161717": {
+  "iata": "JOG",
+  "name": "Adisutjipto International Airport",
+  "distanceKm": 42
+ },
+ "agoda-161718": {
+  "iata": "CXP",
+  "name": "Tunggul Wulung Airport",
+  "distanceKm": 6
+ },
+ "agoda-161737": {
+  "iata": "CXP",
+  "name": "Tunggul Wulung Airport",
+  "distanceKm": 34
+ },
+ "agoda-161742": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 45
+ },
+ "agoda-161749": {
+  "iata": "JBB",
+  "name": "Notohadinegoro Airport",
+  "distanceKm": 8
+ },
+ "agoda-161751": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 14
+ },
+ "agoda-161752": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 48
+ },
+ "agoda-161757": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 17
+ },
+ "agoda-161758": {
+  "iata": "JBB",
+  "name": "Notohadinegoro Airport",
+  "distanceKm": 65
+ },
+ "agoda-161765": {
+  "iata": "BDJ",
+  "name": "Syamsudin Noor International Airport",
+  "distanceKm": 7
+ },
+ "agoda-161769": {
+  "iata": "SMQ",
+  "name": "Sampit (H.Asan) Airport",
+  "distanceKm": 5
+ },
+ "agoda-161771": {
+  "iata": "BXT",
+  "name": "LNG Badak Airport",
+  "distanceKm": 2
+ },
+ "agoda-161781": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 33
+ },
+ "agoda-161798": {
+  "iata": "DUM",
+  "name": "Pinang Kampai Airport",
+  "distanceKm": 46
+ },
+ "agoda-161804": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 39
+ },
+ "agoda-161814": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 44
+ },
+ "agoda-161831": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 46
+ },
+ "agoda-16185": {
+  "iata": "ENI",
+  "name": "El Nido Airport",
+  "distanceKm": 7
+ },
+ "agoda-161850": {
+  "iata": "PDO",
+  "name": "Pendopo Airport",
+  "distanceKm": 44
+ },
+ "agoda-161893": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 13
+ },
+ "agoda-162094": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 45
+ },
+ "agoda-162112": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 27
+ },
+ "agoda-162117": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 69
+ },
+ "agoda-162149": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 34
+ },
+ "agoda-162150": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 38
+ },
+ "agoda-162159": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 37
+ },
+ "agoda-162160": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 45
+ },
+ "agoda-1622": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 5
+ },
+ "agoda-162224": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 25
+ },
+ "agoda-162267": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 53
+ },
+ "agoda-162268": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 12
+ },
+ "agoda-162269": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 35
+ },
+ "agoda-162306": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 23
+ },
+ "agoda-162307": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 12
+ },
+ "agoda-162311": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 28
+ },
+ "agoda-162339": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 29
+ },
+ "agoda-162341": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 30
+ },
+ "agoda-162350": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 59
+ },
+ "agoda-162402": {
+  "iata": "LBU",
+  "name": "Labuan Airport",
+  "distanceKm": 54
+ },
+ "agoda-162414": {
+  "iata": "KUD",
+  "name": "Kudat Airport",
+  "distanceKm": 0
+ },
+ "agoda-162443": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 28
+ },
+ "agoda-16429": {
+  "iata": "TAG",
+  "name": "Bohol-Panglao International Airport",
+  "distanceKm": 5
+ },
+ "agoda-16440": {
+  "iata": "DAD",
+  "name": "Da Nang International Airport",
+  "distanceKm": 5
+ },
+ "agoda-16552": {
+  "iata": "DAD",
+  "name": "Da Nang International Airport",
+  "distanceKm": 23
+ },
+ "agoda-16597": {
+  "iata": "NYU",
+  "name": "Bagan Airport",
+  "distanceKm": 6
+ },
+ "agoda-16599": {
+  "iata": "RGN",
+  "name": "Yangon International Airport",
+  "distanceKm": 12
+ },
+ "agoda-166818": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 20
+ },
+ "agoda-167415": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 44
+ },
+ "agoda-167971": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 19
+ },
+ "agoda-168185": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 33
+ },
+ "agoda-16842": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 36
+ },
+ "agoda-168722": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 35
+ },
+ "agoda-168845": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 54
+ },
+ "agoda-168904": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 14
+ },
+ "agoda-168924": {
+  "iata": "CYP",
+  "name": "Calbayog Airport",
+  "distanceKm": 6
+ },
+ "agoda-16917": {
+  "iata": "SAI",
+  "name": "Siem Reap-Angkor International Airport",
+  "distanceKm": 40
+ },
+ "agoda-16919": {
+  "iata": "LPQ",
+  "name": "Luang Phabang International Airport",
+  "distanceKm": 4
+ },
+ "agoda-16928": {
+  "iata": "LGK",
+  "name": "Langkawi International Airport",
+  "distanceKm": 2
+ },
+ "agoda-16931": {
+  "iata": "HEH",
+  "name": "Heho Airport",
+  "distanceKm": 17
+ },
+ "agoda-170092": {
+  "iata": "WNP",
+  "name": "Naga Airport",
+  "distanceKm": 68
+ },
+ "agoda-17019": {
+  "iata": "HHQ",
+  "name": "Hua Hin Airport",
+  "distanceKm": 7
+ },
+ "agoda-17022": {
+  "iata": "DMK",
+  "name": "Don Mueang International Airport",
+  "distanceKm": 44
+ },
+ "agoda-17023": {
+  "iata": "TDX",
+  "name": "Trat Airport",
+  "distanceKm": 24
+ },
+ "agoda-17026": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 57
+ },
+ "agoda-170340": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 52
+ },
+ "agoda-17036": {
+  "iata": "LOE",
+  "name": "Loei Airport",
+  "distanceKm": 2
+ },
+ "agoda-17161": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 5
+ },
+ "agoda-17182": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 35
+ },
+ "agoda-17187": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 4
+ },
+ "agoda-17188": {
+  "iata": "PQC",
+  "name": "Phú Quốc International Airport",
+  "distanceKm": 2
+ },
+ "agoda-17190": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 71
+ },
+ "agoda-17191": {
+  "iata": "HKT",
+  "name": "Phuket International Airport",
+  "distanceKm": 62
+ },
+ "agoda-17193": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 11
+ },
+ "agoda-17198": {
+  "iata": "USM",
+  "name": "Samui International Airport",
+  "distanceKm": 2
+ },
+ "agoda-172137": {
+  "iata": "GES",
+  "name": "General Santos International Airport",
+  "distanceKm": 11
+ },
+ "agoda-17222": {
+  "iata": "UTP",
+  "name": "U-Tapao–Rayong–Pattaya International Airport",
+  "distanceKm": 51
+ },
+ "agoda-17242": {
+  "iata": "UIH",
+  "name": "Phu Cat Airport",
+  "distanceKm": 29
+ },
+ "agoda-17243": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 35
+ },
+ "agoda-17245": {
+  "iata": "THD",
+  "name": "Tho Xuan Airport",
+  "distanceKm": 62
+ },
+ "agoda-17248": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 44
+ },
+ "agoda-17331": {
+  "iata": "KOS",
+  "name": "Sihanouk International Airport",
+  "distanceKm": 12
+ },
+ "agoda-17341": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 39
+ },
+ "agoda-17383": {
+  "iata": "CJM",
+  "name": "Chumphon Airport",
+  "distanceKm": 30
+ },
+ "agoda-17389": {
+  "iata": "USM",
+  "name": "Samui International Airport",
+  "distanceKm": 65
+ },
+ "agoda-17392": {
+  "iata": "HDY",
+  "name": "Hat Yai International Airport",
+  "distanceKm": 34
+ },
+ "agoda-174011": {
+  "iata": "OZC",
+  "name": "Labo Airport",
+  "distanceKm": 45
+ },
+ "agoda-17402": {
+  "iata": "USM",
+  "name": "Samui International Airport",
+  "distanceKm": 22
+ },
+ "agoda-174484": {
+  "iata": "KLO",
+  "name": "Kalibo International Airport",
+  "distanceKm": 3
+ },
+ "agoda-175418": {
+  "iata": "CEB",
+  "name": "Mactan Cebu International Airport",
+  "distanceKm": 3
+ },
+ "agoda-175522": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 7
+ },
+ "agoda-175919": {
+  "iata": "BSI",
+  "name": "Balesin Island Airport",
+  "distanceKm": 70
+ },
+ "agoda-176012": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 3
+ },
+ "agoda-176192": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 43
+ },
+ "agoda-176409": {
+  "iata": "MBT",
+  "name": "Moises R. Espinosa Airport",
+  "distanceKm": 0
+ },
+ "agoda-17704": {
+  "iata": "DMK",
+  "name": "Don Mueang International Airport",
+  "distanceKm": 49
+ },
+ "agoda-177217": {
+  "iata": "WNP",
+  "name": "Naga Airport",
+  "distanceKm": 9
+ },
+ "agoda-17764": {
+  "iata": "DMK",
+  "name": "Don Mueang International Airport",
+  "distanceKm": 17
+ },
+ "agoda-17765": {
+  "iata": "PXR",
+  "name": "Surin Airport",
+  "distanceKm": 1
+ },
+ "agoda-17766": {
+  "iata": "THS",
+  "name": "Sukhothai Airport",
+  "distanceKm": 53
+ },
+ "agoda-17772": {
+  "iata": "SWQ",
+  "name": "Sultan Muhammad Kaharuddin III Airport",
+  "distanceKm": 1
+ },
+ "agoda-17787": {
+  "iata": "BKK",
+  "name": "Suvarnabhumi Airport",
+  "distanceKm": 48
+ },
+ "agoda-17788": {
+  "iata": "ROI",
+  "name": "Roi Et Airport",
+  "distanceKm": 45
+ },
+ "agoda-17790": {
+  "iata": "NST",
+  "name": "Nakhon Si Thammarat Airport",
+  "distanceKm": 28
+ },
+ "agoda-17791": {
+  "iata": "KOP",
+  "name": "Nakhon Phanom Airport",
+  "distanceKm": 14
+ },
+ "agoda-17792": {
+  "iata": "NAW",
+  "name": "Narathiwat Airport",
+  "distanceKm": 67
+ },
+ "agoda-17793": {
+  "iata": "HHQ",
+  "name": "Hua Hin Airport",
+  "distanceKm": 37
+ },
+ "agoda-17795": {
+  "iata": "ROI",
+  "name": "Roi Et Airport",
+  "distanceKm": 15
+ },
+ "agoda-17797": {
+  "iata": "HDY",
+  "name": "Hat Yai International Airport",
+  "distanceKm": 63
+ },
+ "agoda-17798": {
+  "iata": "TDX",
+  "name": "Trat Airport",
+  "distanceKm": 22
+ },
+ "agoda-17800": {
+  "iata": "ROI",
+  "name": "Roi Et Airport",
+  "distanceKm": 52
+ },
+ "agoda-178025": {
+  "iata": "TAC",
+  "name": "Daniel Z. Romualdez Airport",
+  "distanceKm": 52
+ },
+ "agoda-178313": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 20
+ },
+ "agoda-178324": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 41
+ },
+ "agoda-178365": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 3
+ },
+ "agoda-178410": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 5
+ },
+ "agoda-178649": {
+  "iata": "WNP",
+  "name": "Naga Airport",
+  "distanceKm": 2
+ },
+ "agoda-179122": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 15
+ },
+ "agoda-180078": {
+  "iata": "BCD",
+  "name": "Bacolod-Silay International Airport",
+  "distanceKm": 55
+ },
+ "agoda-180098": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 21
+ },
+ "agoda-180131": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 77
+ },
+ "agoda-180200": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 47
+ },
+ "agoda-18041": {
+  "iata": "IAO",
+  "name": "Siargao Airport",
+  "distanceKm": 17
+ },
+ "agoda-18042": {
+  "iata": "SNW",
+  "name": "Thandwe Airport",
+  "distanceKm": 6
+ },
+ "agoda-180422": {
+  "iata": "CYZ",
+  "name": "Cauayan Airport",
+  "distanceKm": 34
+ },
+ "agoda-18044": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 69
+ },
+ "agoda-1808": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 21
+ },
+ "agoda-180948": {
+  "iata": "BCD",
+  "name": "Bacolod-Silay International Airport",
+  "distanceKm": 5
+ },
+ "agoda-181322": {
+  "iata": "CYZ",
+  "name": "Cauayan Airport",
+  "distanceKm": 77
+ },
+ "agoda-181878": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 28
+ },
+ "agoda-181924": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 6
+ },
+ "agoda-182050": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 14
+ },
+ "agoda-18215": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 69
+ },
+ "agoda-18217": {
+  "iata": "SFS",
+  "name": "Subic Bay International Airport / Naval Air Station Cubi Point",
+  "distanceKm": 5
+ },
+ "agoda-18218": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 45
+ },
+ "agoda-182541": {
+  "iata": "TUG",
+  "name": "Tuguegarao Airport",
+  "distanceKm": 2
+ },
+ "agoda-18866": {
+  "iata": "VDH",
+  "name": "Dong Hoi Airport",
+  "distanceKm": 5
+ },
+ "agoda-18868": {
+  "iata": "SFS",
+  "name": "Subic Bay International Airport / Naval Air Station Cubi Point",
+  "distanceKm": 22
+ },
+ "agoda-18869": {
+  "iata": "CGY",
+  "name": "Laguindingan International Airport",
+  "distanceKm": 26
+ },
+ "agoda-18870": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 22
+ },
+ "agoda-18871": {
+  "iata": "DGT",
+  "name": "Sibulan Airport",
+  "distanceKm": 3
+ },
+ "agoda-18872": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 39
+ },
+ "agoda-18875": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 3
+ },
+ "agoda-18878": {
+  "iata": "JOG",
+  "name": "Adisutjipto International Airport",
+  "distanceKm": 32
+ },
+ "agoda-18881": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 19
+ },
+ "agoda-18909": {
+  "iata": "BBM",
+  "name": "Battambang Airport",
+  "distanceKm": 3
+ },
+ "agoda-18910": {
+  "iata": "KOS",
+  "name": "Sihanouk International Airport",
+  "distanceKm": 73
+ },
+ "agoda-18913": {
+  "iata": "KOS",
+  "name": "Sihanouk International Airport",
+  "distanceKm": 60
+ },
+ "agoda-18943": {
+  "iata": "BDO",
+  "name": "Husein Sastranegara International Airport",
+  "distanceKm": 3
+ },
+ "agoda-19347": {
+  "iata": "LXG",
+  "name": "Luang Namtha Airport",
+  "distanceKm": 4
+ },
+ "agoda-19359": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 6
+ },
+ "agoda-19391": {
+  "iata": "PKU",
+  "name": "Sultan Syarif Kasim II International Airport / Roesmin Nurjadin AFB",
+  "distanceKm": 5
+ },
+ "agoda-19392": {
+  "iata": "BTH",
+  "name": "Hang Nadim International Airport",
+  "distanceKm": 12
+ },
+ "agoda-19409": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 9
+ },
+ "agoda-19433": {
+  "iata": "TDX",
+  "name": "Trat Airport",
+  "distanceKm": 44
+ },
+ "agoda-19436": {
+  "iata": "TNJ",
+  "name": "Raja Haji Fisabilillah International Airport",
+  "distanceKm": 12
+ },
+ "agoda-19438": {
+  "iata": "MDC",
+  "name": "Sam Ratulangi International Airport",
+  "distanceKm": 13
+ },
+ "agoda-19476": {
+  "iata": "CYZ",
+  "name": "Cauayan Airport",
+  "distanceKm": 73
+ },
+ "agoda-19543": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 34
+ },
+ "agoda-19603": {
+  "iata": "BMV",
+  "name": "Buon Ma Thuot Airport",
+  "distanceKm": 8
+ },
+ "agoda-19621": {
+  "iata": "CGK",
+  "name": "Soekarno-Hatta International Airport",
+  "distanceKm": 65
+ },
+ "agoda-19622": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 55
+ },
+ "agoda-19623": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 43
+ },
+ "agoda-19624": {
+  "iata": "PNK",
+  "name": "Supadio International Airport",
+  "distanceKm": 14
+ },
+ "agoda-19625": {
+  "iata": "TKG",
+  "name": "Radin Inten II International Airport",
+  "distanceKm": 19
+ },
+ "agoda-19644": {
+  "iata": "TMC",
+  "name": "Tambolaka Airport",
+  "distanceKm": 35
+ },
+ "agoda-19657": {
+  "iata": "DIN",
+  "name": "Dien Bien Phu Airport",
+  "distanceKm": 1
+ },
+ "agoda-19704": {
+  "iata": "MAQ",
+  "name": "Mae Sot Airport",
+  "distanceKm": 5
+ },
+ "agoda-19806": {
+  "iata": "BTJ",
+  "name": "Sultan Iskandar Muda International Airport",
+  "distanceKm": 10
+ },
+ "agoda-19818": {
+  "iata": "HEH",
+  "name": "Heho Airport",
+  "distanceKm": 27
+ },
+ "agoda-19925": {
+  "iata": "DJB",
+  "name": "Sultan Thaha Airport",
+  "distanceKm": 6
+ },
+ "agoda-19944": {
+  "iata": "BXU",
+  "name": "Bancasi Airport",
+  "distanceKm": 6
+ },
+ "agoda-19958": {
+  "iata": "DPL",
+  "name": "Dipolog Airport",
+  "distanceKm": 3
+ },
+ "agoda-20002": {
+  "iata": "RXS",
+  "name": "Roxas Airport",
+  "distanceKm": 2
+ },
+ "agoda-204053": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 41
+ },
+ "agoda-204055": {
+  "iata": "CAH",
+  "name": "Cà Mau Airport",
+  "distanceKm": 61
+ },
+ "agoda-204056": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 72
+ },
+ "agoda-204058": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 79
+ },
+ "agoda-204059": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 43
+ },
+ "agoda-204061": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 74
+ },
+ "agoda-204063": {
+  "iata": "PXU",
+  "name": "Pleiku Airport",
+  "distanceKm": 39
+ },
+ "agoda-204065": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 72
+ },
+ "agoda-204066": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 45
+ },
+ "agoda-204067": {
+  "iata": "HUI",
+  "name": "Phu Bai International Airport",
+  "distanceKm": 78
+ },
+ "agoda-204070": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 70
+ },
+ "agoda-204080": {
+  "iata": "DMK",
+  "name": "Don Mueang International Airport",
+  "distanceKm": 77
+ },
+ "agoda-204495": {
+  "iata": "CNX",
+  "name": "Chiang Mai International Airport",
+  "distanceKm": 68
+ },
+ "agoda-204500": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 64
+ },
+ "agoda-204512": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 45
+ },
+ "agoda-204544": {
+  "iata": "CNX",
+  "name": "Chiang Mai International Airport",
+  "distanceKm": 47
+ },
+ "agoda-204562": {
+  "iata": "KKC",
+  "name": "Khon Kaen Airport",
+  "distanceKm": 73
+ },
+ "agoda-205026": {
+  "iata": "PHY",
+  "name": "Phetchabun Airport",
+  "distanceKm": 20
+ },
+ "agoda-205432": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 56
+ },
+ "agoda-205433": {
+  "iata": "CNX",
+  "name": "Chiang Mai International Airport",
+  "distanceKm": 69
+ },
+ "agoda-206679": {
+  "iata": "CNX",
+  "name": "Chiang Mai International Airport",
+  "distanceKm": 54
+ },
+ "agoda-207412": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 52
+ },
+ "agoda-207668": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 41
+ },
+ "agoda-207750": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 31
+ },
+ "agoda-207769": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 42
+ },
+ "agoda-207776": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 63
+ },
+ "agoda-207822": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 36
+ },
+ "agoda-207872": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 41
+ },
+ "agoda-208080": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 18
+ },
+ "agoda-208190": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 27
+ },
+ "agoda-208202": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 56
+ },
+ "agoda-208250": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 25
+ },
+ "agoda-208262": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 58
+ },
+ "agoda-208280": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 28
+ },
+ "agoda-2085": {
+  "iata": "ILO",
+  "name": "Iloilo International Airport",
+  "distanceKm": 14
+ },
+ "agoda-209208": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 39
+ },
+ "agoda-209692": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 34
+ },
+ "agoda-211346": {
+  "iata": "BKI",
+  "name": "Kota Kinabalu International Airport",
+  "distanceKm": 66
+ },
+ "agoda-211363": {
+  "iata": "KUD",
+  "name": "Kudat Airport",
+  "distanceKm": 67
+ },
+ "agoda-211364": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 7
+ },
+ "agoda-211395": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 36
+ },
+ "agoda-211402": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 71
+ },
+ "agoda-211405": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 49
+ },
+ "agoda-211409": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 25
+ },
+ "agoda-211414": {
+  "iata": "TOD",
+  "name": "Tioman Airport",
+  "distanceKm": 75
+ },
+ "agoda-211437": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 6
+ },
+ "agoda-211458": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 27
+ },
+ "agoda-211459": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 62
+ },
+ "agoda-211528": {
+  "iata": "PEN",
+  "name": "Penang International Airport",
+  "distanceKm": 33
+ },
+ "agoda-211544": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 24
+ },
+ "agoda-211578": {
+  "iata": "MKM",
+  "name": "Mukah Airport",
+  "distanceKm": 5
+ },
+ "agoda-211610": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 54
+ },
+ "agoda-211619": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 54
+ },
+ "agoda-211639": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 23
+ },
+ "agoda-211646": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 36
+ },
+ "agoda-211669": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 64
+ },
+ "agoda-211697": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 36
+ },
+ "agoda-211729": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 38
+ },
+ "agoda-211732": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 40
+ },
+ "agoda-211836": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 66
+ },
+ "agoda-211865": {
+  "iata": "KCH",
+  "name": "Kuching International Airport",
+  "distanceKm": 77
+ },
+ "agoda-211893": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 21
+ },
+ "agoda-211905": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 45
+ },
+ "agoda-211914": {
+  "iata": "LWY",
+  "name": "Lawas Airport",
+  "distanceKm": 23
+ },
+ "agoda-211915": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 17
+ },
+ "agoda-211946": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 25
+ },
+ "agoda-211965": {
+  "iata": "IPH",
+  "name": "Sultan Azlan Shah Airport",
+  "distanceKm": 57
+ },
+ "agoda-212139": {
+  "iata": "MKZ",
+  "name": "Malacca International Airport",
+  "distanceKm": 32
+ },
+ "agoda-212144": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 63
+ },
+ "agoda-21253": {
+  "iata": "CNX",
+  "name": "Chiang Mai International Airport",
+  "distanceKm": 23
+ },
+ "agoda-21265": {
+  "iata": "PKZ",
+  "name": "Pakse International Airport",
+  "distanceKm": 3
+ },
+ "agoda-21284": {
+  "iata": "KNO",
+  "name": "Kualanamu International Airport",
+  "distanceKm": 23
+ },
+ "agoda-21299": {
+  "iata": "TGG",
+  "name": "Sultan Mahmud Airport",
+  "distanceKm": 44
+ },
+ "agoda-214025": {
+  "iata": "UBP",
+  "name": "Ubon Ratchathani Airport",
+  "distanceKm": 72
+ },
+ "agoda-214043": {
+  "iata": "ROI",
+  "name": "Roi Et Airport",
+  "distanceKm": 53
+ },
+ "agoda-214070": {
+  "iata": "SNO",
+  "name": "Sakon Nakhon Airport",
+  "distanceKm": 3
+ },
+ "agoda-214338": {
+  "iata": "TST",
+  "name": "Trang Airport",
+  "distanceKm": 55
+ },
+ "agoda-214541": {
+  "iata": "BKK",
+  "name": "Suvarnabhumi Airport",
+  "distanceKm": 13
+ },
+ "agoda-214542": {
+  "iata": "BKK",
+  "name": "Suvarnabhumi Airport",
+  "distanceKm": 52
+ },
+ "agoda-214644": {
+  "iata": "NAW",
+  "name": "Narathiwat Airport",
+  "distanceKm": 60
+ },
+ "agoda-214881": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 45
+ },
+ "agoda-214952": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 74
+ },
+ "agoda-214967": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 61
+ },
+ "agoda-21501": {
+  "iata": "VII",
+  "name": "Vinh Airport",
+  "distanceKm": 9
+ },
+ "agoda-21506": {
+  "iata": "AAP",
+  "name": "Aji Pangeran Tumenggung Pranoto International Airport",
+  "distanceKm": 17
+ },
+ "agoda-215067": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 77
+ },
+ "agoda-215124": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 55
+ },
+ "agoda-215135": {
+  "iata": "DAD",
+  "name": "Da Nang International Airport",
+  "distanceKm": 35
+ },
+ "agoda-21529": {
+  "iata": "NAW",
+  "name": "Narathiwat Airport",
+  "distanceKm": 13
+ },
+ "agoda-21557": {
+  "iata": "CXR",
+  "name": "Cam Ranh International Airport / Cam Ranh Air Base",
+  "distanceKm": 52
+ },
+ "agoda-21673": {
+  "iata": "PQC",
+  "name": "Phú Quốc International Airport",
+  "distanceKm": 58
+ },
+ "agoda-21675": {
+  "iata": "TDX",
+  "name": "Trat Airport",
+  "distanceKm": 54
+ },
+ "agoda-21676": {
+  "iata": "TDX",
+  "name": "Trat Airport",
+  "distanceKm": 75
+ },
+ "agoda-216927": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 67
+ },
+ "agoda-217": {
+  "iata": "UTP",
+  "name": "U-Tapao–Rayong–Pattaya International Airport",
+  "distanceKm": 40
+ },
+ "agoda-21719": {
+  "iata": "KNO",
+  "name": "Kualanamu International Airport",
+  "distanceKm": 63
+ },
+ "agoda-21721": {
+  "iata": "MLG",
+  "name": "Abdul Rachman Saleh Airport",
+  "distanceKm": 58
+ },
+ "agoda-21740": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 38
+ },
+ "agoda-218905": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 65
+ },
+ "agoda-219537": {
+  "iata": "BMV",
+  "name": "Buon Ma Thuot Airport",
+  "distanceKm": 22
+ },
+ "agoda-219881": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 45
+ },
+ "agoda-219949": {
+  "iata": "VDO",
+  "name": "Van Don International Airport",
+  "distanceKm": 19
+ },
+ "agoda-220089": {
+  "iata": "HPH",
+  "name": "Cat Bi International Airport",
+  "distanceKm": 20
+ },
+ "agoda-220463": {
+  "iata": "VDO",
+  "name": "Van Don International Airport",
+  "distanceKm": 73
+ },
+ "agoda-221359": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 36
+ },
+ "agoda-221943": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 19
+ },
+ "agoda-221974": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 1
+ },
+ "agoda-222377": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 44
+ },
+ "agoda-222717": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 22
+ },
+ "agoda-223230": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 66
+ },
+ "agoda-223237": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 49
+ },
+ "agoda-224382": {
+  "iata": "PXU",
+  "name": "Pleiku Airport",
+  "distanceKm": 72
+ },
+ "agoda-224649": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 55
+ },
+ "agoda-224719": {
+  "iata": "VKG",
+  "name": "Rach Gia Airport",
+  "distanceKm": 56
+ },
+ "agoda-224877": {
+  "iata": "THD",
+  "name": "Tho Xuan Airport",
+  "distanceKm": 68
+ },
+ "agoda-228387": {
+  "iata": "VDH",
+  "name": "Dong Hoi Airport",
+  "distanceKm": 32
+ },
+ "agoda-228819": {
+  "iata": "UIH",
+  "name": "Phu Cat Airport",
+  "distanceKm": 22
+ },
+ "agoda-229817": {
+  "iata": "VCA",
+  "name": "Can Tho International Airport",
+  "distanceKm": 24
+ },
+ "agoda-230082": {
+  "iata": "TBB",
+  "name": "Dong Tac Airport",
+  "distanceKm": 46
+ },
+ "agoda-230398": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 31
+ },
+ "agoda-230557": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 71
+ },
+ "agoda-230886": {
+  "iata": "BMV",
+  "name": "Buon Ma Thuot Airport",
+  "distanceKm": 10
+ },
+ "agoda-230985": {
+  "iata": "VII",
+  "name": "Vinh Airport",
+  "distanceKm": 52
+ },
+ "agoda-232772": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 32
+ },
+ "agoda-234333": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 8
+ },
+ "agoda-23732": {
+  "iata": "UPG",
+  "name": "Sultan Hasanuddin International Airport",
+  "distanceKm": 15
+ },
+ "agoda-23740": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 8
+ },
+ "agoda-246854": {
+  "iata": "JBB",
+  "name": "Notohadinegoro Airport",
+  "distanceKm": 39
+ },
+ "agoda-246860": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 78
+ },
+ "agoda-246861": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 64
+ },
+ "agoda-256216": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 35
+ },
+ "agoda-256217": {
+  "iata": "XKH",
+  "name": "Xieng Khouang Airport",
+  "distanceKm": 6
+ },
+ "agoda-256218": {
+  "iata": "CYP",
+  "name": "Calbayog Airport",
+  "distanceKm": 50
+ },
+ "agoda-256223": {
+  "iata": "CJN",
+  "name": "Nusawiru Airport",
+  "distanceKm": 53
+ },
+ "agoda-2570": {
+  "iata": "URT",
+  "name": "Surat Thani Airport",
+  "distanceKm": 19
+ },
+ "agoda-2679": {
+  "iata": "CXR",
+  "name": "Cam Ranh International Airport / Cam Ranh Air Base",
+  "distanceKm": 27
+ },
+ "agoda-2758": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 21
+ },
+ "agoda-292835": {
+  "iata": "UNN",
+  "name": "Ranong Airport",
+  "distanceKm": 20
+ },
+ "agoda-292865": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 55
+ },
+ "agoda-2961": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 7
+ },
+ "agoda-3241": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 16
+ },
+ "agoda-3738": {
+  "iata": "HUI",
+  "name": "Phu Bai International Airport",
+  "distanceKm": 13
+ },
+ "agoda-390118": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 51
+ },
+ "agoda-390120": {
+  "iata": "SOQ",
+  "name": "Domine Eduard Osok Airport",
+  "distanceKm": 1
+ },
+ "agoda-390128": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 31
+ },
+ "agoda-390129": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 50
+ },
+ "agoda-390130": {
+  "iata": "DUM",
+  "name": "Pinang Kampai Airport",
+  "distanceKm": 7
+ },
+ "agoda-390131": {
+  "iata": "TTE",
+  "name": "Sultan Babullah Airport",
+  "distanceKm": 5
+ },
+ "agoda-390132": {
+  "iata": "GTO",
+  "name": "Jalaluddin Airport",
+  "distanceKm": 26
+ },
+ "agoda-390164": {
+  "iata": "MKQ",
+  "name": "Mopah International Airport",
+  "distanceKm": 4
+ },
+ "agoda-390238": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 45
+ },
+ "agoda-390245": {
+  "iata": "LAO",
+  "name": "Laoag International Airport",
+  "distanceKm": 69
+ },
+ "agoda-4001": {
+  "iata": "CEB",
+  "name": "Mactan Cebu International Airport",
+  "distanceKm": 8
+ },
+ "agoda-4064": {
+  "iata": "XSP",
+  "name": "Seletar Airport",
+  "distanceKm": 13
+ },
+ "agoda-4234": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 7
+ },
+ "agoda-4682": {
+  "iata": "TST",
+  "name": "Trang Airport",
+  "distanceKm": 6
+ },
+ "agoda-4684": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 39
+ },
+ "agoda-4816": {
+  "iata": "KTI",
+  "name": "Techo International Airport",
+  "distanceKm": 22
+ },
+ "agoda-5070": {
+  "iata": "BKI",
+  "name": "Kota Kinabalu International Airport",
+  "distanceKm": 5
+ },
+ "agoda-512755": {
+  "iata": "RJM",
+  "name": "Marinda Airport",
+  "distanceKm": 14
+ },
+ "agoda-512812": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 21
+ },
+ "agoda-512833": {
+  "iata": "JBB",
+  "name": "Notohadinegoro Airport",
+  "distanceKm": 53
+ },
+ "agoda-512857": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 30
+ },
+ "agoda-512864": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 56
+ },
+ "agoda-512875": {
+  "iata": "JOG",
+  "name": "Adisutjipto International Airport",
+  "distanceKm": 21
+ },
+ "agoda-512877": {
+  "iata": "CJN",
+  "name": "Nusawiru Airport",
+  "distanceKm": 45
+ },
+ "agoda-512911": {
+  "iata": "PAG",
+  "name": "Pagadian Airport",
+  "distanceKm": 2
+ },
+ "agoda-512930": {
+  "iata": "PAG",
+  "name": "Pagadian Airport",
+  "distanceKm": 3
+ },
+ "agoda-512939": {
+  "iata": "OZC",
+  "name": "Labo Airport",
+  "distanceKm": 2
+ },
+ "agoda-512948": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 48
+ },
+ "agoda-512966": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 78
+ },
+ "agoda-512968": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 49
+ },
+ "agoda-512984": {
+  "iata": "RKI",
+  "name": "Mentawai Airport",
+  "distanceKm": 13
+ },
+ "agoda-513014": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 54
+ },
+ "agoda-513025": {
+  "iata": "TRT",
+  "name": "Toraja Airport",
+  "distanceKm": 23
+ },
+ "agoda-513056": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 34
+ },
+ "agoda-513057": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 41
+ },
+ "agoda-513073": {
+  "iata": "DIL",
+  "name": "Presidente Nicolau Lobato International Airport",
+  "distanceKm": 4
+ },
+ "agoda-513076": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 73
+ },
+ "agoda-513121": {
+  "iata": "KNO",
+  "name": "Kualanamu International Airport",
+  "distanceKm": 42
+ },
+ "agoda-513134": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 17
+ },
+ "agoda-513165": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 55
+ },
+ "agoda-513171": {
+  "iata": "UTH",
+  "name": "Udon Thani International Airport",
+  "distanceKm": 42
+ },
+ "agoda-513178": {
+  "iata": "GES",
+  "name": "General Santos International Airport",
+  "distanceKm": 56
+ },
+ "agoda-513226": {
+  "iata": "KWB",
+  "name": "Dewadaru Airport",
+  "distanceKm": 10
+ },
+ "agoda-513232": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 64
+ },
+ "agoda-513243": {
+  "iata": "BOR",
+  "name": "Bokeo International Airport",
+  "distanceKm": 26
+ },
+ "agoda-513264": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 20
+ },
+ "agoda-513321": {
+  "iata": "MEQ",
+  "name": "Cut Nyak Dhien Airport",
+  "distanceKm": 18
+ },
+ "agoda-513355": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 50
+ },
+ "agoda-513358": {
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 69
+ },
+ "agoda-513379": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 21
+ },
+ "agoda-513388": {
+  "iata": "LSW",
+  "name": "Malikus Saleh Airport",
+  "distanceKm": 22
+ },
+ "agoda-513407": {
+  "iata": "JHB",
+  "name": "Senai International Airport",
+  "distanceKm": 63
+ },
+ "agoda-513416": {
+  "iata": "BKI",
+  "name": "Kota Kinabalu International Airport",
+  "distanceKm": 61
+ },
+ "agoda-513501": {
+  "iata": "NYT",
+  "name": "Nay Pyi Taw International Airport",
+  "distanceKm": 12
+ },
+ "agoda-513512": {
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 63
+ },
+ "agoda-513528": {
+  "iata": "SFS",
+  "name": "Subic Bay International Airport / Naval Air Station Cubi Point",
+  "distanceKm": 45
+ },
+ "agoda-513608": {
+  "iata": "TBH",
+  "name": "Tugdan Airport",
+  "distanceKm": 20
+ },
+ "agoda-513609": {
+  "iata": "ODY",
+  "name": "Oudomsay Airport",
+  "distanceKm": 65
+ },
+ "agoda-513611": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 77
+ },
+ "agoda-513617": {
+  "iata": "MDL",
+  "name": "Mandalay International Airport",
+  "distanceKm": 62
+ },
+ "agoda-514513": {
+  "iata": "BSI",
+  "name": "Balesin Island Airport",
+  "distanceKm": 55
+ },
+ "agoda-5152": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 12
+ },
+ "agoda-533800": {
+  "iata": "KUA",
+  "name": "Kuantan Airport",
+  "distanceKm": 74
+ },
+ "agoda-5414": {
+  "iata": "MLG",
+  "name": "Abdul Rachman Saleh Airport",
+  "distanceKm": 19
+ },
+ "agoda-5435": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 10
+ },
+ "agoda-5781": {
+  "iata": "ZAM",
+  "name": "Zamboanga International Airport",
+  "distanceKm": 2
+ },
+ "agoda-6691": {
+  "iata": "BWN",
+  "name": "Brunei International Airport",
+  "distanceKm": 4
+ },
+ "agoda-669494": {
+  "iata": "MDC",
+  "name": "Sam Ratulangi International Airport",
+  "distanceKm": 33
+ },
+ "agoda-669514": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 59
+ },
+ "agoda-669526": {
+  "iata": "LBJ",
+  "name": "Komodo Airport",
+  "distanceKm": 1
+ },
+ "agoda-669527": {
+  "iata": "ENE",
+  "name": "H. Hasan Aroeboesman (Ende) Airport",
+  "distanceKm": 22
+ },
+ "agoda-669539": {
+  "iata": "SFS",
+  "name": "Subic Bay International Airport / Naval Air Station Cubi Point",
+  "distanceKm": 57
+ },
+ "agoda-669567": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 17
+ },
+ "agoda-669576": {
+  "iata": "LSR",
+  "name": "Alas Leuser Airport",
+  "distanceKm": 34
+ },
+ "agoda-669640": {
+  "iata": "PGK",
+  "name": "Depati Amir Airport",
+  "distanceKm": 33
+ },
+ "agoda-669642": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 34
+ },
+ "agoda-669666": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 63
+ },
+ "agoda-670825": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 65
+ },
+ "agoda-670826": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 16
+ },
+ "agoda-671602": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 26
+ },
+ "agoda-671622": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 53
+ },
+ "agoda-671627": {
+  "iata": "SFS",
+  "name": "Subic Bay International Airport / Naval Air Station Cubi Point",
+  "distanceKm": 17
+ },
+ "agoda-671654": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 78
+ },
+ "agoda-671675": {
+  "iata": "GES",
+  "name": "General Santos International Airport",
+  "distanceKm": 19
+ },
+ "agoda-671806": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 66
+ },
+ "agoda-671811": {
+  "iata": "CEI",
+  "name": "Mae Fah Luang - Chiang Rai International Airport",
+  "distanceKm": 35
+ },
+ "agoda-6771": {
+  "iata": "UBP",
+  "name": "Ubon Ratchathani Airport",
+  "distanceKm": 1
+ },
+ "agoda-688629": {
+  "iata": "VRC",
+  "name": "Virac Airport",
+  "distanceKm": 4
+ },
+ "agoda-690284": {
+  "iata": "BSO",
+  "name": "Basco Airport",
+  "distanceKm": 1
+ },
+ "agoda-694517": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 39
+ },
+ "agoda-700521": {
+  "iata": "DGT",
+  "name": "Sibulan Airport",
+  "distanceKm": 35
+ },
+ "agoda-700530": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 73
+ },
+ "agoda-700534": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 30
+ },
+ "agoda-701596": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 24
+ },
+ "agoda-702026": {
+  "iata": "SUG",
+  "name": "Surigao Airport",
+  "distanceKm": 4
+ },
+ "agoda-702136": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 72
+ },
+ "agoda-702139": {
+  "iata": "CYP",
+  "name": "Calbayog Airport",
+  "distanceKm": 58
+ },
+ "agoda-702148": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 22
+ },
+ "agoda-702150": {
+  "iata": "RTG",
+  "name": "Frans Sales Lega Airport",
+  "distanceKm": 2
+ },
+ "agoda-702156": {
+  "iata": "PDO",
+  "name": "Pendopo Airport",
+  "distanceKm": 67
+ },
+ "agoda-702158": {
+  "iata": "SJI",
+  "name": "San Jose Airport",
+  "distanceKm": 2
+ },
+ "agoda-702165": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 51
+ },
+ "agoda-702166": {
+  "iata": "CYZ",
+  "name": "Cauayan Airport",
+  "distanceKm": 2
+ },
+ "agoda-702181": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 40
+ },
+ "agoda-702236": {
+  "iata": "CGY",
+  "name": "Laguindingan International Airport",
+  "distanceKm": 50
+ },
+ "agoda-702248": {
+  "iata": "TAC",
+  "name": "Daniel Z. Romualdez Airport",
+  "distanceKm": 3
+ },
+ "agoda-702265": {
+  "iata": "SUG",
+  "name": "Surigao Airport",
+  "distanceKm": 62
+ },
+ "agoda-702284": {
+  "iata": "KSR",
+  "name": "Selayar - Haji Aroeppala Airport",
+  "distanceKm": 63
+ },
+ "agoda-702289": {
+  "iata": "TAC",
+  "name": "Daniel Z. Romualdez Airport",
+  "distanceKm": 62
+ },
+ "agoda-702319": {
+  "iata": "BSI",
+  "name": "Balesin Island Airport",
+  "distanceKm": 65
+ },
+ "agoda-705325": {
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 51
+ },
+ "agoda-705347": {
+  "iata": "BTH",
+  "name": "Hang Nadim International Airport",
+  "distanceKm": 78
+ },
+ "agoda-705376": {
+  "iata": "BSI",
+  "name": "Balesin Island Airport",
+  "distanceKm": 50
+ },
+ "agoda-705380": {
+  "iata": "BEJ",
+  "name": "Kalimarau Airport",
+  "distanceKm": 7
+ },
+ "agoda-705965": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 63
+ },
+ "agoda-705975": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 57
+ },
+ "agoda-706671": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 27
+ },
+ "agoda-706686": {
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 21
+ },
+ "agoda-706695": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 41
+ },
+ "agoda-706696": {
+  "iata": "CXP",
+  "name": "Tunggul Wulung Airport",
+  "distanceKm": 46
+ },
+ "agoda-706697": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 67
+ },
+ "agoda-708935": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 13
+ },
+ "agoda-709097": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 30
+ },
+ "agoda-709100": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 19
+ },
+ "agoda-709101": {
+  "iata": "VRC",
+  "name": "Virac Airport",
+  "distanceKm": 43
+ },
+ "agoda-709104": {
+  "iata": "CRM",
+  "name": "Catarman National Airport",
+  "distanceKm": 59
+ },
+ "agoda-709105": {
+  "iata": "DRP",
+  "name": "Bicol International Airport",
+  "distanceKm": 24
+ },
+ "agoda-709110": {
+  "iata": "BSI",
+  "name": "Balesin Island Airport",
+  "distanceKm": 62
+ },
+ "agoda-709495": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 12
+ },
+ "agoda-709496": {
+  "iata": "LLO",
+  "name": "Bua - Palopo Lagaligo Airport",
+  "distanceKm": 10
+ },
+ "agoda-709529": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 71
+ },
+ "agoda-709532": {
+  "iata": "TIM",
+  "name": "Mozes Kilangin Airport",
+  "distanceKm": 2
+ },
+ "agoda-709713": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 41
+ },
+ "agoda-709813": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 70
+ },
+ "agoda-709819": {
+  "iata": "TKG",
+  "name": "Radin Inten II International Airport",
+  "distanceKm": 70
+ },
+ "agoda-710249": {
+  "iata": "CJN",
+  "name": "Nusawiru Airport",
+  "distanceKm": 2
+ },
+ "agoda-710566": {
+  "iata": "KOS",
+  "name": "Sihanouk International Airport",
+  "distanceKm": 36
+ },
+ "agoda-710775": {
+  "iata": "JBB",
+  "name": "Notohadinegoro Airport",
+  "distanceKm": 61
+ },
+ "agoda-710778": {
+  "iata": "PKN",
+  "name": "Iskandar Airport",
+  "distanceKm": 5
+ },
+ "agoda-711616": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 32
+ },
+ "agoda-711739": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 30
+ },
+ "agoda-711797": {
+  "iata": "ILO",
+  "name": "Iloilo International Airport",
+  "distanceKm": 28
+ },
+ "agoda-711920": {
+  "iata": "DSY",
+  "name": "Dara Sakor International Airport",
+  "distanceKm": 26
+ },
+ "agoda-715373": {
+  "iata": "BSI",
+  "name": "Balesin Island Airport",
+  "distanceKm": 56
+ },
+ "agoda-716186": {
+  "iata": "TRT",
+  "name": "Toraja Airport",
+  "distanceKm": 71
+ },
+ "agoda-716194": {
+  "iata": "MLG",
+  "name": "Abdul Rachman Saleh Airport",
+  "distanceKm": 31
+ },
+ "agoda-716262": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 60
+ },
+ "agoda-717267": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 45
+ },
+ "agoda-717279": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 26
+ },
+ "agoda-717436": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 18
+ },
+ "agoda-717445": {
+  "iata": "MBT",
+  "name": "Moises R. Espinosa Airport",
+  "distanceKm": 52
+ },
+ "agoda-718048": {
+  "iata": "PKG",
+  "name": "Pulau Pangkor Airport",
+  "distanceKm": 14
+ },
+ "agoda-719283": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 45
+ },
+ "agoda-719284": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 18
+ },
+ "agoda-719582": {
+  "iata": "LBJ",
+  "name": "Komodo Airport",
+  "distanceKm": 2
+ },
+ "agoda-719777": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 19
+ },
+ "agoda-719778": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 6
+ },
+ "agoda-719782": {
+  "iata": "CJN",
+  "name": "Nusawiru Airport",
+  "distanceKm": 11
+ },
+ "agoda-719783": {
+  "iata": "ILO",
+  "name": "Iloilo International Airport",
+  "distanceKm": 61
+ },
+ "agoda-720008": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 22
+ },
+ "agoda-720009": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 50
+ },
+ "agoda-720012": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 26
+ },
+ "agoda-720020": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 57
+ },
+ "agoda-720026": {
+  "iata": "SFS",
+  "name": "Subic Bay International Airport / Naval Air Station Cubi Point",
+  "distanceKm": 37
+ },
+ "agoda-720426": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 35
+ },
+ "agoda-720973": {
+  "iata": "HAN",
+  "name": "Noi Bai International Airport",
+  "distanceKm": 20
+ },
+ "agoda-720976": {
+  "iata": "VCL",
+  "name": "Chu Lai Airport",
+  "distanceKm": 43
+ },
+ "agoda-720977": {
+  "iata": "THD",
+  "name": "Tho Xuan Airport",
+  "distanceKm": 63
+ },
+ "agoda-720986": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 51
+ },
+ "agoda-720988": {
+  "iata": "LAO",
+  "name": "Laoag International Airport",
+  "distanceKm": 9
+ },
+ "agoda-7233": {
+  "iata": "KKC",
+  "name": "Khon Kaen Airport",
+  "distanceKm": 6
+ },
+ "agoda-725381": {
+  "iata": "LUV",
+  "name": "Karel Sadsuitubun Airport",
+  "distanceKm": 17
+ },
+ "agoda-725478": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 5
+ },
+ "agoda-725481": {
+  "iata": "SQG",
+  "name": "Tebelian Airport",
+  "distanceKm": 13
+ },
+ "agoda-728009": {
+  "iata": "PQC",
+  "name": "Phú Quốc International Airport",
+  "distanceKm": 67
+ },
+ "agoda-728013": {
+  "iata": "THD",
+  "name": "Tho Xuan Airport",
+  "distanceKm": 69
+ },
+ "agoda-728028": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 12
+ },
+ "agoda-728034": {
+  "iata": "TAC",
+  "name": "Daniel Z. Romualdez Airport",
+  "distanceKm": 73
+ },
+ "agoda-728042": {
+  "iata": "MPH",
+  "name": "Godofredo P. Ramos Airport",
+  "distanceKm": 24
+ },
+ "agoda-728053": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 39
+ },
+ "agoda-728057": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 34
+ },
+ "agoda-728063": {
+  "iata": "DPL",
+  "name": "Dipolog Airport",
+  "distanceKm": 11
+ },
+ "agoda-728067": {
+  "iata": "RXS",
+  "name": "Roxas Airport",
+  "distanceKm": 44
+ },
+ "agoda-728075": {
+  "iata": "CXP",
+  "name": "Tunggul Wulung Airport",
+  "distanceKm": 75
+ },
+ "agoda-728076": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 58
+ },
+ "agoda-728078": {
+  "iata": "KRC",
+  "name": "Departi Parbo Airport",
+  "distanceKm": 10
+ },
+ "agoda-732942": {
+  "iata": "LXG",
+  "name": "Luang Namtha Airport",
+  "distanceKm": 37
+ },
+ "agoda-734746": {
+  "iata": "SRG",
+  "name": "Jenderal Ahmad Yani Airport",
+  "distanceKm": 65
+ },
+ "agoda-734759": {
+  "iata": "BWX",
+  "name": "Banyuwangi Airport",
+  "distanceKm": 47
+ },
+ "agoda-734760": {
+  "iata": "MLG",
+  "name": "Abdul Rachman Saleh Airport",
+  "distanceKm": 10
+ },
+ "agoda-734764": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 72
+ },
+ "agoda-734767": {
+  "iata": "MLG",
+  "name": "Abdul Rachman Saleh Airport",
+  "distanceKm": 41
+ },
+ "agoda-734768": {
+  "iata": "SOC",
+  "name": "Adisoemarmo International Airport",
+  "distanceKm": 54
+ },
+ "agoda-734771": {
+  "iata": "JOG",
+  "name": "Adisutjipto International Airport",
+  "distanceKm": 78
+ },
+ "agoda-734776": {
+  "iata": "TJG",
+  "name": "Warukin Airport",
+  "distanceKm": 6
+ },
+ "agoda-734793": {
+  "iata": "BEJ",
+  "name": "Kalimarau Airport",
+  "distanceKm": 7
+ },
+ "agoda-734794": {
+  "iata": "BPN",
+  "name": "Sultan Aji Muhammad Sulaiman Sepinggan International Airport",
+  "distanceKm": 42
+ },
+ "agoda-734823": {
+  "iata": "BMU",
+  "name": "Sultan Muhammad Salahuddin Airport",
+  "distanceKm": 45
+ },
+ "agoda-734825": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 22
+ },
+ "agoda-734845": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 56
+ },
+ "agoda-734846": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 57
+ },
+ "agoda-734859": {
+  "iata": "TMC",
+  "name": "Tambolaka Airport",
+  "distanceKm": 42
+ },
+ "agoda-734883": {
+  "iata": "UPG",
+  "name": "Sultan Hasanuddin International Airport",
+  "distanceKm": 19
+ },
+ "agoda-734920": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 4
+ },
+ "agoda-734927": {
+  "iata": "LSR",
+  "name": "Alas Leuser Airport",
+  "distanceKm": 34
+ },
+ "agoda-734930": {
+  "iata": "GNS",
+  "name": "Binaka Airport",
+  "distanceKm": 66
+ },
+ "agoda-734934": {
+  "iata": "FLZ",
+  "name": "Dr. Ferdinand Lumban Tobing Airport",
+  "distanceKm": 17
+ },
+ "agoda-734936": {
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 22
+ },
+ "agoda-734939": {
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 28
+ },
+ "agoda-734940": {
+  "iata": "JOG",
+  "name": "Adisutjipto International Airport",
+  "distanceKm": 23
+ },
+ "agoda-734945": {
+  "iata": "RJM",
+  "name": "Marinda Airport",
+  "distanceKm": 59
+ },
+ "agoda-737237": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 28
+ },
+ "agoda-737378": {
+  "iata": "KJT",
+  "name": "Kertajati International Airport",
+  "distanceKm": 55
+ },
+ "agoda-737399": {
+  "iata": "TKG",
+  "name": "Radin Inten II International Airport",
+  "distanceKm": 31
+ },
+ "agoda-737406": {
+  "iata": "BDO",
+  "name": "Husein Sastranegara International Airport",
+  "distanceKm": 54
+ },
+ "agoda-737407": {
+  "iata": "KNO",
+  "name": "Kualanamu International Airport",
+  "distanceKm": 49
+ },
+ "agoda-737409": {
+  "iata": "DHX",
+  "name": "Dhoho International Airport",
+  "distanceKm": 65
+ },
+ "agoda-737410": {
+  "iata": "UPG",
+  "name": "Sultan Hasanuddin International Airport",
+  "distanceKm": 40
+ },
+ "agoda-737436": {
+  "iata": "DTB",
+  "name": "Silangit Airport",
+  "distanceKm": 8
+ },
+ "agoda-737466": {
+  "iata": "KNO",
+  "name": "Kualanamu International Airport",
+  "distanceKm": 9
+ },
+ "agoda-737559": {
+  "iata": "UPG",
+  "name": "Sultan Hasanuddin International Airport",
+  "distanceKm": 27
+ },
+ "agoda-737657": {
+  "iata": "DLI",
+  "name": "Lien Khuong Airport",
+  "distanceKm": 25
+ },
+ "agoda-737658": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 42
+ },
+ "agoda-737667": {
+  "iata": "PDG",
+  "name": "Minangkabau International Airport",
+  "distanceKm": 42
+ },
+ "agoda-737668": {
+  "iata": "MNL",
+  "name": "Ninoy Aquino International Airport",
+  "distanceKm": 34
+ },
+ "agoda-737734": {
+  "iata": "CRK",
+  "name": "Clark International Airport / Clark Air Base",
+  "distanceKm": 20
+ },
+ "agoda-738892": {
+  "iata": "MDC",
+  "name": "Sam Ratulangi International Airport",
+  "distanceKm": 30
+ },
+ "agoda-7401": {
+  "iata": "CNX",
+  "name": "Chiang Mai International Airport",
+  "distanceKm": 4
+ },
+ "agoda-78901": {
+  "iata": "PLM",
+  "name": "Sultan Mahmud Badaruddin II Airport",
+  "distanceKm": 10
+ },
+ "agoda-78905": {
+  "iata": "HGN",
+  "name": "Mae Hong Son Airport",
+  "distanceKm": 49
+ },
+ "agoda-78906": {
+  "iata": "PXU",
+  "name": "Pleiku Airport",
+  "distanceKm": 3
+ },
+ "agoda-78908": {
+  "iata": "TBB",
+  "name": "Dong Tac Airport",
+  "distanceKm": 6
+ },
+ "agoda-8026": {
+  "iata": "SUB",
+  "name": "Juanda International Airport",
+  "distanceKm": 32
+ },
+ "agoda-8422": {
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 28
+ },
+ "agoda-8584": {
+  "iata": "UTP",
+  "name": "U-Tapao–Rayong–Pattaya International Airport",
+  "distanceKm": 29
+ },
+ "agoda-8691": {
+  "iata": "HLP",
+  "name": "Halim Perdanakusuma International Airport",
+  "distanceKm": 10
+ },
+ "agoda-88775": {
+  "iata": "SGN",
+  "name": "Tan Son Nhat International Airport",
+  "distanceKm": 56
+ },
+ "agoda-88776": {
+  "iata": "BPN",
+  "name": "Sultan Aji Muhammad Sulaiman Sepinggan International Airport",
+  "distanceKm": 5
+ },
+ "agoda-88779": {
+  "iata": "AOR",
+  "name": "Sultan Abdul Halim Airport",
+  "distanceKm": 36
+ },
+ "agoda-9299": {
+  "iata": "MDL",
+  "name": "Mandalay International Airport",
+  "distanceKm": 33
+ },
+ "agoda-9312": {
+  "iata": "HDY",
+  "name": "Hat Yai International Airport",
+  "distanceKm": 12
+ },
+ "agoda-9360": {
+  "iata": "DVO",
+  "name": "Francisco Bangoy International Airport",
+  "distanceKm": 6
+ },
+ "agoda-9395": {
+  "iata": "DMK",
+  "name": "Don Mueang International Airport",
+  "distanceKm": 20
+ },
+ "agoda-9576": {
+  "iata": "SZB",
+  "name": "Sultan Abdul Aziz Shah International Airport",
+  "distanceKm": 7
+ },
+ "area-canggu": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 12
+ },
+ "area-coron": {
+  "iata": "USU",
+  "name": "Francisco B. Reyes (Busuanga) Airport",
+  "distanceKm": 17
+ },
+ "area-el-nido": {
+  "iata": "ENI",
+  "name": "El Nido Airport",
+  "distanceKm": 3
+ },
+ "area-gili-islands": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 52
+ },
+ "area-koh-yao-noi": {
+  "iata": "HKT",
+  "name": "Phuket International Airport",
+  "distanceKm": 33
+ },
+ "area-nusa-lembongan": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 31
+ },
+ "area-nusa-penida": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 37
+ },
+ "area-port-barton": {
+  "iata": "SWL",
+  "name": "San Vicente Airport",
+  "distanceKm": 16
+ },
+ "area-railay": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 19
+ },
+ "area-seminyak": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 7
+ },
+ "area-ubud": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 29
+ },
+ "area-uluwatu": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 9
+ },
+ "koh-lanta": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 50
+ },
+ "koh-phi-phi": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 46
+ },
+ "krabi-ao-nang": {
+  "iata": "KBV",
+  "name": "Krabi International Airport",
+  "distanceKm": 20
+ },
+ "phuket": {
+  "iata": "HKT",
+  "name": "Phuket International Airport",
+  "distanceKm": 27
+ }
+}

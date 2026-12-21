@@ -66,6 +66,30 @@ Before going live:
   in memory: each server instance has its own, and a restart clears them.
 - The rate limit trusts `x-forwarded-for`, so run the app behind a proxy that sets it.
 
+## Getting between stops
+
+Each pair of stops on `/trip` gets a leg card on the travel day: the straight-line
+distance, a rough guide (under 250 km "Usually ferry, boat, bus or van"; otherwise
+"Usually by flight" when both stops have an airport, else "Long journey: check
+options") and a link to 12Go. The app never states times, prices or schedules itself.
+The rules are in `src/lib/legs.ts`.
+
+- **Airports** (`src/data/place-airports.json`): the nearest airport with scheduled
+  flights and an IATA code, within 80 km and in the same country, from OurAirports
+  (public domain). Regenerate with `npm run build:airports` (downloads the file), or
+  pass a local copy: `npm run build:airports -- /path/to/airports.csv`.
+- **12Go slugs** (`src/data/12go-slugs.json`, `npm run build:12go-slugs`): every full
+  guide and area, and the 150 Agoda places with most hotels. A slug is `verified` only
+  when 12Go's own links have used it; only those get a route link
+  (`https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`). Everything else links
+  to 12Go's search page. Add confirmed slugs to `CONFIRMED` in the script.
+  Checking slugs by requesting 12go.asia is not possible from a script: its
+  `/en/travel/` pages answer with an AWS WAF bot check (HTTP 202,
+  `x-amzn-waf-action: challenge`).
+- All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
+  `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
+  links.
+
 ## AI route suggestions
 
 Searching for a country ("thai", "philippines") offers "Get suggestions for …". The

@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:places": "node scripts/build-places.mjs",
-    "build:hotels": "node scripts/build-hotels.mjs"
+    "build:hotels": "node scripts/build-hotels.mjs",
+    "build:airports": "node scripts/build-airports.mjs",
+    "build:12go-slugs": "node scripts/build-12go-slugs.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

@@ -43,11 +43,6 @@ export function StopCard({
             <h2 className="font-semibold">{name}</h2>
             <CoverageLabel place={place} />
           </div>
-          {place.coverage === "map-hotels" && (
-            <p className="text-xs text-slate-600">
-              Transport details not checked yet
-            </p>
-          )}
           <div className="-mb-1 flex items-center justify-between">
             <p className="text-sm text-slate-600">
               {formatDates(dates.checkIn, dates.checkOut)}
