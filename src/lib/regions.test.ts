@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { getPlace, isKnownPlace, placeEntries, regionPicker } from "./place-index";
 import { searchPlaces } from "./place-search";
-import { allOfLabel, isPickerOnly, pickerQuestion, REGIONS, splitNote } from "./regions";
+import {
+  allOfLabel,
+  isPickerOnly,
+  pickerQuestion,
+  REGIONS,
+  regionTownNote,
+  splitNote,
+  townInRegionStop,
+} from "./regions";
 
 const ids = (query: string) => searchPlaces(query, placeEntries).map((p) => p.id);
 
@@ -133,5 +141,33 @@ describe("searching regions and island groups", () => {
     for (const name of ["Sanur", "Moalboal", "Vigan", "Pagudpud", "Panglao"]) {
       expect(searchPlaces(name, placeEntries)[0].name).toBe(name);
     }
+  });
+});
+
+describe("a region stop and one of its towns", () => {
+  const LOMBOK = "agoda-16842";
+  const BALI = "agoda-17193";
+
+  it("finds a Lombok town in a trip with all of Lombok", () => {
+    expect(townInRegionStop(LOMBOK, [LOMBOK, "area-ubud", "area-gili-trawangan"])).toBe(
+      "area-gili-trawangan",
+    );
+    expect(townInRegionStop(BALI, ["area-canggu", BALI])).toBe("area-canggu");
+  });
+
+  it("finds nothing when no stop is in the region", () => {
+    expect(townInRegionStop(LOMBOK, [LOMBOK, "area-ubud"])).toBeUndefined();
+    expect(townInRegionStop(BALI, [BALI])).toBeUndefined();
+  });
+
+  it("only applies to regions that can be a stop", () => {
+    expect(townInRegionStop("area-ubud", ["area-ubud", "area-canggu"])).toBeUndefined();
+    expect(townInRegionStop("agoda-717279", ["area-canggu"])).toBeUndefined();
+  });
+
+  it("asks before removing the region", () => {
+    expect(regionTownNote("Gili Trawangan", "Lombok")).toBe(
+      "Gili Trawangan is in Lombok. Remove ‘all of Lombok’?",
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
   serializeTrip,
   toUrlSearchParams,
 } from "./trip-url";
+import { reorderStop, stopDates } from "./trip-logic";
 
 const parse = (query: string) => parseTripParams(new URLSearchParams(query), isKnownPlace);
 
@@ -107,6 +108,21 @@ describe("trip URL", () => {
     ["markup", `${DATES}&stops=<script>:5`],
   ])("rejects %s", (_, query) => {
     expect(parse(query)).toBeNull();
+  });
+});
+
+describe("a dragged stop in the URL", () => {
+  it("writes the new order with each stop's own nights, and moves the dates", () => {
+    const trip = parse(QUERY)!;
+    const stops = reorderStop(trip.stops, "koh-lipe", 0);
+    expect(serializeTrip({ ...trip, stops })).toBe(
+      "start=2026-11-03&end=2026-11-24&stops=koh-lipe:6,phuket:5,koh-phi-phi:4,koh-lanta:6&adults=3&currency=THB",
+    );
+    expect(stopDates(trip.startDate, stops)[0]).toEqual({
+      checkIn: "2026-11-03",
+      checkOut: "2026-11-09",
+    });
+    expect(stopDates(trip.startDate, stops)[1].checkIn).toBe("2026-11-09");
   });
 });
 

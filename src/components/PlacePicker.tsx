@@ -1,5 +1,6 @@
 "use client";
 
+import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
@@ -102,6 +103,12 @@ export function PlacePicker({
           places={chosen}
           onRemove={(id) =>
             setChosen((places) => places.filter((p) => p.id !== id))
+          }
+          onMove={(id, toIndex) =>
+            setChosen((places) => {
+              const from = places.findIndex((p) => p.id === id);
+              return from === -1 ? places : arrayMove(places, from, toIndex);
+            })
           }
         />
       </div>

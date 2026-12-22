@@ -250,6 +250,25 @@ export function moveStop(
   return renumber(reordered);
 }
 
+/**
+ * Moves a stop to another position (a drag and drop), keeping its nights. The
+ * stops in between shift up or down by one.
+ */
+export function reorderStop(
+  stops: TripStop[],
+  destinationId: string,
+  toIndex: number,
+): TripStop[] {
+  const from = stops.findIndex((s) => s.destinationId === destinationId);
+  if (from === -1 || toIndex < 0 || toIndex >= stops.length || toIndex === from) {
+    return stops;
+  }
+  const reordered = [...stops];
+  const [moved] = reordered.splice(from, 1);
+  reordered.splice(toIndex, 0, moved);
+  return renumber(reordered);
+}
+
 export function changeNights(
   stops: TripStop[],
   destinationId: string,
