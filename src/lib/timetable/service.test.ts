@@ -9,6 +9,7 @@ import {
 } from "./service";
 
 import { timetablePage } from "./fixtures/page";
+import { createNameStore } from "./name-store";
 
 const place = (id: string, name: string, countryCode = "TH"): Place =>
   ({ id, name, countryCode, country: "", lat: 0, lng: 0, kind: "agoda", coverage: "map-hotels", agodaCityId: 1 }) as Place;
@@ -74,8 +75,9 @@ describe("createTimetableService", () => {
 
     // After the leg's cache runs out, the other direction starts with the name that worked.
     now = CACHE_MS / 2;
+    const before = urls.length;
     await getTimetable(PALM, SUNNY);
-    expect(urls.at(-1)).toContain("TH/Ko-Palm-Island/Sunny-Bay");
+    expect(urls[before]).toContain("TH/Ko-Palm-Island/Sunny-Bay");
   });
 
   it("uses an area's parent city when the area's name gives nothing", async () => {
@@ -122,6 +124,35 @@ describe("createTimetableService", () => {
     });
     const { getTimetable } = createTimetableService({ fetchFn, log: silent });
     expect(await getTimetable(SUNNY, PALM)).toEqual({ status: "none", reason: "no-routes" });
+  });
+
+  it("uses the resolved 12Go names and learns slugs from the route link", async () => {
+    const { fetchFn, urls } = fakeService({
+      "Sunny/Palm-Isle": { status: 200, body: timetablePage("sunny", "palm-isle") },
+    });
+    const names = createNameStore({
+      entries: new Map([
+        ["sunny", { placeId: "sunny", timetableName: "Sunny", slug: null, verifiedAt: "2026-12-20", status: "ok" }],
+        ["palm", { placeId: "palm", timetableName: "Palm-Isle", slug: null, verifiedAt: "2026-12-20", status: "ok" }],
+      ]),
+      now: () => Date.parse("2026-12-21"),
+      log: silent,
+    });
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent, names });
+    expect(await getTimetable(SUNNY, PALM)).toMatchObject({ status: "ok", slugs: ["sunny", "palm-isle"] });
+    expect(urls).toHaveLength(1);
+    expect(names.slugOf("palm")).toBe("palm-isle");
+  });
+
+  it("asks nothing for a place 12Go does not know", async () => {
+    const { fetchFn, urls } = fakeService({});
+    const names = createNameStore({
+      entries: new Map([["palm", { placeId: "palm", timetableName: null, slug: null, verifiedAt: "2026-12-20", status: "not_found" }]]),
+      log: silent,
+    });
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent, names });
+    expect(await getTimetable(SUNNY, PALM)).toEqual({ status: "none", reason: "not-found" });
+    expect(urls).toHaveLength(0);
   });
 
   it("does not ask for legs between countries", async () => {

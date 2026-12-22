@@ -1,5 +1,40 @@
-import { describe, expect, it } from "vitest";
-import { nameCandidates, toSegment } from "./names";
+import { describe, expect, it, vi } from "vitest";
+import {
+  lookUpPlace,
+  nameCandidates,
+  placeTimetableUrl,
+  slugFromPlacePage,
+  toSegment,
+} from "./names.mjs";
+
+/** A made-up all-routes-from-a-place page, with links in 12Go's form. */
+const placePage = (from: string, tos: string[]) =>
+  tos
+    .map(
+      (to) => `<div class="one2go-route-container"><div class="one2go-route-header">
+  <a href="https://12go.asia/en/travel/${from}/${to}?z=17995494&curr=USD">From - To</a>
+  <a class="one2go-buy-button" href="https://12go.asia/en/travel/${from}/${to}?z=17995494&curr=USD">More info / Tickets</a>
+</div><a href="https://12go.asia/en/ferry/${from}/${to}?z=17995494">Ferry</a></div>`,
+    )
+    .join("\n");
+
+/** A fake Timetable Service for one-place pages: name → response. Records the URLs. */
+function fakeService(pages: Record<string, Response | "hang">) {
+  const urls: string[] = [];
+  const fetchFn = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    urls.push(url);
+    const name = /\/timetable\/[A-Z]{2}\/([^?/]+)\?/.exec(url)![1];
+    const page = pages[name];
+    if (page === "hang") {
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)),
+      );
+    }
+    return page?.clone() ?? new Response(`Province '${name.toLowerCase()}' not found`, { status: 404 });
+  });
+  return { fetchFn: fetchFn as unknown as typeof fetch, urls };
+}
 
 describe("toSegment", () => {
   it("makes the URL form the service takes", () => {
@@ -15,8 +50,15 @@ describe("nameCandidates", () => {
     expect(nameCandidates({ name: "Ko Tao" })).toEqual(["Ko-Tao", "Koh-Tao"]);
   });
 
-  it("applies known corrections", () => {
+  it("applies known corrections right after the name itself", () => {
     expect(nameCandidates({ name: "Denpasar" })).toEqual(["Denpasar", "Bali"]);
+    expect(nameCandidates({ name: "Krabi (Ao Nang)" })).toEqual(["Krabi-Ao-Nang", "Ao-Nang", "Krabi"]);
+  });
+
+  it("drops Island, City and Province", () => {
+    expect(nameCandidates({ name: "Siargao Island" })).toEqual(["Siargao-Island", "Siargao"]);
+    expect(nameCandidates({ name: "Ho Chi Minh City" })).toEqual(["Ho-Chi-Minh-City", "Ho-Chi-Minh"]);
+    expect(nameCandidates({ name: "Krabi Province" })).toEqual(["Krabi-Province", "Krabi"]);
   });
 
   it("falls back to the parent city for areas", () => {
@@ -24,12 +66,99 @@ describe("nameCandidates", () => {
     expect(nameCandidates({ name: "Gili Islands" }, { name: "Lombok" })).toEqual([
       "Gili-Islands",
       "Gili-Trawangan",
-      "Lombok",
+      "Gili",
     ]);
   });
 
-  it("splits names with a part in brackets and stops at four", () => {
-    expect(nameCandidates({ name: "Krabi (Ao Nang)" })).toEqual(["Krabi-Ao-Nang", "Ao-Nang", "Krabi"]);
-    expect(nameCandidates({ name: "Koh A (Koh B)" }, { name: "Koh C" })).toHaveLength(4);
+  it("never gives more than three names", () => {
+    expect(nameCandidates({ name: "Koh Samui Island" }, { name: "Surat Thani" })).toHaveLength(3);
+  });
+});
+
+describe("slugFromPlacePage", () => {
+  it("takes 12Go's slug for the place from its own route links", () => {
+    expect(slugFromPlacePage(placePage("koh-lanta", ["phuket", "krabi", "ao-nang"]))).toBe("koh-lanta");
+  });
+
+  it("ignores links that are not on 12Go and pages without links", () => {
+    expect(slugFromPlacePage('<a href="https://evil.example/en/travel/x/y">x</a>')).toBeNull();
+    expect(slugFromPlacePage("")).toBeNull();
+  });
+});
+
+describe("lookUpPlace", () => {
+  it("asks the one-place form of the Timetable Service", () => {
+    expect(placeTimetableUrl("TH", "Koh-Lanta")).toBe(
+      "https://12go.asia/en/timetable/TH/Koh-Lanta?embedded&css=yes&z=17995494&lang=en&currency=USD",
+    );
+  });
+
+  it("moves on from 'not found' to the next name and learns the slug", async () => {
+    const { fetchFn, urls } = fakeService({ "Ko-Lanta": new Response(placePage("koh-lanta", ["phuket"])) });
+    const result = await lookUpPlace({ countryCode: "TH", candidates: ["Koh-Lanta", "Ko-Lanta"], fetchFn });
+    expect(result).toEqual({ status: "ok", timetableName: "Ko-Lanta", slug: "koh-lanta" });
+    expect(urls).toHaveLength(2);
+    expect(urls.every((u) => u.startsWith("https://12go.asia/en/timetable/TH/"))).toBe(true);
+  });
+
+  it("says not_found after at most three names", async () => {
+    const { fetchFn, urls } = fakeService({});
+    const result = await lookUpPlace({ countryCode: "TH", candidates: ["A", "B", "C", "D"], fetchFn });
+    expect(result).toEqual({ status: "not_found" });
+    expect(urls).toHaveLength(3);
+  });
+
+  it("does not accept a known place with no routes", async () => {
+    const { fetchFn } = fakeService({ Empty: new Response("<style></style>"), Full: new Response(placePage("full", ["x"])) });
+    expect(await lookUpPlace({ countryCode: "TH", candidates: ["Empty", "Full"], fetchFn })).toMatchObject({
+      timetableName: "Full",
+    });
+  });
+
+  it("stops at once on a block", async () => {
+    for (const blocked of [
+      new Response("", { status: 403 }),
+      new Response("", { status: 429 }),
+      new Response("", { status: 202, headers: { "x-amzn-waf-action": "challenge" } }),
+      new Response("<p>Please solve this CAPTCHA</p>"),
+    ]) {
+      const { fetchFn, urls } = fakeService({ A: blocked });
+      const result = await lookUpPlace({ countryCode: "TH", candidates: ["A", "B"], fetchFn });
+      expect(result.status).toBe("blocked");
+      expect(urls).toHaveLength(1);
+    }
+  });
+
+  it("reports timeouts and server errors without trying more names", async () => {
+    const hang = fakeService({ A: "hang" });
+    expect(
+      await lookUpPlace({ countryCode: "TH", candidates: ["A", "B"], fetchFn: hang.fetchFn, timeoutMs: 20 }),
+    ).toEqual({ status: "error", reason: "timeout" });
+    expect(hang.urls).toHaveLength(1);
+
+    const broken = fakeService({ A: new Response("oops", { status: 500 }) });
+    expect(await lookUpPlace({ countryCode: "TH", candidates: ["A"], fetchFn: broken.fetchFn })).toEqual({
+      status: "error",
+      reason: "http",
+    });
+  });
+
+  it("times out even when the page starts but never finishes", async () => {
+    const stalled = vi.fn(
+      async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("<div")); } })),
+    ) as unknown as typeof fetch;
+    const started = Date.now();
+    expect(await lookUpPlace({ countryCode: "TH", candidates: ["A"], fetchFn: stalled, timeoutMs: 30 })).toEqual({
+      status: "error",
+      reason: "timeout",
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it("waits before each request when asked to", async () => {
+    const { fetchFn } = fakeService({});
+    const beforeRequest = vi.fn(async () => {});
+    await lookUpPlace({ countryCode: "TH", candidates: ["A", "B"], fetchFn, beforeRequest });
+    expect(beforeRequest).toHaveBeenCalledTimes(2);
   });
 });

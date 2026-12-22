@@ -44,7 +44,7 @@ describe("GET /api/timetable", () => {
     twelveGo.mockResolvedValue(new Response("oops", { status: 500 }));
     const { response, json } = await get("from=phuket&to=koh-phi-phi");
     expect(response.status).toBe(200);
-    expect(json).toEqual({ timetable: null });
+    expect(json).toEqual({ timetable: null, slugs: { from: "phuket", to: "koh-phi-phi" } });
   });
 
   it("refuses unknown places and same-place legs without asking 12Go", async () => {

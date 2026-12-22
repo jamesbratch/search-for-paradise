@@ -78,18 +78,31 @@ The rules are in `src/lib/legs.ts`.
   flights and an IATA code, within 80 km and in the same country, from OurAirports
   (public domain). Regenerate with `npm run build:airports` (downloads the file), or
   pass a local copy: `npm run build:airports -- /path/to/airports.csv`.
-- **12Go slugs** (`src/data/12go-slugs.json`, `npm run build:12go-slugs`): every full
-  guide and area, and the 150 Agoda places with most hotels. A slug is `verified` only
-  when 12Go's own links have used it; only those get a route link
-  (`https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`). Everything else links
-  to 12Go's search page. Add confirmed slugs to `CONFIRMED` in the script.
-  Checking slugs by requesting 12go.asia is not possible from a script: its
-  `/en/travel/` pages answer with an AWS WAF bot check (HTTP 202,
-  `x-amzn-waf-action: challenge`).
+- **12Go names** (`data/12go-names.json`, `npm run build:12go-names`): for each place,
+  the name 12Go's Timetable Service knows it by and 12Go's own URL slug, found only
+  through the official Timetable Service. The script asks for all routes from a
+  place under up to three names (ours, known corrections such as Denpasar → Bali,
+  the other Ko/Koh spelling, the name without "Island"/"City"/"Province", an area's
+  city). "Province … not found" moves on to the next name; a page of routes gives the
+  name and, from its links (`/en/travel/{slug}/…`), the slug. One request at a time,
+  3 s apart; it stops at any 403, 429 or bot check, saves after every place, carries
+  on where it left off, and checks entries over 30 days old again. 12Go can take over
+  90 s to answer for a place with many routes, so a full run takes hours.
+  `--first=150` does the full guides, areas and 150 biggest Agoda places;
+  `--seeds-only` writes the 12 seeds known from earlier tasks.
+  The server also looks up places missing from the file, in the background (at most
+  30 a minute, 2 at a time), and learns slugs from the route links in leg timetables.
+- **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
+  to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`. Otherwise "Search on
+  12Go" goes to `https://12go.asia/en/?z=17995494`. A slug is never guessed: 12Go
+  answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit behind an AWS
+  WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app never requests
+  them.
 - **Typical timetables** (`src/lib/timetable/`, `GET /api/timetable?from=&to=`): a leg
   card asks for 12Go's official Timetable Service once it scrolls into view. This is
   the only 12Go address the app requests. The server tries our place name (Koh/Ko
-  spellings, then known corrections such as Denpasar → Bali, then an area's city),
+  spellings, then known corrections such as Denpasar → Bali, then an area's city; or just the
+  name in `data/12go-names.json` when it has one),
   at most 4 requests per leg, 20 s timeout, and keeps each result for 24 hours
   (failures for 10 minutes; at most 30 requests a minute to 12Go per server; 60
   requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup

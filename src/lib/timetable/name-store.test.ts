@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Place } from "../types";
+import { createNameStore, fileNames, type NameEntry } from "./name-store";
+
+const DAY = 24 * 60 * 60 * 1000;
+const TODAY = Date.parse("2026-12-21T12:00:00Z");
+
+const place = (id: string, name: string): Place =>
+  ({ id, name, countryCode: "TH", country: "", lat: 0, lng: 0, kind: "agoda", coverage: "map-hotels", agodaCityId: 1 }) as Place;
+
+const entry = (placeId: string, slug: string | null, verifiedAt = "2026-12-20"): NameEntry => ({
+  placeId,
+  timetableName: slug ? "Name" : null,
+  slug,
+  verifiedAt,
+  status: slug ? "ok" : "not_found",
+});
+
+const placePage = (from: string) =>
+  `<a href="https://12go.asia/en/travel/${from}/somewhere?z=17995494">x</a>`;
+
+/** Answers every one-place request with a page of routes from `slug`. */
+const answering = (slug: string) => {
+  const fetchFn = vi.fn(async () => new Response(placePage(slug)));
+  return fetchFn as unknown as typeof fetch & typeof fetchFn;
+};
+
+const silent = () => {};
+
+describe("data/12go-names.json", () => {
+  it("has the seeds", () => {
+    expect(fileNames.get("krabi-ao-nang")).toMatchObject({ status: "ok", slug: "ao-nang" });
+    expect(fileNames.get("agoda-17193")).toMatchObject({ status: "ok", slug: "bali", timetableName: "Bali" });
+  });
+});
+
+describe("createNameStore", () => {
+  it("gives slugs only for places 12Go knows", () => {
+    const store = createNameStore({
+      entries: new Map([["a", entry("a", "alpha")], ["b", entry("b", null)]]),
+      fetchFn: answering("x"),
+      now: () => TODAY,
+      log: silent,
+    });
+    expect(store.slugOf("a")).toBe("alpha");
+    expect(store.slugOf("b")).toBeNull();
+    expect(store.slugOf("c")).toBeNull();
+  });
+
+  it("looks up a missing place in the background and keeps the result", async () => {
+    const fetchFn = answering("hidden-cove");
+    const store = createNameStore({ entries: new Map(), fetchFn, now: () => TODAY, log: silent });
+    const pending = store.ensure(place("cove", "Hidden Cove"));
+    expect(store.slugOf("cove")).toBeNull(); // not waited for
+    await pending;
+    expect(store.get("cove")).toMatchObject({ status: "ok", timetableName: "Hidden-Cove", slug: "hidden-cove", verifiedAt: "2026-12-21" });
+    expect(store.ensure(place("cove", "Hidden Cove"))).toBeNull(); // cached
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks entries over 30 days old again, using the old one meanwhile", async () => {
+    const fetchFn = answering("new-slug");
+    const store = createNameStore({
+      entries: new Map([["a", entry("a", "old-slug", "2026-11-01")], ["b", entry("b", "fresh", "2026-12-01")]]),
+      fetchFn,
+      now: () => TODAY,
+      log: silent,
+    });
+    expect(store.ensure(place("b", "B"))).toBeNull();
+    const pending = store.ensure(place("a", "A"));
+    expect(store.slugOf("a")).toBe("old-slug");
+    await pending;
+    expect(store.slugOf("a")).toBe("new-slug");
+  });
+
+  it("does at most 30 lookups a minute and 2 at once", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const fetchFn = vi.fn(async () => {
+      await gate;
+      return new Response(placePage("x"));
+    });
+    const store = createNameStore({
+      entries: new Map(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+      now: () => TODAY,
+      log: silent,
+    });
+    const started = ["a", "b", "c"].map((id) => store.ensure(place(id, id)));
+    expect(started.filter(Boolean)).toHaveLength(2);
+    release();
+    await Promise.all(started);
+
+    const limited = createNameStore({ entries: new Map(), fetchFn: answering("x"), now: () => TODAY, log: silent, lookupsPerMinute: 1 });
+    await limited.ensure(place("a", "A"));
+    expect(limited.ensure(place("b", "B"))).toBeNull();
+  });
+
+  it("waits 10 minutes before retrying after an error", async () => {
+    let now = TODAY;
+    const fetchFn = vi.fn(async () => new Response("oops", { status: 500 }));
+    const store = createNameStore({
+      entries: new Map(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+      now: () => now,
+      log: silent,
+    });
+    await store.ensure(place("a", "A"));
+    expect(store.get("a")).toBeUndefined();
+    expect(store.ensure(place("a", "A"))).toBeNull();
+    now += 11 * 60 * 1000;
+    await store.ensure(place("a", "A"));
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("learns slugs from 12Go's route links without replacing fresh entries", () => {
+    const store = createNameStore({
+      entries: new Map([["a", entry("a", "alpha")]]),
+      fetchFn: answering("x"),
+      now: () => TODAY,
+      log: silent,
+    });
+    store.learn("a", "Other", "other");
+    store.learn("b", "Beta", "beta");
+    expect(store.slugOf("a")).toBe("alpha");
+    expect(store.get("b")).toMatchObject({ slug: "beta", timetableName: "Beta", source: "timetable" });
+    expect(TODAY - Date.parse(store.get("b")!.verifiedAt)).toBeLessThan(DAY);
+  });
+});
