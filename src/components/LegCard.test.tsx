@@ -129,3 +129,31 @@ describe("LegCardView", () => {
     expect(html.match(/live/gi)).toHaveLength(2);
   });
 });
+
+describe("LegCardView: Kuta (Lombok) to Gili Trawangan", () => {
+  const kutaGili = (toSlug: string | null) =>
+    buildLeg({
+      from: getPlace("area-kuta-lombok")!,
+      to: getPlace("area-gili-trawangan")!,
+      fromTransport: transportFor("area-kuta-lombok"),
+      toTransport: { ...transportFor("area-gili-trawangan"), twelveGoSlug: toSlug },
+      date: "2027-01-05",
+      today: "2026-12-21",
+    });
+
+  it("has no 12Go slug for either place on file, so shows the rough guide only", () => {
+    expect(transportFor("area-kuta-lombok").twelveGoSlug).toBeNull();
+    expect(transportFor("area-gili-trawangan").twelveGoSlug).toBeNull();
+    const html = renderToStaticMarkup(<LegCardView leg={kutaGili(null)} checking />);
+    expect(html).toContain("(rough guide)");
+    expect(html).toContain("Checking 12Go…");
+    expect(html).not.toContain("<a ");
+  });
+
+  it("shows the one-end link while still checking, once Gili Trawangan's slug is known", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={kutaGili("gili-trawangan")} checking />);
+    expect(html).toContain("Checking 12Go…");
+    expect(html).toContain("Search 12Go for trips to Gili Trawangan");
+    expect(html).toContain('href="https://12go.asia/en/?z=17995494"');
+  });
+});

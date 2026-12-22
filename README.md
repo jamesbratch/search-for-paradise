@@ -60,7 +60,21 @@ Searching one asks "Palawan is a province: where will you stay?" and offers its 
 only Bali and Lombok also offer "Not sure yet: all of Bali". AI suggestions never offer
 the others and show the question if the model names one anyway. A trip link holding one
 (made before the split) still opens, with "Palawan is now split: pick where you’ll stay"
-on that stop.
+on that stop. A trip with all of Bali or Lombok and one of its towns gets the note
+"Gili Trawangan is in Lombok. Remove ‘all of Lombok’?" on the region stop; nothing is
+removed until Remove is pressed.
+
+**Suggestions** under "Your places" (`src/lib/suggest-places.ts`) come from our own
+data only: positions, countries and hotel counts, never descriptions. They are drawn
+from the traveller places in `src/data/traveller-places.json`: the 5 full guides, every
+area and the ~60 popular places looked up for Klook. With places chosen, "Near your
+places" shows up to 6 within 150 km of a chosen stop, in its country, nearest first
+(then most hotels), with the distance ("Gili Air · 5 km"). Fewer than 3 adds other
+places with 30+ hotels within 150 km, then the same country further away. Chosen places,
+regions that can't be a stop, and Bali or Lombok once one of their towns is chosen are
+never offered. An empty trip shows "Popular in Southeast Asia": 8 traveller places with
+the most hotels, at most 2 per country, from at least 4 countries; Thailand's are the
+full guides and whole regions are left out.
 
 ## Hotels and live prices
 
@@ -131,7 +145,19 @@ The rules are in `src/lib/legs.ts`.
   After a timeout it waits 24 hours before asking again (after other errors, 10
   minutes; "not found" stands for 30 days). Spellings to try that 12Go has not yet
   confirmed (Koh Phangan, Hua Hin, Hai Phong) are only names to ask for: a place gets
-  a slug, and so a route link, only from a lookup that worked.
+  a slug, and so a route link, only from a lookup that worked. Names whose bracket
+  only says which one is meant, Kuta (Lombok) and Long Beach (San Vicente), are tried
+  and accepted only in full: never Bali's Kuta, or the San Vicente municipality.
+- **Learned names** (`data/12go-names-learned.json`): a slug the server confirms while
+  running (from a leg's route link or a lookup, with the same checks) is written there
+  with `"source": "runtime"` and its date, read back at start and merged over
+  `data/12go-names.json` (a hand-reviewed entry always wins). Entries that fail the
+  checks are dropped when read. **This is a local file: production will need durable
+  storage for it (Task 8)**, as a serverless host keeps no files between requests.
+- **Blocks**: a 403, 429 or WAF/bot check from 12Go stops every request to 12Go,
+  timetables and name lookups alike, for 6 hours, doubling on each block in a row up to
+  48 hours, and back to 6 once 12Go answers normally. Each block is logged with its
+  reason and the time requests start again (`[12go] blocked (HTTP 403): …`).
 - **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
   to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`. When only one is,
   "Search 12Go for trips to El Nido" (or "from", naming whichever end 12Go knows) goes

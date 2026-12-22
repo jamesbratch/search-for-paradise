@@ -4,6 +4,7 @@
 
 import { createRateLimiter } from "../rate-limit";
 import type { Place } from "../types";
+import { type BlockGate, createBlockGate, isBlockResponse } from "./block-gate";
 import type { NameStore } from "./name-store";
 import { fetchTextWithin, nameCandidates, toSlug, TWELVE_GO_AFFILIATE_ID } from "./names.mjs";
 import { parseTimetable } from "./parse";
@@ -29,7 +30,7 @@ export type TimetableOutcome =
       slugs: [string, string] | null;
     }
   | { status: "none"; reason: "cross-border" | "not-found" | "no-routes" }
-  | { status: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" };
+  | { status: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" | "blocked" };
 
 export const timetableUrl = (countryCode: string, from: string, to: string) =>
   `https://12go.asia/en/timetable/${countryCode}/${encodeURIComponent(from)}/${encodeURIComponent(to)}` +
@@ -44,6 +45,7 @@ export function createTimetableService({
   upstreamPerMinute = UPSTREAM_PER_MINUTE,
   timeoutMs = TIMETABLE_TIMEOUT_MS,
   names,
+  gate = createBlockGate({ now, log }),
 }: {
   fetchFn?: typeof fetch;
   now?: () => number;
@@ -52,6 +54,8 @@ export function createTimetableService({
   timeoutMs?: number;
   /** 12Go's names for places (data/12go-names.json and runtime lookups). */
   names?: NameStore;
+  /** Shared with the name store: a block stops every request to 12Go. */
+  gate?: BlockGate;
 } = {}) {
   const legs = new Map<string, Cached<TimetableOutcome>>();
   const inFlight = new Map<string, Promise<TimetableOutcome>>();
@@ -78,9 +82,10 @@ export function createTimetableService({
   type Attempt =
     | { kind: "html"; html: string }
     | { kind: "unknown-name"; name: string | null }
-    | { kind: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" };
+    | { kind: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" | "blocked" };
 
   async function request(countryCode: string, from: string, to: string): Promise<Attempt> {
+    if (!gate.isOpen()) return { kind: "error", reason: "blocked" };
     if (!upstreamAllowed("12go")) return { kind: "error", reason: "busy" };
     try {
       const { response, text } = await fetchTextWithin(
@@ -89,6 +94,12 @@ export function createTimetableService({
         { headers: { Accept: "text/html", "Accept-Language": "en" }, cache: "no-store" },
         timeoutMs,
       );
+      if (isBlockResponse(response.status, response.headers, text)) {
+        const waf = response.headers.get("x-amzn-waf-action");
+        gate.block(`HTTP ${response.status}${waf ? `, waf ${waf}` : ""}`);
+        return { kind: "error", reason: "blocked" };
+      }
+      if (response.ok || response.status === 404) gate.answered();
       if (text.length > MAX_BYTES) return { kind: "error", reason: "too-large" };
       if (response.status === 404) {
         // e.g. "Province 'nowhereville' not found"
@@ -161,7 +172,8 @@ export function createTimetableService({
     if (pending) return pending;
 
     const promise = lookUp(from, to).then((outcome) => {
-      if (!(outcome.status === "error" && outcome.reason === "busy")) {
+      // Busy and blocked are about us, not the leg: ask again once they're over.
+      if (!(outcome.status === "error" && (outcome.reason === "busy" || outcome.reason === "blocked"))) {
         const ttl = outcome.status === "error" ? FAILURE_CACHE_MS : CACHE_MS;
         legs.set(key, { value: outcome, expires: now() + ttl });
       }

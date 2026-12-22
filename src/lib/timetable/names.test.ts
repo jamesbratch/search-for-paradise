@@ -219,3 +219,24 @@ describe("lookUpPlace", () => {
     expect(beforeRequest).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("names that only say which one is meant", () => {
+  it("never tries or accepts Bali's Kuta for Kuta (Lombok)", () => {
+    expect(nameCandidates({ name: "Kuta (Lombok)" })).toEqual(["Kuta-Lombok"]);
+    expect(isOwnSlug("Kuta (Lombok)", "kuta")).toBe(false);
+    expect(isOwnSlug("Kuta (Lombok)", "lombok")).toBe(false);
+    expect(isOwnSlug("Kuta (Lombok)", "kuta-lombok")).toBe(true);
+    // Bali's Kuta keeps its own name.
+    expect(isOwnSlug("Kuta", "kuta")).toBe(true);
+  });
+
+  it("never takes San Vicente, the municipality, for Long Beach", () => {
+    expect(nameCandidates({ name: "Long Beach (San Vicente)" })).toEqual(["Long-Beach-San-Vicente"]);
+    expect(isOwnSlug("Long Beach (San Vicente)", "san-vicente")).toBe(false);
+    expect(isOwnSlug("Long Beach (San Vicente)", "long-beach")).toBe(false);
+  });
+
+  it("still reads a bracket that is the town itself", () => {
+    expect(isOwnSlug("Krabi (Ao Nang)", "ao-nang")).toBe(true);
+  });
+});

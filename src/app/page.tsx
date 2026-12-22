@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { PlacePicker } from "@/components/PlacePicker";
-import { getPlace, isKnownPlace } from "@/lib/place-index";
+import { getPlace, isKnownPlace, placeEntries } from "@/lib/place-index";
+import { suggestPlaces } from "@/lib/suggest-places";
 import { parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
 
 type SearchParams = PageProps<"/">["searchParams"];
@@ -41,13 +42,16 @@ async function LinkNotice({ searchParams }: { searchParams: SearchParams }) {
 async function Picker({ searchParams }: { searchParams: SearchParams }) {
   const params = toUrlSearchParams(await searchParams);
   const trip = parseTripParams(params, isKnownPlace);
+  const tripPlaces = trip?.stops.map((s) => getPlace(s.destinationId)!) ?? [];
 
   return (
     // Keyed so that a different trip in the URL always refills the form.
     <PlacePicker
       key={params.toString()}
       trip={trip}
-      tripPlaces={trip?.stops.map((s) => getPlace(s.destinationId)!) ?? []}
+      tripPlaces={tripPlaces}
+      initialSuggestions={suggestPlaces(placeEntries, tripPlaces)}
+      popular={suggestPlaces(placeEntries, [])}
     />
   );
 }
