@@ -2,9 +2,13 @@
 // the places they need and pass the result to client components.
 
 import { z } from "zod";
+import rawOverrides from "../data/airport-overrides.json";
 import rawAirports from "../data/place-airports.json";
 import { NO_TRANSPORT, type PlaceTransport } from "./legs";
 import { fileNames } from "./timetable/name-store";
+
+/** Places whose airport was chosen by hand (src/data/airport-overrides.json). */
+const overridden = new Set(rawOverrides.map((o) => o.placeId));
 
 const airports = z
   .record(
@@ -12,9 +16,11 @@ const airports = z
     z.strictObject({
       iata: z.string().regex(/^[A-Z]{3}$/),
       name: z.string().min(1),
-      distanceKm: z.number().min(0).max(80),
+      distanceKm: z.number().min(0),
     }),
   )
+  // Only an override may be further than the 80 km the build script looks.
+  .refine((all) => Object.entries(all).every(([id, a]) => a.distanceKm <= 80 || overridden.has(id)))
   .parse(rawAirports);
 
 export function transportFor(placeId: string): PlaceTransport {

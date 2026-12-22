@@ -60,6 +60,28 @@ export function nearestAirport(place, airports) {
   return best && { ...best, distanceKm: Math.round(best.distanceKm) };
 }
 
+/**
+ * Applies src/data/airport-overrides.json: where the nearest airport in a straight
+ * line is across the water (Moalboal's is on Bohol), the override names the one
+ * travellers use. It wins over the nearest and may be over 80 km away. Its code
+ * must be an airport in the data with scheduled flights in the place's country, and
+ * its place must exist: anything else stops the build.
+ */
+export function applyOverrides(result, places, airports, overrides) {
+  for (const { placeId, airport: iata } of overrides) {
+    const place = places.find((p) => p.id === placeId);
+    if (!place) throw new Error(`Airport override for unknown place ${placeId}`);
+    const airport = airports.find((a) => a.iata === iata && a.countryCode === place.countryCode);
+    if (!airport) throw new Error(`Airport override for ${placeId}: no airport ${iata} in the data`);
+    result[placeId] = {
+      iata,
+      name: airport.name,
+      distanceKm: Math.round(distanceKm(place, airport)),
+    };
+  }
+  return result;
+}
+
 const readJson = async (relative) =>
   JSON.parse(await readFile(new URL(relative, import.meta.url), "utf8"));
 
@@ -88,6 +110,8 @@ async function main() {
     }
   }
 
+  applyOverrides(result, places, airports, await readJson("../src/data/airport-overrides.json"));
+
   const sorted = Object.fromEntries(
     Object.entries(result).sort(([a], [b]) => a.localeCompare(b)),
   );
@@ -96,7 +120,7 @@ async function main() {
 
   console.log(`${airports.length} airports with scheduled flights and an IATA code`);
   console.table(summary);
-  console.log(`${Object.keys(sorted).length} of ${places.length} places have an airport within ${MAX_AIRPORT_KM} km`);
+  console.log(`${Object.keys(sorted).length} of ${places.length} places have an airport (within ${MAX_AIRPORT_KM} km, or chosen by hand)`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -1,0 +1,14 @@
+[
+  {
+    "placeId": "area-moalboal",
+    "airport": "CEB",
+    "reason": "Cebu island; TAG is across the Bohol Strait",
+    "checkedAt": "2026-12-22"
+  },
+  {
+    "placeId": "area-anda",
+    "airport": "TAG",
+    "reason": "Bohol island; CGM is on Camiguin",
+    "checkedAt": "2026-12-22"
+  }
+]

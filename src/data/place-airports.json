@@ -3380,9 +3380,9 @@
   "distanceKm": 71
  },
  "area-anda": {
-  "iata": "CGM",
-  "name": "Camiguin Airport",
-  "distanceKm": 56
+  "iata": "TAG",
+  "name": "Bohol-Panglao International Airport",
+  "distanceKm": 88
  },
  "area-camotes-islands": {
   "iata": "CEB",
@@ -3470,9 +3470,9 @@
   "distanceKm": 1
  },
  "area-moalboal": {
-  "iata": "TAG",
-  "name": "Bohol-Panglao International Airport",
-  "distanceKm": 60
+  "iata": "CEB",
+  "name": "Mactan Cebu International Airport",
+  "distanceKm": 78
  },
  "area-nacpan-beach": {
   "iata": "ENI",
