@@ -26,7 +26,13 @@ export type NameEntry = {
 
 export const MAX_AGE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const FAILURE_RETRY_MS = 10 * 60 * 1000;
+/** After a server or network error: 12Go may be back soon. */
+export const FAILURE_RETRY_MS = 10 * 60 * 1000;
+/**
+ * After a timeout: 12Go is slow for this place (often a real one with many routes),
+ * so wait a day, unlike "not found", which waits 30 days.
+ */
+export const TIMEOUT_RETRY_MS = 24 * 60 * 60 * 1000;
 export const LOOKUPS_PER_MINUTE = 30;
 const MAX_CONCURRENT = 2;
 
@@ -131,7 +137,8 @@ export function createNameStore({
             status: result.status,
           });
         } else {
-          failedUntil.set(place.id, now() + FAILURE_RETRY_MS);
+          const wait = result.status === "error" && result.reason === "timeout" ? TIMEOUT_RETRY_MS : FAILURE_RETRY_MS;
+          failedUntil.set(place.id, now() + wait);
         }
       })
       .finally(() => inFlight.delete(place.id));

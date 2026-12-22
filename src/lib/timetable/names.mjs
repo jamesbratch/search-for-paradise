@@ -18,6 +18,11 @@ export const NAME_CORRECTIONS = {
   Denpasar: ["Bali"],
   "Gili Islands": ["Gili Trawangan"],
   "Krabi (Ao Nang)": ["Ao Nang"],
+  // Not yet confirmed: 12Go was too slow to answer for these (a wrong name gets
+  // "not found" at once). They are only names to try; a link needs a lookup that worked.
+  "Koh Pha-ngan": ["Koh Phangan"],
+  "Hua Hin / Cha-am": ["Hua Hin"],
+  Haiphong: ["Hai Phong"],
 };
 
 /**

@@ -55,6 +55,12 @@ describe("nameCandidates", () => {
     expect(nameCandidates({ name: "Krabi (Ao Nang)" })).toEqual(["Krabi-Ao-Nang", "Ao-Nang", "Krabi"]);
   });
 
+  it("tries 12Go's likely spellings for Koh Pha-ngan, Hua Hin and Haiphong", () => {
+    expect(nameCandidates({ name: "Koh Pha-ngan" })).toContain("Koh-Phangan");
+    expect(nameCandidates({ name: "Hua Hin / Cha-am" })).toContain("Hua-Hin");
+    expect(nameCandidates({ name: "Haiphong" })).toContain("Hai-Phong");
+  });
+
   it("drops Island, City and Province", () => {
     expect(nameCandidates({ name: "Siargao Island" })).toEqual(["Siargao-Island", "Siargao"]);
     expect(nameCandidates({ name: "Ho Chi Minh City" })).toEqual(["Ho-Chi-Minh-City", "Ho-Chi-Minh"]);

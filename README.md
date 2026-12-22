@@ -98,12 +98,18 @@ The rules are in `src/lib/legs.ts`.
   `--seeds-only` writes the 12 seeds known from earlier tasks.
   The server also looks up places missing from the file, in the background (at most
   30 a minute, 2 at a time), and learns slugs from the route links in leg timetables.
+  After a timeout it waits 24 hours before asking again (after other errors, 10
+  minutes; "not found" stands for 30 days). Spellings to try that 12Go has not yet
+  confirmed (Koh Phangan, Hua Hin, Hai Phong) are only names to ask for: a place gets
+  a slug, and so a route link, only from a lookup that worked.
 - **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
   to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`. Otherwise "Search on
   12Go" goes to `https://12go.asia/en/?z=17995494`. A slug is never guessed: 12Go
   answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit behind an AWS
   WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app never requests
-  them.
+  them. When 12Go's place is not the stop itself, the card says so: "· via Gili
+  Trawangan" (Gili Islands), "· from Puerto Princesa" (Palawan), "Search 12Go to Bali"
+  when only that end is known, or "· 12Go lists both as Bali" (Canggu → Uluwatu).
 - **Typical timetables** (`src/lib/timetable/`, `GET /api/timetable?from=&to=`): a leg
   card asks for 12Go's official Timetable Service once it scrolls into view. This is
   the only 12Go address the app requests. The server tries our place name (Koh/Ko

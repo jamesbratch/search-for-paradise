@@ -5,6 +5,7 @@ import {
   legGuide,
   NO_TRANSPORT,
   type PlaceTransport,
+  slugPlaceIfDifferent,
   twelveGoLink,
   withTravelDate,
 } from "./legs";
@@ -31,13 +32,14 @@ describe("legGuide", () => {
 });
 
 describe("twelveGoLink", () => {
-  const verified = { fromSlug: "manila", toSlug: "el-nido" };
+  const verified = { fromSlug: "manila", toSlug: "el-nido", fromName: "Manila", toName: "El Nido" };
 
   it("links to the route with the travel date and affiliate id when both slugs are verified", () => {
     expect(twelveGoLink({ ...verified, date: "2027-01-05", today: "2026-12-21" })).toEqual({
       href: "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494",
       label: "See times & book on 12Go",
       source: "known-slugs",
+      note: null,
     });
   });
 
@@ -61,10 +63,52 @@ describe("twelveGoLink", () => {
       href: "https://12go.asia/en/?z=17995494",
       label: "Search on 12Go",
       source: "search",
+      note: null,
     };
     const date = "2027-01-05";
-    expect(twelveGoLink({ fromSlug: "manila", toSlug: null, date, today: null })).toEqual(search);
-    expect(twelveGoLink({ fromSlug: null, toSlug: "el-nido", date, today: null })).toEqual(search);
+    const names = { fromName: "Manila", toName: "El Nido" };
+    expect(twelveGoLink({ fromSlug: "manila", toSlug: null, ...names, date, today: null })).toEqual(search);
+    expect(twelveGoLink({ fromSlug: null, toSlug: "el-nido", ...names, date, today: null })).toEqual(search);
+  });
+
+  describe("names the place 12Go's ticket really goes to", () => {
+    const date = "2027-01-05";
+    it("says 'via' when the destination is another place on 12Go", () => {
+      const link = twelveGoLink({ fromSlug: "lombok", toSlug: "gili-trawangan", fromName: "Lombok", toName: "Gili Islands", date, today: null });
+      expect(link.href).toContain("/travel/lombok/gili-trawangan");
+      expect(link.label).toBe("See times & book on 12Go");
+      expect(link.note).toBe("via Gili Trawangan");
+    });
+
+    it("says 'from' when the start is another place on 12Go", () => {
+      const link = twelveGoLink({ fromSlug: "puerto-princesa", toSlug: "el-nido", fromName: "Palawan", toName: "El Nido", date, today: null });
+      expect(link.note).toBe("from Puerto Princesa");
+    });
+
+    it("names the search destination when only that slug is known", () => {
+      const link = twelveGoLink({ fromSlug: null, toSlug: "bali", fromName: "Jakarta", toName: "Canggu", date, today: null });
+      expect(link).toMatchObject({ source: "search", label: "Search 12Go to Bali", note: null });
+    });
+
+    it("says when both stops are one place on 12Go", () => {
+      const link = twelveGoLink({ fromSlug: "bali", toSlug: "bali", fromName: "Canggu", toName: "Uluwatu", date, today: null });
+      expect(link).toMatchObject({ source: "search", label: "Search on 12Go", note: "12Go lists both as Bali" });
+    });
+
+    it("stays quiet when the slug is only a spelling of the stop's name", () => {
+      for (const [name, slug] of [
+        ["Phu Quoc Island", "phu-quoc"],
+        ["Dalat", "da-lat"],
+        ["Davao City", "davao"],
+        ["Krabi (Ao Nang)", "ao-nang"],
+        ["Koh Samui", "koh-samui"],
+        ["Hạ Long", "ha-long"],
+      ]) {
+        expect(slugPlaceIfDifferent(name, slug)).toBeNull();
+      }
+      expect(slugPlaceIfDifferent("Cameron Highlands", "tanah-rata")).toBe("Tanah Rata");
+      expect(slugPlaceIfDifferent("Bohol", "tagbilaran")).toBe("Tagbilaran");
+    });
   });
 });
 
@@ -90,6 +134,13 @@ describe("transportFor", () => {
     for (const id of ["koh-lipe", "area-ubud", "agoda-16552", "area-gili-islands"]) {
       const entry = fileNames.get(id);
       expect(transportFor(id).twelveGoSlug).toBe(entry?.status === "ok" ? entry.slug : null);
+    }
+  });
+
+  it("has no slug for Koh Pha-ngan, Hua Hin or Haiphong until a lookup works", () => {
+    for (const id of ["agoda-17402", "agoda-17019", "agoda-17161"]) {
+      expect(fileNames.has(id)).toBe(false);
+      expect(transportFor(id).twelveGoSlug).toBeNull();
     }
   });
 
@@ -129,6 +180,12 @@ describe("buildLeg", () => {
     expect(phuketToPhiPhi.guide).toBe("short");
     expect(phuketToPhiPhi.flight).toBeNull();
     expect(phuketToPhiPhi.link.label).toBe("See times & book on 12Go");
+  });
+
+  it("names Gili Trawangan on a real leg to the Gili Islands", () => {
+    const result = leg("agoda-16842", "area-gili-islands");
+    expect(result.link.href).toContain("/travel/lombok/gili-trawangan");
+    expect(result.link.note).toBe("via Gili Trawangan");
   });
 
   it("searches 12Go for Jakarta and Ha Long, whose slugs were taken away", () => {
