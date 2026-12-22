@@ -101,6 +101,10 @@ The rules are in `src/lib/legs.ts`.
   flights and an IATA code, within 80 km and in the same country, from OurAirports
   (public domain). Regenerate with `npm run build:airports` (downloads the file), or
   pass a local copy: `npm run build:airports -- /path/to/airports.csv`.
+  Where the nearest in a straight line is across the water, `src/data/airport-overrides.json`
+  names the airport travellers use instead, with the reason and the date checked (Moalboal:
+  Cebu's, not Bohol's; Anda: Bohol's, not Camiguin's). An override wins and may be over
+  80 km away; the build stops if its code is not in OurAirports' data.
 - **12Go names** (`data/12go-names.json`, `npm run build:12go-names`): for each place,
   the name 12Go's Timetable Service knows it by and 12Go's own URL slug, found only
   through the official Timetable Service. The script asks for all routes from a

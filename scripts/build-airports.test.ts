@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MAX_AIRPORT_KM, nearestAirport, parseAirports } from "./build-airports.mjs";
+import overrides from "../src/data/airport-overrides.json";
+import placeAirports from "../src/data/place-airports.json";
+import { applyOverrides, MAX_AIRPORT_KM, nearestAirport, parseAirports } from "./build-airports.mjs";
 
 // Made-up rows in OurAirports' column layout, at real airport positions.
 const CSV = `id,ident,type,name,latitude_deg,longitude_deg,iso_country,scheduled_service,iata_code
@@ -57,5 +59,41 @@ describe("nearestAirport", () => {
     // Koh Lipe: Langkawi (Malaysia) is about 50 km away, Krabi about 230 km.
     const kohLipe = { countryCode: "TH", lat: 6.4886, lng: 99.3046 };
     expect(nearestAirport(kohLipe, airports)).toBeNull();
+  });
+});
+
+describe("applyOverrides", () => {
+  // Near El Nido, whose own airport is 4 km away.
+  const place = { id: "area-near-el-nido", countryCode: "PH", lat: 11.17, lng: 119.39 };
+  const nearest = { "area-near-el-nido": nearestAirport(place, airports) };
+  const override = (airport: string, placeId = place.id) => [
+    { placeId, airport, reason: "test", checkedAt: "2026-12-22" },
+  ];
+
+  it("wins over the nearest airport, even beyond 80 km", () => {
+    expect(nearest["area-near-el-nido"]?.iata).toBe("ENI");
+    const result = applyOverrides({ ...nearest }, [place], airports, override("MNL"));
+    expect(result["area-near-el-nido"]).toEqual({
+      iata: "MNL",
+      name: "Ninoy Aquino International Airport",
+      distanceKm: expect.any(Number),
+    });
+    expect(result["area-near-el-nido"].distanceKm).toBeGreaterThan(MAX_AIRPORT_KM);
+  });
+
+  it("refuses a code that is not in the data, or in another country", () => {
+    expect(() => applyOverrides({}, [place], airports, override("XXX"))).toThrow(/no airport XXX/);
+    expect(() => applyOverrides({}, [place], airports, override("KBV"))).toThrow(/no airport KBV/);
+  });
+
+  it("refuses an unknown place", () => {
+    expect(() => applyOverrides({}, [place], airports, override("ENI", "nowhere"))).toThrow(/unknown place/);
+  });
+
+  it("is applied in the built file: Moalboal flies from Cebu, Anda from Bohol", () => {
+    const built: Record<string, { iata: string }> = placeAirports;
+    for (const { placeId, airport } of overrides) expect(built[placeId]?.iata, placeId).toBe(airport);
+    expect(built["area-moalboal"].iata).toBe("CEB");
+    expect(built["area-anda"].iata).toBe("TAG");
   });
 });
