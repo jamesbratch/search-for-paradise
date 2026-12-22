@@ -133,13 +133,26 @@ describe("lookUpPlace", () => {
     const hang = fakeService({ A: "hang" });
     expect(
       await lookUpPlace({ countryCode: "TH", candidates: ["A", "B"], fetchFn: hang.fetchFn, timeoutMs: 20 }),
-    ).toEqual({ status: "error", reason: "timeout" });
+    ).toEqual({ status: "error", reason: "timeout", httpStatus: null });
     expect(hang.urls).toHaveLength(1);
 
     const broken = fakeService({ A: new Response("oops", { status: 500 }) });
     expect(await lookUpPlace({ countryCode: "TH", candidates: ["A"], fetchFn: broken.fetchFn })).toEqual({
       status: "error",
       reason: "http",
+      httpStatus: 500,
+    });
+  });
+
+  it("names the network failure", async () => {
+    const reset = vi.fn(async () => {
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error("socket"), { code: "ECONNRESET" }) });
+    }) as unknown as typeof fetch;
+    expect(await lookUpPlace({ countryCode: "TH", candidates: ["A"], fetchFn: reset })).toEqual({
+      status: "error",
+      reason: "network",
+      httpStatus: null,
+      detail: "ECONNRESET",
     });
   });
 
@@ -151,6 +164,7 @@ describe("lookUpPlace", () => {
     expect(await lookUpPlace({ countryCode: "TH", candidates: ["A"], fetchFn: stalled, timeoutMs: 30 })).toEqual({
       status: "error",
       reason: "timeout",
+      httpStatus: null,
     });
     expect(Date.now() - started).toBeLessThan(1000);
   });

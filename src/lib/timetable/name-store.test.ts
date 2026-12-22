@@ -32,6 +32,37 @@ describe("data/12go-names.json", () => {
     expect(fileNames.get("krabi-ao-nang")).toMatchObject({ status: "ok", slug: "ao-nang" });
     expect(fileNames.get("agoda-17193")).toMatchObject({ status: "ok", slug: "bali", timetableName: "Bali" });
   });
+
+  it("has no slug for places whose 12Go page pointed at a nearby place", () => {
+    // Jakarta → Tangerang, Ha Long → Quang Ninh, Tagaytay → Manila, Shah Alam → Selangor.
+    for (const id of ["agoda-8691", "agoda-17182", "agoda-18218", "agoda-5435"]) {
+      expect(fileNames.get(id)).toMatchObject({ status: "ok", slug: null, source: "reviewed" });
+    }
+    // Their timetable names still work for the per-leg timetable.
+    expect(fileNames.get("agoda-8691")?.timetableName).toBe("Jakarta");
+    expect(fileNames.get("agoda-17182")?.timetableName).toBe("Ha-Long");
+  });
+});
+
+describe("reviewed entries", () => {
+  const reviewed: NameEntry = {
+    placeId: "jkt",
+    timetableName: "Jakarta",
+    slug: null,
+    verifiedAt: "2026-01-01",
+    status: "ok",
+    source: "reviewed",
+  };
+
+  it("give no slug, are never looked up again, and learn nothing", () => {
+    const fetchFn = answering("tangerang");
+    const store = createNameStore({ entries: new Map([["jkt", reviewed]]), fetchFn, now: () => TODAY, log: silent });
+    expect(store.slugOf("jkt")).toBeNull();
+    expect(store.ensure(place("jkt", "Jakarta"))).toBeNull(); // nearly a year old, still not re-checked
+    store.learn("jkt", "Jakarta", "tangerang");
+    expect(store.slugOf("jkt")).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
 });
 
 describe("createNameStore", () => {

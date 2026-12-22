@@ -131,6 +131,15 @@ describe("buildLeg", () => {
     expect(phuketToPhiPhi.link.label).toBe("See times & book on 12Go");
   });
 
+  it("searches 12Go for Jakarta and Ha Long, whose slugs were taken away", () => {
+    // Bandung (agoda-18943) and Hanoi (agoda-2758) have slugs; Jakarta and Ha Long do not.
+    for (const [from, to] of [["agoda-8691", "agoda-18943"], ["agoda-2758", "agoda-17182"]]) {
+      const result = leg(from, to);
+      expect(result.link.label).toBe("Search on 12Go");
+      expect(result.link.href).not.toMatch(/tangerang|quang-ninh/);
+    }
+  });
+
   it("calls a long leg without airports a long journey and searches 12Go", () => {
     const noAirport = { ...NO_TRANSPORT };
     const result = buildLeg({

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isFresh, PAUSE_MS, placesToResolve, resolveAll, withSeeds } from "./build-12go-names.mjs";
+import { describeError, isFresh, PAUSE_MS, placesToResolve, resolveAll, withSeeds } from "./build-12go-names.mjs";
 
 const TODAY = Date.parse("2026-12-21T12:00:00Z");
 
@@ -54,7 +54,7 @@ describe("withSeeds", () => {
 describe("resolveAll", () => {
   const places = placesToResolve(data);
 
-  it("resolves each place, pausing 3 s between requests, and saves after each", async () => {
+  it("resolves each place, pausing 30 s between requests, and saves after each", async () => {
     const { fetchFn, urls } = fakeService({
       "Ko-Lanta": () => new Response(page("koh-lanta")),
       Bali: () => new Response(page("bali")),
@@ -69,9 +69,10 @@ describe("resolveAll", () => {
     expect(byId.get("area-ubud")).toMatchObject({ status: "ok", timetableName: "Bali", slug: "bali" });
     expect(byId.get("agoda-2")).toMatchObject({ status: "not_found", slug: null });
     expect(counts).toMatchObject({ ok: 3, not_found: 1, error: 0 });
-    // Every request but the first waits 3 seconds.
+    // Every request but the first waits 30 seconds.
     expect(pause).toHaveBeenCalledTimes(urls.length - 1);
-    expect(pause).toHaveBeenCalledWith(PAUSE_MS);
+    expect(pause).toHaveBeenCalledWith(30_000);
+    expect(PAUSE_MS).toBe(30_000);
     expect(onSave).toHaveBeenCalledTimes(4);
     // At most three names per place: Koh Tao tried Koh-Tao, Ko-Tao, and nothing more.
     expect(urls.filter((u) => u.includes("Tao"))).toHaveLength(2);
@@ -107,5 +108,50 @@ describe("resolveAll", () => {
     const { counts } = await resolveAll({ places: places.slice(0, 1), byId, fetchFn, pause: async () => {}, now: () => TODAY, log: quiet });
     expect(counts.error).toBe(1);
     expect(byId.has("koh-lanta")).toBe(false);
+  });
+
+  it("logs the HTTP status of every error", async () => {
+    const { fetchFn } = fakeService({ "Koh-Lanta": () => new Response("busy", { status: 503 }) });
+    const lines: string[] = [];
+    await resolveAll({ places: places.slice(0, 1), byId: new Map(), fetchFn, pause: async () => {}, now: () => TODAY, log: (l: string) => lines.push(l) });
+    expect(lines[0]).toContain("error (http, HTTP 503)");
+    expect(describeError({ reason: "timeout", httpStatus: null })).toBe("timeout, no HTTP status");
+    expect(describeError({ reason: "network", httpStatus: null, detail: "ECONNRESET" })).toBe(
+      "network ECONNRESET, no HTTP status",
+    );
+  });
+
+  it("stops after three errors in a row", async () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, name: `Place ${i}`, countryCode: "TH" }));
+    const { fetchFn, urls } = fakeService({
+      "Place-0": () => new Response("busy", { status: 502 }),
+      "Place-1": () => new Response("busy", { status: 502 }),
+      "Place-2": () => new Response("busy", { status: 502 }),
+      "Place-3": () => new Response(page("place-3")),
+    });
+    const result = await resolveAll({ places: many, byId: new Map(), fetchFn, pause: async () => {}, now: () => TODAY, log: quiet });
+    expect(result.tooManyErrors).toBe(true);
+    expect(result.counts.error).toBe(3);
+    expect(urls).toHaveLength(3);
+  });
+
+  it("starts the count again after a success", async () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, name: `Place ${i}`, countryCode: "TH" }));
+    const bad = () => new Response("busy", { status: 502 });
+    const { fetchFn } = fakeService({
+      "Place-0": bad,
+      "Place-1": bad,
+      "Place-2": () => new Response(page("place-2")),
+      "Place-3": bad,
+      "Place-4": bad,
+    });
+    const result = await resolveAll({ places: many, byId: new Map(), fetchFn, pause: async () => {}, now: () => TODAY, log: quiet });
+    expect(result.tooManyErrors).toBe(false);
+    expect(result.counts).toMatchObject({ ok: 1, error: 4 });
+  });
+
+  it("never looks up a reviewed entry again", () => {
+    expect(isFresh({ verifiedAt: "2025-01-01", source: "reviewed" }, TODAY)).toBe(true);
+    expect(isFresh({ verifiedAt: "2025-01-01", source: "seed" }, TODAY)).toBe(false);
   });
 });
