@@ -10,6 +10,7 @@ import {
   localToday,
   moveStop,
   nightsBetween,
+  replaceStop,
   nightsStatus,
   removeStop,
   splitNights,
@@ -302,5 +303,29 @@ describe("splitNightsByWeight", () => {
 
   it("refuses more stops than nights", () => {
     expect(splitNightsByWeight(2, [1, 1, 1])).toEqual({ ok: false, error: "more-stops-than-nights" });
+  });
+});
+
+describe("replaceStop", () => {
+  const stops = [
+    { destinationId: "agoda-16185", order: 0, nights: 4 },
+    { destinationId: "koh-lipe", order: 1, nights: 3 },
+  ];
+
+  it("puts a town in a split region's place, keeping its nights and position", () => {
+    expect(replaceStop(stops, "agoda-16185", "area-el-nido")).toEqual([
+      { destinationId: "area-el-nido", order: 0, nights: 4 },
+      { destinationId: "koh-lipe", order: 1, nights: 3 },
+    ]);
+  });
+
+  it("adds the nights to the town when it is already a stop", () => {
+    expect(replaceStop(stops, "agoda-16185", "koh-lipe")).toEqual([
+      { destinationId: "koh-lipe", order: 0, nights: 7 },
+    ]);
+  });
+
+  it("changes nothing for a stop that is not in the trip", () => {
+    expect(replaceStop(stops, "nowhere", "area-el-nido")).toBe(stops);
   });
 });

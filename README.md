@@ -39,6 +39,29 @@ npm run build:places -- /path/to/agoda-hotels.csv
 
 Curated coordinates are currently `unverified`, and areas are `indicative`.
 
+**Areas** (`AREAS` in `scripts/build-places.mjs`) are towns that Agoda files under a
+bigger city: the hotels whose address or name contains the town's name (after removing
+misleading phrases such as "Kuta Sel.", South Kuta), each hotel given to one area only
+(the nearest of those it names). An area's position is the median of its hotels and
+`spreadKm` the distance holding 90% of them; it is left out with fewer than 10 hotels
+or when its hotels centre over 15 km from the town (whose approximate centre is in the
+config for this check only). The hotels screen likewise shows each hotel in one area
+only. Two extras: `nearby` words count only close to the area's own hotels ("San
+Vicente" within 5 km of Port Barton, which is in that municipality; plain "Cebu" within
+3 km of Cebu City), and `alsoCities` gives an area every hotel of another Agoda city:
+"Mactan (Lapu-Lapu)" has replaced Agoda's small "Lapu-Lapu City", whose hotels it
+shows too, and older links with Lapu-Lapu City open Mactan (`MOVED_PLACES` in
+`src/lib/regions.ts`). The Gili Islands area is retired (`src/data/retired-areas.json`)
+so older links still open.
+
+**Regions** (`src/lib/regions.ts`): Bali, Badung, Lombok, Palawan, Cebu, Bohol, Ilocos
+Norte, Ilocos Sur and the Gili and Perhentian islands are too big to be one stop.
+Searching one asks "Palawan is a province: where will you stay?" and offers its towns;
+only Bali and Lombok also offer "Not sure yet: all of Bali". AI suggestions never offer
+the others and show the question if the model names one anyway. A trip link holding one
+(made before the split) still opens, with "Palawan is now split: pick where you’ll stay"
+on that stop.
+
 ## Hotels and live prices
 
 Copy `.env.example` to `.env.local` and fill in `AGODA_SITE_ID` (the number alone) and
@@ -81,19 +104,22 @@ The rules are in `src/lib/legs.ts`.
 - **12Go names** (`data/12go-names.json`, `npm run build:12go-names`): for each place,
   the name 12Go's Timetable Service knows it by and 12Go's own URL slug, found only
   through the official Timetable Service. The script asks for all routes from a
-  place under up to three names (ours, known corrections such as Denpasar → Bali,
-  the other Ko/Koh spelling, the name without "Island"/"City"/"Province", an area's
-  city). "Province … not found" moves on to the next name; a page of routes gives the
-  name and, from its links (`/en/travel/{slug}/…`), the slug. One request at a time,
+  place under up to three names (ours, known spellings such as Krabi (Ao Nang) → Ao
+  Nang, the other Ko/Koh spelling, the name without "Island"/"City"/"Province"; never
+  an area's city). "Province … not found" moves on to the next name; a page of routes
+  gives the name and, from its links (`/en/travel/{slug}/…`), the slug. **A slug is
+  only ever the place itself or a spelling of it**, never a parent island, region,
+  province or another place (`isOwnSlug`); the only exceptions, approved by hand, are
+  Cameron Highlands → `tanah-rata` and Phan Thiet → `mui-ne`. One request at a time,
   30 s apart; it stops at any 403, 429 or bot check and after 3 errors or timeouts in
   a row, logs the HTTP status of every error, saves after every place, carries on
   where it left off, and checks entries over 30 days old again. 12Go can take over
   90 s to answer for a place with many routes, so a full run takes hours.
   Entries marked `"source": "reviewed"` were checked by hand and are never looked up
-  or changed again: Jakarta, Ha Long, Tagaytay and Shah Alam keep their timetable names
-  but have no slug, because 12Go's page for them pointed at a nearby place (Tangerang,
-  the airport city; Quang Ninh, the province; Manila; Selangor, the state), so their
-  legs show "Search on 12Go".
+  or changed again: Jakarta, Ha Long, Tagaytay, Shah Alam, Canggu, Uluwatu, Palawan,
+  Bohol and the Gili Islands have no slug, because 12Go's page for them pointed at
+  another place (Tangerang, Quang Ninh, Manila, Selangor, Bali, Puerto Princesa,
+  Tagbilaran, Gili Trawangan).
   `--first=150` does the full guides, areas and 150 biggest Agoda places;
   `--seeds-only` writes the 12 seeds known from earlier tasks.
   The server also looks up places missing from the file, in the background (at most
@@ -103,18 +129,19 @@ The rules are in `src/lib/legs.ts`.
   confirmed (Koh Phangan, Hua Hin, Hai Phong) are only names to ask for: a place gets
   a slug, and so a route link, only from a lookup that worked.
 - **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
-  to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`. Otherwise "Search on
-  12Go" goes to `https://12go.asia/en/?z=17995494`. A slug is never guessed: 12Go
-  answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit behind an AWS
-  WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app never requests
-  them. When 12Go's place is not the stop itself, the card says so: "· via Gili
-  Trawangan" (Gili Islands), "· from Puerto Princesa" (Palawan), "Search 12Go to Bali"
-  when only that end is known, or "· 12Go lists both as Bali" (Canggu → Uluwatu).
+  to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`. When only one is,
+  "Search 12Go for trips to El Nido" (or "from", naming whichever end 12Go knows) goes
+  to `https://12go.asia/en/?z=17995494`; when neither is, the
+  card shows the distance and rough guide only, with no 12Go link. A slug is never
+  guessed: 12Go answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit
+  behind an AWS WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app
+  never requests them. The transport lines from a timetable sit under the label
+  "Typical prices from 12Go · not live".
 - **Typical timetables** (`src/lib/timetable/`, `GET /api/timetable?from=&to=`): a leg
   card asks for 12Go's official Timetable Service once it scrolls into view. This is
   the only 12Go address the app requests. The server tries our place name (Koh/Ko
-  spellings, then known corrections such as Denpasar → Bali, then an area's city; or just the
-  name in `data/12go-names.json` when it has one),
+  spellings, then known spellings; never an area's city; or just the name in
+  `data/12go-names.json` when it has one),
   at most 4 requests per leg, 20 s timeout, and keeps each result for 24 hours
   (failures for 10 minutes; at most 30 requests a minute to 12Go per server; 60
   requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup
@@ -123,7 +150,7 @@ The rules are in `src/lib/legs.ts`.
   Nang) counts as no timetable. While it loads, the card says "Checking 12Go…". When
   there is one, the card shows one summary line per kind of transport, each with its
   own price (US$) and duration ranges, and a "Typical timetable" expander, and its
-  route link replaces "Search on 12Go". Each
+  route link replaces the search link. Each
   lookup logs one line, e.g. `[timetable] phuket → koh-phi-phi: ok as
   Phuket/Koh-Phi-Phi, route link`.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with

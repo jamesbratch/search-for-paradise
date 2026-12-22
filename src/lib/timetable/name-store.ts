@@ -5,7 +5,7 @@ import { z } from "zod";
 import rawNames from "../../../data/12go-names.json";
 import { createRateLimiter } from "../rate-limit";
 import type { Place } from "../types";
-import { lookUpPlace, nameCandidates } from "./names.mjs";
+import { isOwnSlug, lookUpPlace, nameCandidates } from "./names.mjs";
 
 export type NameEntry = {
   placeId: string;
@@ -64,14 +64,12 @@ export function createNameStore({
   entries = fileNames,
   fetchFn = fetch,
   now = Date.now,
-  parentOf = () => undefined,
   lookupsPerMinute = LOOKUPS_PER_MINUTE,
   log = (line: string) => console.info(line),
 }: {
   entries?: ReadonlyMap<string, NameEntry>;
   fetchFn?: typeof fetch;
   now?: () => number;
-  parentOf?: (place: Place) => Place | undefined;
   lookupsPerMinute?: number;
   log?: (line: string) => void;
 } = {}) {
@@ -89,8 +87,13 @@ export function createNameStore({
     return entry?.status === "ok" ? entry.slug : null;
   };
 
-  /** Records a name and slug seen in 12Go's own route links. */
-  function learn(placeId: string, timetableName: string, slug: string) {
+  /**
+   * Records a name and slug seen in 12Go's own route links, if the slug is the
+   * place's own (never a parent region or another place).
+   */
+  function learn(place: Pick<Place, "id" | "name">, timetableName: string, slug: string) {
+    if (!isOwnSlug(place.name, slug)) return;
+    const placeId = place.id;
     const current = get(placeId);
     if (current?.source === "reviewed") return;
     if (current?.status === "ok" && current.slug && !isStale(current, now())) return;
@@ -117,7 +120,8 @@ export function createNameStore({
 
     const lookup = lookUpPlace({
       countryCode: place.countryCode,
-      candidates: nameCandidates(place, parentOf(place)),
+      placeName: place.name,
+      candidates: nameCandidates(place),
       fetchFn,
     })
       .then((result) => {

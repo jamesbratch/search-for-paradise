@@ -202,6 +202,32 @@ export function suggestOrder(
   return renumber(ordered);
 }
 
+/**
+ * Puts another place in a stop's position, keeping its nights: how a stop at a
+ * region that has since been split ("Palawan") becomes a town ("El Nido"). If the
+ * place is already a stop, that stop gets the nights instead.
+ */
+export function replaceStop(
+  stops: TripStop[],
+  destinationId: string,
+  replacementId: string,
+): TripStop[] {
+  const old = stops.find((s) => s.destinationId === destinationId);
+  if (!old || destinationId === replacementId) return stops;
+  if (stops.some((s) => s.destinationId === replacementId)) {
+    return renumber(
+      stops
+        .filter((s) => s !== old)
+        .map((s) =>
+          s.destinationId === replacementId
+            ? { ...s, nights: Math.min(s.nights + old.nights, MAX_TRIP_NIGHTS) }
+            : s,
+        ),
+    );
+  }
+  return stops.map((s) => (s === old ? { ...s, destinationId: replacementId } : s));
+}
+
 /** A trip always keeps at least one stop. */
 export function removeStop(
   stops: TripStop[],

@@ -47,6 +47,29 @@ describe("suggestion service", () => {
     ]);
   });
 
+  it("shows a region the model named (Palawan) as its picker, not as a stop", async () => {
+    suggestRoutes.mockResolvedValue({
+      options: [
+        {
+          title: "Islands",
+          summary: "",
+          seasonNote: null,
+          stops: [
+            { placeId: "area-panglao", placeName: "Panglao", nights: 10, reason: "" },
+            { placeId: "agoda-16185", placeName: "Palawan", nights: 11, reason: "" },
+          ],
+        },
+      ],
+    });
+    const result = await service()({ ...REQUEST, countryCode: "PH" }, "ip-ph");
+    if (!result.ok) throw new Error("expected routes");
+    const [panglao, palawan] = result.options[0].stops;
+    expect(panglao.picker).toBeUndefined();
+    expect(palawan.place.name).toBe("Palawan");
+    expect(palawan.picker?.options.map((p) => p.name)).toContain("El Nido");
+    expect(palawan.picker?.addable).toBe(false);
+  });
+
   it("sends only the country, month, nights, interests and pace", async () => {
     await service()(REQUEST, "ip");
     const { prompt, instructions, responseSchema } = suggestRoutes.mock.calls[0][0];

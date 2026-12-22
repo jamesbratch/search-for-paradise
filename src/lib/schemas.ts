@@ -77,6 +77,7 @@ export const areasSchema = z.array(
     countryCode,
     country: text,
     parentAgodaCityId: positiveInt,
+    extraAgodaCityIds: z.array(positiveInt).min(1).optional(),
     lat,
     lng,
     hotelCount: positiveInt,

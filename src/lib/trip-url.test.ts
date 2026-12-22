@@ -109,3 +109,30 @@ describe("trip URL", () => {
     expect(parse(query)).toBeNull();
   });
 });
+
+describe("older links", () => {
+  it("still open with a region since split up, or the retired Gili Islands", () => {
+    const trip = parse(`${DATES}&stops=agoda-16185:10,area-gili-islands:11`);
+    expect(trip?.stops.map((s) => s.destinationId)).toEqual(["agoda-16185", "area-gili-islands"]);
+  });
+
+  it("open Lapu-Lapu City as Mactan, which replaced it", () => {
+    const trip = parse(`${DATES}&stops=agoda-175418:7,phuket:14`);
+    expect(trip?.stops).toEqual([
+      { destinationId: "area-mactan-lapu-lapu", order: 0, nights: 7 },
+      { destinationId: "phuket", order: 1, nights: 14 },
+    ]);
+  });
+
+  it("make one Mactan stop of Lapu-Lapu City and Mactan, with both stays' nights", () => {
+    const trip = parse(`${DATES}&stops=agoda-175418:5,phuket:10,area-mactan-lapu-lapu:6`);
+    expect(trip?.stops).toEqual([
+      { destinationId: "area-mactan-lapu-lapu", order: 0, nights: 11 },
+      { destinationId: "phuket", order: 1, nights: 10 },
+    ]);
+  });
+
+  it("still reject any other place named twice", () => {
+    expect(parse(`${DATES}&stops=phuket:5,koh-lanta:6,phuket:10`)).toBeNull();
+  });
+});

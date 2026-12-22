@@ -1,13 +1,14 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildPlaces, median, wholeWords } from "./build-places.mjs";
+import { AREAS, areaId, assignHotels, buildPlaces, median, wholeWords } from "./build-places.mjs";
 
 // The fixture (made-up hotels) starts with a byte-order mark, as Agoda's file does,
 // and has a quoted overview containing a comma, a newline and quotes.
 const FIXTURE = fileURLToPath(new URL("./fixtures/hotels.csv", import.meta.url));
 
 describe("build-places", async () => {
-  const result = await buildPlaces(FIXTURE, "2026-12-20");
+  // The made-up file is small, so an area needs only one matched hotel here.
+  const result = await buildPlaces(FIXTURE, "2026-12-20", { minMatches: 1 });
 
   it("keeps Southeast Asian cities with at least 10 listings", () => {
     expect(result.places).toEqual([
@@ -76,6 +77,99 @@ describe("build-places", async () => {
     await expect(buildPlaces("/no/such.csv", "2026-12-20")).rejects.toThrow(
       "ENOENT",
     );
+  });
+
+  it("leaves out an area with fewer than 10 matched hotels, and says so", async () => {
+    const strict = await buildPlaces(FIXTURE, "2026-12-20");
+    expect(strict.areas.find((a) => a.name === "Ubud")).toBeUndefined();
+    expect(strict.report.find((r) => r.name === "Ubud")).toMatchObject({
+      matches: 5,
+      warning: "left out: fewer than 10 matched hotels",
+    });
+  });
+
+  it("leaves out an area whose hotels centre far from its town", async () => {
+    const config = [
+      // Coron's three hotels, checked against El Nido's centre, 110 km away.
+      { name: "Coron", countryCode: "PH", terms: ["coron"], parent: "Palawan", centre: [11.17, 119.39] },
+    ];
+    const result = await buildPlaces(FIXTURE, "2026-12-20", { areas: config, minMatches: 1 });
+    expect(result.areas).toEqual([]);
+    expect(result.report[0].warning).toMatch(/^left out: hotels centre 1\d\d(\.\d)? km from the town$/);
+  });
+
+  it("ignores the exclude phrases before matching", async () => {
+    const config = [
+      { name: "Pantai", countryCode: "ID", terms: ["pantai"], exclude: ["pantai 0", "pantai 1"], parent: "Bali", centre: [-8.67, 115.13] },
+    ];
+    const result = await buildPlaces(FIXTURE, "2026-12-20", { areas: config, minMatches: 1 });
+    expect(result.areas[0].hotelCount).toBe(3);
+  });
+
+  it("gives each hotel to one area only, the nearest of those it names", async () => {
+    const config = [
+      { name: "Beach", countryCode: "ID", terms: ["beach hotel"], parent: "Bali", centre: [-8.68, 115.12] },
+      // "Pantai 4" is Beach Hotel 4's street, so that hotel names both areas.
+      { name: "Hills", countryCode: "ID", terms: ["ubud", "pantai 4"], parent: "Bali", centre: [-8.5, 115.26] },
+    ];
+    const result = await buildPlaces(FIXTURE, "2026-12-20", { areas: config, minMatches: 1 });
+    const [beach, hills] = result.areas;
+    // Beach Hotel 4 is nearer the other beach hotels than the hill hotels.
+    expect(beach.hotelCount).toBe(5);
+    expect(hills.hotelCount).toBe(5);
+  });
+
+  describe("assignHotels", () => {
+    type TestHotel = { searchText: string; lat: number; lng: number; city: string };
+    const hotel = (searchText: string, lat: number, lng = 119.17, city = "Palawan"): TestHotel => ({
+      searchText,
+      lat,
+      lng,
+      city,
+    });
+    const portBarton = [1, 2, 3].map((n) => hotel(`Port Barton ${n}`, 10.4 + n * 0.001));
+    const names = (assigned: Map<string, TestHotel[]>, area: string) =>
+      assigned.get(area)?.map((h) => h.searchText);
+
+    it("counts a nearby word only within its distance of the area's own hotels", () => {
+      const config = [
+        { name: "Port Barton", terms: ["port barton"], nearby: { terms: ["san vicente"], withinKm: 5 } },
+      ];
+      const nearTown = hotel("Inn, San Vicente", 10.43); // about 3 km away
+      const farTown = hotel("Inn, Poblacion San Vicente", 10.55); // about 15 km away
+      const { assigned } = assignHotels([...portBarton, nearTown, farTown], config);
+      expect(names(assigned, "Port Barton")).toEqual([
+        "Port Barton 1",
+        "Port Barton 2",
+        "Port Barton 3",
+        "Inn, San Vicente",
+      ]);
+    });
+
+    it("gives an area every hotel of its other Agoda cities, whatever the address", () => {
+      const config = [
+        { name: "Mactan", terms: ["mactan"], alsoCities: ["Lapu-Lapu City"] },
+        { name: "Cebu City", terms: ["cebu city"] },
+      ];
+      const hotels = [
+        hotel("Newtown Boulevard", 10.31, 123.95, "Lapu-Lapu City"),
+        hotel("Resort, Mactan", 10.3, 123.98, "Cebu"),
+        hotel("Osmeña Blvd, Cebu City", 10.31, 123.89, "Cebu"),
+      ];
+      const { assigned } = assignHotels(hotels, config);
+      expect(names(assigned, "Mactan")).toEqual(["Newtown Boulevard", "Resort, Mactan"]);
+      expect(names(assigned, "Cebu City")).toEqual(["Osmeña Blvd, Cebu City"]);
+    });
+  });
+
+  it("makes ids from names, brackets and all", () => {
+    expect(areaId("Kuta (Lombok)")).toBe("area-kuta-lombok");
+    expect(areaId("Bantayan Island")).toBe("area-bantayan-island");
+  });
+
+  it("gives every configured area a town centre to check against", () => {
+    for (const area of AREAS) expect(area.centre, area.name).toHaveLength(2);
+    expect(new Set(AREAS.map((a) => areaId(a.name))).size).toBe(AREAS.length);
   });
 
   it("finds medians of odd and even lists", () => {

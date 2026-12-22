@@ -23,10 +23,12 @@ import {
 } from "@/lib/suggest/options";
 import type { SuggestedRoute } from "@/lib/suggest/service";
 import { checkTripDates } from "@/lib/trip-logic";
-import type { Currency } from "@/lib/types";
+import { pickerQuestion } from "@/lib/regions";
+import type { Currency, Place } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { CoverageLabel } from "./CoverageLabel";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
+import { RegionChoices } from "./RegionChoices";
 
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
 const RouteMap = dynamic(() => import("./RouteMap"), {
@@ -386,10 +388,7 @@ function SuggestResults({
             option={option}
             selected={index === selected}
             onSelect={() => setSelected(index)}
-            tripHref={routeTripPath(
-              option.stops.map((s) => ({ placeId: s.place.id, nights: s.nights })),
-              values,
-            )}
+            values={values}
           />
         ))}
       </ol>
@@ -402,14 +401,22 @@ function OptionCard({
   option,
   selected,
   onSelect,
-  tripHref,
+  values,
 }: {
   number: number;
   option: SuggestedRoute;
   selected: boolean;
   onSelect: () => void;
-  tripHref: string;
+  values: Values;
 }) {
+  /** Towns picked for stops the AI gave as a region ("Palawan"), by region id. */
+  const [picked, setPicked] = useState<Record<string, Place>>({});
+  const stops = option.stops.map((stop) => ({ ...stop, place: picked[stop.place.id] ?? stop.place }));
+  // A region left unpicked still opens: the trip screen asks again.
+  const tripHref = routeTripPath(
+    stops.map((s) => ({ placeId: s.place.id, nights: s.nights })),
+    values,
+  );
   return (
     // Tapping anywhere on the card previews it; the button does the same for keyboards.
     <li
@@ -422,8 +429,8 @@ function OptionCard({
       {option.summary && <p className="mt-0.5 text-sm text-slate-700">{option.summary}</p>}
 
       <ol className="mt-2 space-y-2">
-        {option.stops.map((stop, i) => (
-          <li key={stop.place.id} className="flex gap-2">
+        {stops.map((stop, i) => (
+          <li key={option.stops[i].place.id} className="flex gap-2">
             <span
               aria-hidden="true"
               className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-teal-700 text-xs font-semibold text-white"
@@ -437,6 +444,19 @@ function OptionCard({
                 <CoverageLabel place={stop.place} />
               </div>
               {stop.reason && <p className="text-sm text-slate-700">{stop.reason}</p>}
+              {stop.picker && !picked[stop.picker.place.id] && (
+                <div className="mt-1">
+                  <RegionChoices
+                    picker={stop.picker}
+                    heading={pickerQuestion(stop.picker.place.name, stop.picker.kind)}
+                    chosenIds={stops.map((s) => s.place.id)}
+                    offerAll={false}
+                    onChoose={(place) =>
+                      setPicked((all) => ({ ...all, [stop.picker!.place.id]: place }))
+                    }
+                  />
+                </div>
+              )}
             </div>
           </li>
         ))}

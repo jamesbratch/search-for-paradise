@@ -27,6 +27,17 @@ describe("buildCandidates", () => {
     ]);
   });
 
+  it("never offers a region that is not a stop, only its towns", () => {
+    const ids = buildCandidates("PH", placeEntries).map((c) => c.id);
+    for (const id of ["agoda-16185", "agoda-4001", "agoda-16429", "agoda-720988", "agoda-390245"]) {
+      expect(ids).not.toContain(id);
+    }
+    expect(ids).toEqual(expect.arrayContaining(["area-el-nido", "area-panglao", "area-vigan"]));
+    const id = buildCandidates("ID", placeEntries).map((c) => c.id);
+    expect(id).not.toContain("area-gili-islands");
+    expect(id).toEqual(expect.arrayContaining(["agoda-17193", "area-gili-air"])); // Bali may be a stop
+  });
+
   it("stays in the country and stops at 80", () => {
     const entries = [
       ...Array.from({ length: 100 }, (_, i) => agoda(i + 1, 100 + i)),

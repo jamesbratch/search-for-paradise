@@ -10,13 +10,13 @@ export const MAX_CANDIDATES = 3;
 export const PLACE_LOOKUP_TIMEOUT_MS = 150_000;
 
 /**
- * Names 12Go knows a place by when ours differ. Denpasar is "Bali" on 12Go. Gili
- * Islands is our area for all three islands; Gili Trawangan is the main port of call.
+ * Other spellings 12Go may know a place by. Each must be the same place: a slug is
+ * only ever the place itself or a spelling of it, never a parent island, region,
+ * province or another place (so Denpasar is not "Bali", Gili Islands not "Gili
+ * Trawangan"). "Krabi (Ao Nang)" is the town of Ao Nang.
  * @type {Record<string, string[]>}
  */
 export const NAME_CORRECTIONS = {
-  Denpasar: ["Bali"],
-  "Gili Islands": ["Gili Trawangan"],
   "Krabi (Ao Nang)": ["Ao Nang"],
   // Not yet confirmed: 12Go was too slow to answer for these (a wrong name gets
   // "not found" at once). They are only names to try; a link needs a lookup that worked.
@@ -88,22 +88,60 @@ function shorter(name) {
 
 /**
  * Names to try for a place, best first, as URL segments, at most three: its own
- * name, known corrections, the other Ko/Koh spelling, the name without "Island",
- * "City" or "Province", then (for areas) the city it is in.
+ * name, known spellings, the other Ko/Koh spelling, and the name without "Island",
+ * "City" or "Province". Never the city or island an area is in.
  * @param {{ name: string }} place
- * @param {{ name: string } | undefined} [parent]
  * @returns {string[]}
  */
-export function nameCandidates(place, parent) {
+export function nameCandidates(place) {
   const { name } = place;
-  const names = [
-    name,
-    ...(NAME_CORRECTIONS[name] ?? []),
-    ...kohVariant(name),
-    ...shorter(name),
-    ...(parent ? [parent.name, ...(NAME_CORRECTIONS[parent.name] ?? [])] : []),
-  ];
+  const names = [name, ...(NAME_CORRECTIONS[name] ?? []), ...kohVariant(name), ...shorter(name)];
   return [...new Set(names.map(toSegment).filter(Boolean))].slice(0, MAX_CANDIDATES);
+}
+
+/**
+ * Slugs approved by hand although they are not a spelling of the place's name: the
+ * traveller's actual base (Cameron Highlands → Tanah Rata, Phan Thiet → Mui Ne).
+ * @type {Record<string, string>}
+ */
+export const APPROVED_SLUGS = {
+  "Cameron Highlands": "tanah-rata",
+  "Phan Thiet": "mui-ne",
+};
+
+/**
+ * Letters and digits only, no accents, "Koh" as "Ko": "Hạ Long" → "halong".
+ * @param {string} text
+ */
+const squash = (text) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/^koh?(?=[^a-z])/, "ko")
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * True if a 12Go slug stands for the place itself: its name or a spelling of it
+ * ("Phu Quoc Island" → phu-quoc, "Dalat" → da-lat, "Krabi (Ao Nang)" → ao-nang), or
+ * an approved exception. False for a parent region or another place
+ * (Canggu → bali, Palawan → puerto-princesa, Jakarta → tangerang).
+ * @param {string} name our place's name
+ * @param {string} slug
+ */
+export function isOwnSlug(name, slug) {
+  if (APPROVED_SLUGS[name] === slug) return true;
+  const bracket = /\(([^)]+)\)/.exec(name)?.[1];
+  const spellings = [
+    name,
+    ...(bracket ? [bracket] : []),
+    ...shorter(name),
+    ...kohVariant(name),
+    ...(NAME_CORRECTIONS[name] ?? []),
+  ];
+  const wanted = squash(slug.replaceAll("-", " "));
+  return spellings.some((spelling) => squash(spelling) === wanted);
 }
 
 /**
@@ -190,10 +228,13 @@ function networkDetail(error) {
 /**
  * Works out 12Go's name and slug for a place by asking the Timetable Service for all
  * routes from each candidate name in turn. "Province 'x' not found" moves on to the
- * next name; a page of routes gives the name and, from its links, the slug. Stops
- * at once on anything that looks like a block (403, 429, a bot check).
+ * next name; a page of routes gives the name and, from its links, the slug, which
+ * must be the place's own (see isOwnSlug): a page whose routes start from somewhere
+ * else (Jakarta's from Tangerang) moves on too. Stops at once on anything that looks
+ * like a block (403, 429, a bot check).
  * @param {object} options
  * @param {string} options.countryCode
+ * @param {string} options.placeName our name for the place
  * @param {string[]} options.candidates from nameCandidates
  * @param {typeof fetch} [options.fetchFn]
  * @param {number} [options.timeoutMs]
@@ -202,6 +243,7 @@ function networkDetail(error) {
  */
 export async function lookUpPlace({
   countryCode,
+  placeName,
   candidates,
   fetchFn = fetch,
   timeoutMs = PLACE_LOOKUP_TIMEOUT_MS,
@@ -234,8 +276,9 @@ export async function lookUpPlace({
       return { status: "error", reason: "http", httpStatus: response.status };
     }
     const slug = slugFromPlacePage(text);
-    // A known place with no routes at all is no use for links: try the next name.
-    if (slug) return { status: "ok", timetableName: name, slug };
+    // A known place with no routes, or routes only from another place, is no use
+    // for links: try the next name.
+    if (slug && isOwnSlug(placeName, slug)) return { status: "ok", timetableName: name, slug };
   }
   return { status: "not_found" };
 }

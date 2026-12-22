@@ -40,7 +40,6 @@ type Cached<T> = { value: T; expires: number };
 export function createTimetableService({
   fetchFn = fetch,
   now = Date.now,
-  parentOf = () => undefined,
   log = (line: string) => console.info(line),
   upstreamPerMinute = UPSTREAM_PER_MINUTE,
   timeoutMs = TIMETABLE_TIMEOUT_MS,
@@ -48,8 +47,6 @@ export function createTimetableService({
 }: {
   fetchFn?: typeof fetch;
   now?: () => number;
-  /** The city an area is in, tried when the area's own name fails. */
-  parentOf?: (place: Place) => Place | undefined;
   log?: (line: string) => void;
   upstreamPerMinute?: number;
   timeoutMs?: number;
@@ -72,7 +69,7 @@ export function createTimetableService({
     const entry = names?.get(place.id);
     if (entry?.status === "ok" && entry.timetableName) return [entry.timetableName];
     if (entry?.status === "not_found") return [];
-    const guesses = nameCandidates(place, parentOf(place));
+    const guesses = nameCandidates(place);
     const known = fresh(workingName.get(place.id));
     const ordered = known ? [known, ...guesses.filter((n) => n !== known)] : guesses;
     return ordered.filter((n) => !fresh(unknownName.get(`${place.countryCode}/${n}`)));
@@ -145,8 +142,8 @@ export function createTimetableService({
           workingName.set(to.id, { value: toName, expires: now() + CACHE_MS });
           const slugs = routeSlugs(timetable.routes[0].link);
           if (slugs) {
-            names?.learn(from.id, fromName, slugs[0]);
-            names?.learn(to.id, toName, slugs[1]);
+            names?.learn(from, fromName, slugs[0]);
+            names?.learn(to, toName, slugs[1]);
           }
           return { status: "ok", timetable, names: [fromName, toName], slugs };
         }

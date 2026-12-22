@@ -5,7 +5,7 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { LegCardView, TIMETABLE_NOTE } from "./LegCardView";
+import { LegCardView, TIMETABLE_NOTE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
   new URL("../lib/timetable/fixtures/timetable-sample.html", import.meta.url),
@@ -46,27 +46,23 @@ describe("LegCardView", () => {
     expect(html).toContain('rel="sponsored noopener noreferrer"');
   });
 
-  it("shows no flight line and searches 12Go for a leg without airports", () => {
+  it("shows distance and rough guide only when 12Go knows neither place", () => {
     const html = render("agoda-1622", "area-el-nido", false);
     expect(html).toContain("Long journey: check options");
     expect(html).not.toContain("✈");
-    expect(html).toContain("Search on 12Go");
-    expect(html).toContain('href="https://12go.asia/en/?z=17995494"');
-    expect(html).toContain('rel="sponsored noopener noreferrer"');
+    expect(html).not.toContain("12Go");
+    expect(html).not.toContain("<a ");
+
+    // Canggu and Uluwatu were both "bali" on 12Go; neither has a slug now.
+    const withinBali = render("area-canggu", "area-uluwatu");
+    expect(withinBali).toContain("(rough guide)");
+    expect(withinBali).not.toContain("12go.asia");
   });
 
-  it("names the place 12Go's ticket goes to when it is not the stop itself", () => {
-    const toGili = render("agoda-16842", "area-gili-islands");
-    expect(toGili).toContain("See times &amp; book on 12Go");
-    expect(toGili).toContain("· via Gili Trawangan");
-    expect(toGili).toContain("/travel/lombok/gili-trawangan");
-
-    // Ubud → Canggu: Canggu is Bali on 12Go.
-    expect(render("area-ubud", "area-canggu")).toContain("· via Bali");
-    // Canggu → Uluwatu: both are Bali on 12Go, so there is no route page.
-    const withinBali = render("area-canggu", "area-uluwatu");
-    expect(withinBali).toContain("Search on 12Go");
-    expect(withinBali).toContain("· 12Go lists both as Bali");
+  it("never names a parent island or another place as the destination", () => {
+    const html = render("area-ubud", "area-canggu");
+    expect(html).toContain("Search 12Go for trips from Ubud");
+    expect(html).not.toMatch(/via |from Bali|\/bali/);
   });
 
   it("states no times or prices of its own without a timetable", () => {
@@ -102,7 +98,18 @@ describe("LegCardView", () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain("Typical timetable");
     expect(html).not.toContain(TIMETABLE_NOTE);
-    expect(html).not.toMatch(/\blive\b(?! times)/i);
+    // "live" only ever appears as "not live" and "check live times on 12Go".
+    expect(html).not.toMatch(/(?<!not )\blive\b(?! times)/i);
+  });
+
+  it("labels the transport lines as typical prices from 12Go, not live", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />);
+    expect(html).toContain(TYPICAL_LABEL);
+    expect(TYPICAL_LABEL).toBe("Typical prices from 12Go · not live");
+    // Above the lines it describes.
+    expect(html.indexOf(TYPICAL_LABEL)).toBeLessThan(html.indexOf("⛴ Ferry"));
+    // Not shown without a timetable.
+    expect(render("phuket", "koh-phi-phi")).not.toContain(TYPICAL_LABEL);
   });
 
   it("lists the rows when expanded, labelled as typical, never as live", () => {
@@ -118,7 +125,7 @@ describe("LegCardView", () => {
     expect(html).toContain(
       'href="https://12go.asia/en/travel/harbour-town/palm-island?z=17995494&amp;curr=USD&amp;date=2027-01-05"',
     );
-    // "live" only ever appears in "check live times on 12Go".
-    expect(html.match(/live/gi)).toHaveLength(1);
+    // "live" only ever appears in "not live" and "check live times on 12Go".
+    expect(html.match(/live/gi)).toHaveLength(2);
   });
 });

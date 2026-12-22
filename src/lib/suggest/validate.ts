@@ -5,7 +5,16 @@ import type { Candidate } from "./candidates";
 import { MAX_SUGGEST_STOPS } from "./options";
 import { TEXT_LIMITS } from "./prompt";
 
-export type ValidStop = { placeId: string; nights: number; reason: string };
+export type ValidStop = {
+  placeId: string;
+  nights: number;
+  reason: string;
+  /** A region that is never a stop: the user is asked where in it they will stay. */
+  picker?: true;
+};
+
+/** A region the model may name though it is not a candidate, e.g. Palawan. */
+export type PickerRegion = { id: string; name: string; optionIds: string[] };
 export type ValidOption = {
   title: string;
   summary: string;
@@ -67,9 +76,20 @@ const nameKey = (name: string) => normalizeWords(name).join(" ");
  */
 export function validateSuggestions(
   raw: unknown,
-  { candidates, nights }: { candidates: Pick<Candidate, "id" | "name" | "parentId">[]; nights: number },
+  {
+    candidates,
+    nights,
+    pickers = [],
+  }: {
+    candidates: Pick<Candidate, "id" | "name" | "parentId">[];
+    nights: number;
+    /** Regions that become "where will you stay?" instead of a stop. */
+    pickers?: PickerRegion[];
+  },
 ): { options: ValidOption[]; corrections: Correction[] } {
   const placeIds = new Set(candidates.map((c) => c.id));
+  const pickerById = new Map(pickers.map((p) => [p.id, p]));
+  const pickerByName = new Map(pickers.map((p) => [nameKey(p.name), p]));
   const idsByName = new Map<string, string[]>();
   for (const { id, name } of candidates) {
     const key = nameKey(name);
@@ -95,8 +115,14 @@ export function validateSuggestions(
     const option = parsed.data;
 
     // An unknown id is recovered only when its name matches exactly one candidate.
-    const known = option.stops.flatMap((stop) => {
+    const known = option.stops.flatMap((stop): (typeof stop & { picker?: true })[] => {
       if (placeIds.has(stop.placeId)) return [stop];
+      // A region that is never a stop is kept, to be shown as its picker.
+      const region = pickerById.get(stop.placeId) ?? pickerByName.get(nameKey(stop.placeName));
+      if (region) {
+        note(`stop ${region.id} is a region: shown as a picker`);
+        return [{ ...stop, placeId: region.id, picker: true }];
+      }
       const matches = idsByName.get(nameKey(stop.placeName)) ?? [];
       const shownId = `"${stop.placeId.slice(0, 40)}"`;
       if (matches.length === 1) {
@@ -127,6 +153,14 @@ export function validateSuggestions(
       if (!areaParents.has(placeId)) return true;
       const area = deduped.find((s) => parentOf.get(s.placeId) === placeId)!;
       note(`dropped stop: ${placeId} is the city of area ${area.placeId}`);
+      return false;
+    });
+    // Likewise a region and one of its own towns: keep the town.
+    const ids = new Set(stops.map((s) => s.placeId));
+    stops = stops.filter(({ placeId }) => {
+      const region = pickerById.get(placeId);
+      if (!region?.optionIds.some((id) => ids.has(id))) return true;
+      note(`dropped stop: ${placeId} is the region of another stop`);
       return false;
     });
     const cap = Math.min(MAX_SUGGEST_STOPS, nights);
@@ -173,6 +207,7 @@ export function validateSuggestions(
         placeId: stop.placeId,
         nights: finalNights[i],
         reason: safe(stop.reason, TEXT_LIMITS.reason, `reason ${i + 1}`, ""),
+        ...("picker" in stop && stop.picker ? { picker: true as const } : {}),
       })),
     });
   });

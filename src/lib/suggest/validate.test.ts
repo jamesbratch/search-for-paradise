@@ -19,6 +19,32 @@ const option = (stops: [string, number][], extra = {}) => ({
 });
 
 describe("validateSuggestions", () => {
+  describe("regions that are never a stop", () => {
+    const pickers = [{ id: "palawan", name: "Palawan", optionIds: ["a", "b"] }];
+    const withPickers = (raw: unknown) => validateSuggestions(raw, { candidates, nights: 10, pickers });
+
+    it("keeps a region named by id or name, marked to be shown as its picker", () => {
+      const byId = withPickers({ options: [option([["c", 5], ["palawan", 5]])] });
+      expect(byId.options[0].stops[1]).toMatchObject({ placeId: "palawan", picker: true });
+      const byName = withPickers({
+        options: [{ ...option([["c", 5]]), stops: [...option([["c", 5]]).stops, { placeId: "x", placeName: "Palawan", nights: 5, reason: "" }] }],
+      });
+      expect(byName.options[0].stops[1]).toMatchObject({ placeId: "palawan", picker: true });
+      expect(byName.corrections.map((c) => c.change)).toContain("stop palawan is a region: shown as a picker");
+    });
+
+    it("drops the region when the route already has one of its towns", () => {
+      const { options, corrections } = withPickers({ options: [option([["a", 5], ["palawan", 3], ["c", 2]])] });
+      expect(options[0].stops.map((s) => s.placeId)).toEqual(["a", "c"]);
+      expect(corrections.map((c) => c.change)).toContain("dropped stop: palawan is the region of another stop");
+    });
+
+    it("marks ordinary stops as nothing special", () => {
+      const { options } = withPickers({ options: [option([["a", 5], ["b", 5]])] });
+      expect(options[0].stops.every((s) => !("picker" in s))).toBe(true);
+    });
+  });
+
   it("keeps a good option as it is", () => {
     const { options, corrections } = check({ options: [option([["a", 4], ["b", 6]])] });
     const { stops, ...rest } = option([["a", 4], ["b", 6]]);
