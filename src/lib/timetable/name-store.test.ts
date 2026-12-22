@@ -219,7 +219,7 @@ describe("createNameStore", () => {
     store.learn({ id: "a", name: "Other" }, "Other", "other");
     store.learn({ id: "b", name: "Beta" }, "Beta", "beta");
     expect(store.slugOf("a")).toBe("alpha");
-    expect(store.get("b")).toMatchObject({ slug: "beta", timetableName: "Beta", source: "timetable" });
+    expect(store.get("b")).toMatchObject({ slug: "beta", timetableName: "Beta", source: "runtime" });
     expect(TODAY - Date.parse(store.get("b")!.verifiedAt)).toBeLessThan(DAY);
   });
 

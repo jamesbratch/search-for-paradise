@@ -2,12 +2,12 @@
 
 import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
-import { fullGuidePlaces } from "@/lib/destinations";
+import { type FormEvent, useEffect, useState } from "react";
 import { formatNights } from "@/lib/format";
 import { buildStops, checkTripDates, MAX_TRIP_NIGHTS } from "@/lib/trip-logic";
 import { CURRENCIES } from "@/lib/schemas";
 import { suggestPath } from "@/lib/suggest/links";
+import type { Suggestions } from "@/lib/suggest-places";
 import {
   DEFAULT_ADULTS,
   DEFAULT_CURRENCY,
@@ -29,9 +29,15 @@ const DATE_ERRORS = {
 export function PlacePicker({
   trip,
   tripPlaces,
+  initialSuggestions,
+  popular,
 }: {
   trip: PlannedTrip | null;
   tripPlaces: Place[];
+  /** The chips for tripPlaces, worked out on the server. */
+  initialSuggestions: Suggestions;
+  /** The chips for an empty list. */
+  popular: Suggestions;
 }) {
   const router = useRouter();
   const today = useToday();
@@ -41,6 +47,12 @@ export function PlacePicker({
   const [adults, setAdults] = useState(trip?.adults ?? DEFAULT_ADULTS);
   const [currency, setCurrency] = useState(trip?.currency ?? DEFAULT_CURRENCY);
   const chosenIds = chosen.map((p) => p.id);
+  const suggestions = useSuggestions(
+    chosenIds,
+    tripPlaces.map((p) => p.id).join(","),
+    initialSuggestions,
+    popular,
+  );
 
   const range = checkTripDates(arrive, leave, today ?? "");
   const built = range.ok
@@ -135,28 +147,39 @@ export function PlacePicker({
         />
       </div>
 
-      <h2 className="mt-4 text-sm font-medium">Popular in Thailand</h2>
-      {/* One scrolling row on phones, so it stays clear of the button below.
-          "relative" keeps its screen-reader text from widening the page. */}
-      <ul className="relative -mx-4 mt-1 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
-        {fullGuidePlaces.map((place) => {
-          const added = chosenIds.includes(place.id);
-          return (
-            <li key={place.id} className="shrink-0">
-              <button
-                type="button"
-                disabled={added}
-                onClick={() => addPlace(place)}
-                className="h-11 cursor-pointer rounded-full border border-teal-700 px-4 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:cursor-default disabled:border-teal-700 disabled:bg-teal-50 disabled:text-slate-600"
-              >
-                <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
-                {place.name}
-                {added && <span className="sr-only"> (added)</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {suggestions.places.length > 0 && (
+        <>
+          <h2 className="mt-4 text-sm font-medium">{suggestions.heading}</h2>
+          {/* One scrolling row on phones, so it stays clear of the button below.
+              "relative" keeps its screen-reader text from widening the page. */}
+          <ul className="relative -mx-4 mt-1 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
+            {suggestions.places.map(({ place, km }) => {
+              const added = chosenIds.includes(place.id);
+              return (
+                <li key={place.id} className="shrink-0">
+                  <button
+                    type="button"
+                    disabled={added}
+                    onClick={() => addPlace(place)}
+                    className="h-11 cursor-pointer rounded-full border border-teal-700 px-4 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:cursor-default disabled:border-teal-700 disabled:bg-teal-50 disabled:text-slate-600"
+                  >
+                    <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
+                    {place.name}
+                    {km !== null && (
+                      <span className="font-normal text-slate-600">
+                        {" "}
+                        · {kmFormat.format(km)} km
+                        <span className="sr-only"> away</span>
+                      </span>
+                    )}
+                    {added && <span className="sr-only"> (added)</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
 
       <div className="sticky bottom-0 -mx-4 mt-auto border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
@@ -177,4 +200,34 @@ export function PlacePicker({
       </div>
     </form>
   );
+}
+
+const kmFormat = new Intl.NumberFormat("en-GB");
+
+/**
+ * The chips for the chosen places: the server's first answer, the popular ones for
+ * an empty list, else fetched. The last chips stay while new ones load.
+ */
+function useSuggestions(
+  chosenIds: string[],
+  initialKey: string,
+  initial: Suggestions,
+  popular: Suggestions,
+): Suggestions {
+  const key = chosenIds.join(",");
+  const [fetched, setFetched] = useState<{ key: string; value: Suggestions } | null>(null);
+  const known = key === initialKey ? initial : key === "" ? popular : null;
+
+  useEffect(() => {
+    if (known) return;
+    const controller = new AbortController();
+    fetch(`/api/places/nearby?near=${encodeURIComponent(key)}`, { signal: controller.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<Suggestions>) : null))
+      .then((value) => value && setFetched({ key, value }))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [key, known]);
+
+  if (known) return known;
+  return fetched?.value ?? initial;
 }

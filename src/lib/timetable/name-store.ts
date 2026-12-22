@@ -5,6 +5,7 @@ import { z } from "zod";
 import rawNames from "../../../data/12go-names.json";
 import { createRateLimiter } from "../rate-limit";
 import type { Place } from "../types";
+import { type BlockGate, createBlockGate } from "./block-gate";
 import { isOwnSlug, lookUpPlace, nameCandidates } from "./names.mjs";
 
 export type NameEntry = {
@@ -19,9 +20,10 @@ export type NameEntry = {
   /**
    * "seed": known from 12Go's links before the resolver existed. "reviewed": checked
    * by hand (e.g. a slug taken away because it was a neighbouring place); never
-   * looked up again.
+   * looked up again. "runtime": confirmed by the server while running, from a leg's
+   * route link or a lookup (data/12go-names-learned.json).
    */
-  source?: "seed" | "timetable" | "reviewed";
+  source?: "seed" | "timetable" | "reviewed" | "runtime";
 };
 
 export const MAX_AGE_DAYS = 30;
@@ -37,20 +39,20 @@ export const LOOKUPS_PER_MINUTE = 30;
 const MAX_CONCURRENT = 2;
 
 const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const nameEntries = z.array(
+export const nameEntriesSchema = z.array(
   z.strictObject({
     placeId: z.string().min(1),
     timetableName: z.string().regex(/^[A-Za-z0-9-]+$/).nullable(),
     slug: slug.nullable(),
     verifiedAt: z.iso.date(),
     status: z.enum(["ok", "not_found"]),
-    source: z.enum(["seed", "timetable", "reviewed"]).optional(),
+    source: z.enum(["seed", "timetable", "reviewed", "runtime"]).optional(),
   }),
 ) satisfies z.ZodType<NameEntry[]>;
 
 /** The file's entries by place id. */
 export const fileNames: ReadonlyMap<string, NameEntry> = new Map(
-  nameEntries.parse(rawNames).map((entry) => [entry.placeId, entry]),
+  nameEntriesSchema.parse(rawNames).map((entry) => [entry.placeId, entry]),
 );
 
 export const isStale = (entry: NameEntry, now: number) =>
@@ -66,18 +68,35 @@ export function createNameStore({
   now = Date.now,
   lookupsPerMinute = LOOKUPS_PER_MINUTE,
   log = (line: string) => console.info(line),
+  gate = createBlockGate({ now, log }),
+  persist = () => {},
 }: {
   entries?: ReadonlyMap<string, NameEntry>;
   fetchFn?: typeof fetch;
   now?: () => number;
   lookupsPerMinute?: number;
   log?: (line: string) => void;
+  /** Shared with the timetable service: a block stops every request to 12Go. */
+  gate?: BlockGate;
+  /** Keeps a slug confirmed while running, e.g. in data/12go-names-learned.json. */
+  persist?: (entry: NameEntry) => void;
 } = {}) {
   /** Found at runtime; wins over the file. */
   const found = new Map<string, NameEntry>();
   const inFlight = new Map<string, Promise<void>>();
   const failedUntil = new Map<string, number>();
   const allowed = createRateLimiter(lookupsPerMinute, 60_000);
+
+  /** Remembers a confirmed name and slug, here and in `persist`. */
+  function confirm(entry: NameEntry) {
+    found.set(entry.placeId, entry);
+    if (entry.status !== "ok" || !entry.slug) return;
+    try {
+      persist(entry);
+    } catch (error) {
+      log(`[12go-names] could not save ${entry.placeId}: ${(error as Error).name}`);
+    }
+  }
 
   const get = (placeId: string): NameEntry | undefined => found.get(placeId) ?? entries.get(placeId);
 
@@ -97,13 +116,13 @@ export function createNameStore({
     const current = get(placeId);
     if (current?.source === "reviewed") return;
     if (current?.status === "ok" && current.slug && !isStale(current, now())) return;
-    found.set(placeId, {
+    confirm({
       placeId,
       timetableName,
       slug,
       verifiedAt: isoDate(now()),
       status: "ok",
-      source: "timetable",
+      source: "runtime",
     });
   }
 
@@ -116,6 +135,7 @@ export function createNameStore({
     if (entry && !isStale(entry, now())) return null;
     if (inFlight.has(place.id)) return inFlight.get(place.id)!;
     if ((failedUntil.get(place.id) ?? 0) > now()) return null;
+    if (!gate.isOpen()) return null;
     if (inFlight.size >= MAX_CONCURRENT || !allowed("12go-names")) return null;
 
     const lookup = lookUpPlace({
@@ -133,13 +153,18 @@ export function createNameStore({
               : "";
         log(`[12go-names] ${place.id}: ${result.status}${why}`);
         if (result.status === "ok" || result.status === "not_found") {
-          found.set(place.id, {
+          gate.answered();
+          confirm({
             placeId: place.id,
             timetableName: result.status === "ok" ? result.timetableName : null,
             slug: result.status === "ok" ? result.slug : null,
             verifiedAt: isoDate(now()),
             status: result.status,
+            ...(result.status === "ok" ? { source: "runtime" as const } : {}),
           });
+        } else if (result.status === "blocked") {
+          // Every request to 12Go waits now, not only this place's.
+          gate.block(result.reason);
         } else {
           const wait = result.status === "error" && result.reason === "timeout" ? TIMEOUT_RETRY_MS : FAILURE_RETRY_MS;
           failedUntil.set(place.id, now() + wait);

@@ -26,6 +26,14 @@ export const NAME_CORRECTIONS = {
 };
 
 /**
+ * Names whose brackets only say which one is meant: the bare name is another place
+ * ("Kuta" is Bali's Kuta) and the bracket is the island or municipality around it.
+ * Neither is ever tried or accepted for them, only the full name and its corrections.
+ * @type {Set<string>}
+ */
+export const QUALIFIED_NAMES = new Set(["Kuta (Lombok)", "Long Beach (San Vicente)"]);
+
+/**
  * Places whose 12Go name and slug we already knew from 12Go's own links before the
  * resolver existed. The build script starts from these.
  */
@@ -79,6 +87,7 @@ function kohVariant(name) {
  * @param {string} name
  */
 function shorter(name) {
+  if (QUALIFIED_NAMES.has(name)) return [];
   const bare = name
     .replace(/\s*\([^)]*\)\s*$/, "")
     .replace(/\s+(Island|Islands|City|Province)$/i, "")
@@ -132,7 +141,7 @@ const squash = (text) =>
  */
 export function isOwnSlug(name, slug) {
   if (APPROVED_SLUGS[name] === slug) return true;
-  const bracket = /\(([^)]+)\)/.exec(name)?.[1];
+  const bracket = QUALIFIED_NAMES.has(name) ? undefined : /\(([^)]+)\)/.exec(name)?.[1];
   const spellings = [
     name,
     ...(bracket ? [bracket] : []),

@@ -1,13 +1,21 @@
 import type { NextRequest } from "next/server";
 import { getPlace } from "@/lib/place-index";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { createNameStore } from "@/lib/timetable/name-store";
+import { blockGate } from "@/lib/timetable/block-gate";
+import { readLearnedNames, saveLearnedName, mergeLearnedNames } from "@/lib/timetable/learned-names";
+import { createNameStore, fileNames } from "@/lib/timetable/name-store";
 import { createTimetableService } from "@/lib/timetable/service";
 
 const REQUESTS_PER_MINUTE = 60;
 
-const names = createNameStore();
-const { getTimetable } = createTimetableService({ names });
+// Slugs confirmed while running are kept in data/12go-names-learned.json and read
+// back here, on top of data/12go-names.json.
+const names = createNameStore({
+  entries: mergeLearnedNames(fileNames, readLearnedNames((id) => getPlace(id)?.name)),
+  gate: blockGate,
+  persist: (entry) => saveLearnedName(entry),
+});
+const { getTimetable } = createTimetableService({ names, gate: blockGate });
 const isAllowed = createRateLimiter(REQUESTS_PER_MINUTE, 60_000);
 
 /** The caller's address. Only trustworthy behind a proxy that sets this header. */

@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { timetablePage } from "@/lib/timetable/fixtures/page";
 
 // The Timetable Service is always mocked here: no test sends a real request.
+// Nor does any test write data/12go-names-learned.json: saving is a spy.
+const saved = vi.hoisted(() => [] as unknown[]);
+vi.mock("@/lib/timetable/learned-names", async (original) => ({
+  ...(await original<typeof import("@/lib/timetable/learned-names")>()),
+  saveLearnedName: (entry: unknown) => saved.push(entry),
+}));
 const SAMPLE = timetablePage("phuket", "koh-phi-phi");
 const twelveGo = vi.fn<typeof fetch>();
 let GET: typeof import("./route").GET;
