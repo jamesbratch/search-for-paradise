@@ -16,8 +16,12 @@ export type NameEntry = {
   /** ISO date of the last check. */
   verifiedAt: string;
   status: "ok" | "not_found";
-  /** "seed": known from 12Go's links before the resolver existed. */
-  source?: "seed" | "timetable";
+  /**
+   * "seed": known from 12Go's links before the resolver existed. "reviewed": checked
+   * by hand (e.g. a slug taken away because it was a neighbouring place); never
+   * looked up again.
+   */
+  source?: "seed" | "timetable" | "reviewed";
 };
 
 export const MAX_AGE_DAYS = 30;
@@ -34,7 +38,7 @@ const nameEntries = z.array(
     slug: slug.nullable(),
     verifiedAt: z.iso.date(),
     status: z.enum(["ok", "not_found"]),
-    source: z.enum(["seed", "timetable"]).optional(),
+    source: z.enum(["seed", "timetable", "reviewed"]).optional(),
   }),
 ) satisfies z.ZodType<NameEntry[]>;
 
@@ -44,7 +48,7 @@ export const fileNames: ReadonlyMap<string, NameEntry> = new Map(
 );
 
 export const isStale = (entry: NameEntry, now: number) =>
-  now - Date.parse(entry.verifiedAt) > MAX_AGE_DAYS * DAY_MS;
+  entry.source !== "reviewed" && now - Date.parse(entry.verifiedAt) > MAX_AGE_DAYS * DAY_MS;
 
 const isoDate = (now: number) => new Date(now).toISOString().slice(0, 10);
 
@@ -82,6 +86,7 @@ export function createNameStore({
   /** Records a name and slug seen in 12Go's own route links. */
   function learn(placeId: string, timetableName: string, slug: string) {
     const current = get(placeId);
+    if (current?.source === "reviewed") return;
     if (current?.status === "ok" && current.slug && !isStale(current, now())) return;
     found.set(placeId, {
       placeId,
@@ -110,7 +115,13 @@ export function createNameStore({
       fetchFn,
     })
       .then((result) => {
-        log(`[12go-names] ${place.id}: ${result.status}${"reason" in result ? ` (${result.reason})` : ""}`);
+        const why =
+          result.status === "error"
+            ? ` (${result.reason}, ${result.httpStatus != null ? `HTTP ${result.httpStatus}` : "no HTTP status"})`
+            : result.status === "blocked"
+              ? ` (${result.reason})`
+              : "";
+        log(`[12go-names] ${place.id}: ${result.status}${why}`);
         if (result.status === "ok" || result.status === "not_found") {
           found.set(place.id, {
             placeId: place.id,

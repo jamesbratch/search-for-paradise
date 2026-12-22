@@ -168,9 +168,19 @@ export async function fetchTextWithin(fetchFn, url, init, timeoutMs) {
 /**
  * @typedef {{ status: "ok"; timetableName: string; slug: string }
  *   | { status: "not_found" }
- *   | { status: "error"; reason: "timeout" | "http" | "network" }
+ *   | { status: "error"; reason: "timeout" | "http" | "network"; httpStatus: number | null; detail?: string }
  *   | { status: "blocked"; reason: string }} LookupResult
  */
+
+/**
+ * A short code for a network failure, e.g. "ECONNRESET" (from fetch's `cause`).
+ * @param {unknown} error
+ */
+function networkDetail(error) {
+  const cause = error instanceof Error ? /** @type {{ code?: unknown }} */ (error.cause ?? {}) : {};
+  if (typeof cause.code === "string") return cause.code.slice(0, 40);
+  return error instanceof Error ? error.name.slice(0, 40) : "unknown";
+}
 
 /**
  * Works out 12Go's name and slug for a place by asking the Timetable Service for all
@@ -205,14 +215,19 @@ export async function lookUpPlace({
       ));
     } catch (error) {
       const kind = error instanceof Error ? error.name : "";
-      return { status: "error", reason: kind === "TimeoutError" || kind === "AbortError" ? "timeout" : "network" };
+      if (kind === "TimeoutError" || kind === "AbortError") {
+        return { status: "error", reason: "timeout", httpStatus: null };
+      }
+      return { status: "error", reason: "network", httpStatus: null, detail: networkDetail(error) };
     }
     const challenge = response.headers.get("x-amzn-waf-action");
     if (response.status === 403 || response.status === 429 || challenge || /captcha/i.test(text)) {
       return { status: "blocked", reason: `HTTP ${response.status}${challenge ? `, waf ${challenge}` : ""}` };
     }
     if (response.status === 404 && /not found/i.test(text)) continue;
-    if (!response.ok || response.status !== 200) return { status: "error", reason: "http" };
+    if (!response.ok || response.status !== 200) {
+      return { status: "error", reason: "http", httpStatus: response.status };
+    }
     const slug = slugFromPlacePage(text);
     // A known place with no routes at all is no use for links: try the next name.
     if (slug) return { status: "ok", timetableName: name, slug };

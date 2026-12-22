@@ -85,9 +85,15 @@ The rules are in `src/lib/legs.ts`.
   the other Ko/Koh spelling, the name without "Island"/"City"/"Province", an area's
   city). "Province … not found" moves on to the next name; a page of routes gives the
   name and, from its links (`/en/travel/{slug}/…`), the slug. One request at a time,
-  3 s apart; it stops at any 403, 429 or bot check, saves after every place, carries
-  on where it left off, and checks entries over 30 days old again. 12Go can take over
+  30 s apart; it stops at any 403, 429 or bot check and after 3 errors or timeouts in
+  a row, logs the HTTP status of every error, saves after every place, carries on
+  where it left off, and checks entries over 30 days old again. 12Go can take over
   90 s to answer for a place with many routes, so a full run takes hours.
+  Entries marked `"source": "reviewed"` were checked by hand and are never looked up
+  or changed again: Jakarta, Ha Long, Tagaytay and Shah Alam keep their timetable names
+  but have no slug, because 12Go's page for them pointed at a nearby place (Tangerang,
+  the airport city; Quang Ninh, the province; Manila; Selangor, the state), so their
+  legs show "Search on 12Go".
   `--first=150` does the full guides, areas and 150 biggest Agoda places;
   `--seeds-only` writes the 12 seeds known from earlier tasks.
   The server also looks up places missing from the file, in the background (at most

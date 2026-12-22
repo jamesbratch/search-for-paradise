@@ -5,17 +5,20 @@
 //   npm run build:12go-names -- --first=150  full guides, areas and the 150 biggest Agoda places
 //   npm run build:12go-names -- --seeds-only adds the known seeds to the file, no requests
 //
-// Polite: one request at a time with a 3-second pause after each, at most 3 names per
-// place. It stops at the first 403, 429 or bot check. The file is saved after every
-// place, so a stopped run carries on where it left off. Entries over 30 days old are
-// checked again.
+// Gentle: one request at a time with a 30-second pause between them, at most 3 names
+// per place. It stops at the first 403, 429 or bot check, and after 3 errors or
+// timeouts in a row; every error line gives the HTTP status. The file is saved after
+// every place, so a stopped run carries on where it left off. Entries over 30 days old
+// are checked again, except those marked "reviewed" (checked by hand).
 
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { lookUpPlace, nameCandidates, SEEDS } from "../src/lib/timetable/names.mjs";
 
-export const PAUSE_MS = 3_000;
+export const PAUSE_MS = 30_000;
 export const MAX_AGE_DAYS = 30;
+/** Errors or timeouts in a row that stop the run: 12Go is struggling, so back off. */
+export const MAX_ERRORS_IN_A_ROW = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const OUT = fileURLToPath(new URL("../data/12go-names.json", import.meta.url));
@@ -53,8 +56,16 @@ export function placesToResolve({ destinations, areas, agodaPlaces }, first = In
   ];
 }
 
+/** Reviewed entries were checked by hand and are never looked up again. */
 export const isFresh = (entry, now) =>
-  Boolean(entry) && now - Date.parse(entry.verifiedAt) <= MAX_AGE_DAYS * DAY_MS;
+  Boolean(entry) &&
+  (entry.source === "reviewed" || now - Date.parse(entry.verifiedAt) <= MAX_AGE_DAYS * DAY_MS);
+
+/** e.g. "HTTP 503", "timeout, no HTTP status", "network ECONNRESET, no HTTP status". */
+export const describeError = (result) =>
+  result.httpStatus != null
+    ? `${result.reason}, HTTP ${result.httpStatus}`
+    : `${result.reason}${result.detail ? ` ${result.detail}` : ""}, no HTTP status`;
 
 /** The file's entries plus any seed it lacks, by place id. */
 export function withSeeds(entries, today) {
@@ -76,8 +87,8 @@ async function save(byId) {
 }
 
 /**
- * Resolves each place that has no fresh entry. Returns counts and, when 12Go
- * blocked us, the reason.
+ * Resolves each place that has no fresh entry. Returns counts and why it stopped
+ * early, if it did: `blocked` (12Go's reason) or `tooManyErrors`.
  */
 export async function resolveAll({
   places,
@@ -90,6 +101,7 @@ export async function resolveAll({
 }) {
   const counts = { ok: 0, not_found: 0, error: 0, skipped: 0, requests: 0 };
   let first = true;
+  let errorsInARow = 0;
   for (const [index, place] of places.entries()) {
     if (isFresh(byId.get(place.id), now())) {
       counts.skipped++;
@@ -110,13 +122,19 @@ export async function resolveAll({
     const label = `${index + 1}/${places.length} ${place.id} (${place.name})`;
     if (result.status === "blocked") {
       log(`${label}: BLOCKED (${result.reason}). Stopping.`);
-      return { counts, blocked: result.reason };
+      return { counts, blocked: result.reason, tooManyErrors: false };
     }
     if (result.status === "error") {
       counts.error++;
-      log(`${label}: error (${result.reason}) after ${seconds}s`);
+      errorsInARow++;
+      log(`${label}: error (${describeError(result)}) after ${seconds}s`);
+      if (errorsInARow >= MAX_ERRORS_IN_A_ROW) {
+        log(`${errorsInARow} errors in a row. Stopping: 12Go is struggling, try again later.`);
+        return { counts, blocked: null, tooManyErrors: true };
+      }
       continue;
     }
+    errorsInARow = 0;
     counts[result.status]++;
     byId.set(place.id, {
       placeId: place.id,
@@ -128,7 +146,7 @@ export async function resolveAll({
     await onSave(byId);
     log(`${label}: ${result.status === "ok" ? `${result.timetableName} → ${result.slug}` : "not found"} (${seconds}s)`);
   }
-  return { counts, blocked: null };
+  return { counts, blocked: null, tooManyErrors: false };
 }
 
 async function main() {
@@ -151,7 +169,7 @@ async function main() {
   }
 
   console.log(`${places.length} places; ${byId.size} already in the file.`);
-  const { counts, blocked } = await resolveAll({ places, byId, onSave: save });
+  const { counts, blocked, tooManyErrors } = await resolveAll({ places, byId, onSave: save });
   console.log(
     `\nResolved ${counts.ok}, not found ${counts.not_found}, errors ${counts.error}, ` +
       `already fresh ${counts.skipped}; ${counts.requests} requests to 12Go.`,
@@ -159,6 +177,9 @@ async function main() {
   if (blocked) {
     console.log(`Stopped: 12Go blocked the requests (${blocked}). Run again later to carry on.`);
     process.exitCode = 2;
+  } else if (tooManyErrors) {
+    console.log(`Stopped after ${MAX_ERRORS_IN_A_ROW} errors in a row. Run again later to carry on.`);
+    process.exitCode = 3;
   }
 }
 
