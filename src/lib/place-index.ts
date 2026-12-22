@@ -3,13 +3,17 @@
 
 import rawAreas from "../data/areas.json";
 import rawPlaces from "../data/places.json";
+import rawRetiredAreas from "../data/retired-areas.json";
 import { destinations, fullGuidePlaces } from "./destinations";
 import type { SearchEntry } from "./place-search";
+import { MOVED_PLACES, type RegionKind, REGIONS, regionOf } from "./regions";
 import { agodaPlacesSchema, areasSchema } from "./schemas";
-import type { CountryCode, Place } from "./types";
+import type { AreaRecord, CountryCode, Place } from "./types";
 
 const agodaPlaces = agodaPlacesSchema.parse(rawPlaces);
 const areas = areasSchema.parse(rawAreas);
+/** Areas since split up (the Gili Islands). Kept so that older trip links still open. */
+const retiredAreas = areasSchema.parse(rawRetiredAreas);
 
 const hotelCountByCity = new Map(
   agodaPlaces.map((p) => [p.agodaCityId, p.hotelCount]),
@@ -31,7 +35,7 @@ export const placeEntries: SearchEntry[] = [
     hotelCount: hotelCountByCity.get(agodaCityId) ?? 0,
   })),
   ...agodaPlaces
-    .filter((p) => !guideCityIds.has(p.agodaCityId))
+    .filter((p) => !guideCityIds.has(p.agodaCityId) && !(p.id in MOVED_PLACES))
     .map(({ hotelCount, ...place }) => ({
       place: {
         ...place,
@@ -42,7 +46,11 @@ export const placeEntries: SearchEntry[] = [
       searchName: place.name,
       hotelCount,
     })),
-  ...areas.map((area) => ({
+  ...[...areas, ...retiredAreas].map(areaEntry),
+];
+
+function areaEntry(area: AreaRecord): SearchEntry {
+  return {
     place: {
       id: area.id,
       name: area.name,
@@ -54,16 +62,61 @@ export const placeEntries: SearchEntry[] = [
       coverage: "map-hotels",
       parentAgodaCityId: area.parentAgodaCityId,
       spreadKm: area.spreadKm,
-    } as const,
+    },
     searchName: area.name,
+    aliases: regionOf(area.id)?.aliases,
     hotelCount: area.hotelCount,
-  })),
-];
+  };
+}
 
 const byId = new Map(placeEntries.map(({ place }) => [place.id, place]));
 
 export const getPlace = (id: string): Place | undefined => byId.get(id);
 export const isKnownPlace = (id: string) => byId.has(id);
+
+const activeAreas = areas.map((area) => byId.get(area.id)!);
+
+const extraCityIds = new Map(
+  areas.map((area) => [area.id, area.extraAgodaCityIds ?? []]),
+);
+
+/** Other Agoda cities an area's hotels come from as well as its parent's. */
+export const extraAgodaCityIdsOf = (placeId: string): number[] =>
+  extraCityIds.get(placeId) ?? [];
+
+/** The current areas of an Agoda city (not retired ones), e.g. Bali's beach towns. */
+export const areasIn = (agodaCityId: number): Place[] =>
+  activeAreas.filter((p) => p.kind === "area" && p.parentAgodaCityId === agodaCityId);
+
+/** A region's question and choices, as search and the trip screen show them. */
+export type RegionPicker = {
+  /** The region itself, e.g. Palawan. */
+  place: Place;
+  kind: RegionKind;
+  /** Bali and Lombok only: the region itself may be added. */
+  addable: boolean;
+  options: Place[];
+};
+
+const pickers = new Map(
+  REGIONS.map((region) => {
+    const place = byId.get(region.id);
+    const options = region.optionIds.map((id) => byId.get(id));
+    if (!place || options.some((o) => !o)) {
+      throw new Error(`Region ${region.id} names an unknown place`);
+    }
+    const picker: RegionPicker = {
+      place,
+      kind: region.kind,
+      addable: region.addable,
+      options: options as Place[],
+    };
+    return [region.id, picker];
+  }),
+);
+
+/** The picker for a region, or undefined for an ordinary place. */
+export const regionPicker = (id: string): RegionPicker | undefined => pickers.get(id);
 
 const cityByAgodaId = new Map(
   placeEntries

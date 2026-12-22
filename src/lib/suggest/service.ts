@@ -1,9 +1,10 @@
 // SERVER ONLY.
 
 import { AiError, type AiProvider } from "../ai";
-import { getPlace } from "../place-index";
+import { getPlace, type RegionPicker, regionPicker } from "../place-index";
 import type { SearchEntry } from "../place-search";
 import { createRateLimiter } from "../rate-limit";
+import { REGIONS } from "../regions";
 import { nightsBetween } from "../trip-logic";
 import type { Place } from "../types";
 import { buildCandidates } from "./candidates";
@@ -19,8 +20,16 @@ export type SuggestedRoute = {
   title: string;
   summary: string;
   seasonNote: string | null;
-  stops: { place: Place; nights: number; reason: string }[];
+  /** `picker` is set for a region that is never a stop: the user picks a town. */
+  stops: { place: Place; nights: number; reason: string; picker?: RegionPicker }[];
 };
+
+/** Regions the model might name anyway, though they are never candidates. */
+const PICKER_REGIONS = REGIONS.filter((r) => !r.addable).map((r) => ({
+  id: r.id,
+  name: getPlace(r.id)!.name,
+  optionIds: r.optionIds,
+}));
 
 export type SuggestResult =
   | { ok: true; generatedBy: string; options: SuggestedRoute[] }
@@ -70,6 +79,7 @@ export function createSuggestionService({
     const { options, corrections } = validateSuggestions(raw, {
       candidates,
       nights,
+      pickers: PICKER_REGIONS.filter((r) => getPlace(r.id)?.countryCode === request.countryCode),
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);
     if (!options.length) return { ok: false, error: "no-options" };
@@ -78,7 +88,11 @@ export function createSuggestionService({
       generatedBy: provider.label,
       options: options.map((option) => ({
         ...option,
-        stops: option.stops.map(({ placeId, ...stop }) => ({ ...stop, place: getPlace(placeId)! })),
+        stops: option.stops.map(({ placeId, picker, ...stop }) => ({
+          ...stop,
+          place: getPlace(placeId)!,
+          ...(picker && { picker: regionPicker(placeId)! }),
+        })),
       })),
     };
   }

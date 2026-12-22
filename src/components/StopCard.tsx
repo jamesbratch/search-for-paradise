@@ -2,8 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDates, formatNights } from "@/lib/format";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
+import type { RegionPicker } from "@/lib/place-index";
+import { splitNote } from "@/lib/regions";
 import type { Place } from "@/lib/types";
 import { CoverageLabel } from "./CoverageLabel";
+import { RegionChoices } from "./RegionChoices";
 
 export function StopCard({
   number,
@@ -16,6 +19,9 @@ export function StopCard({
   onChangeNights,
   onMove,
   onRemove,
+  split,
+  chosenIds = [],
+  onReplace,
 }: {
   number: number;
   place: Place;
@@ -27,6 +33,10 @@ export function StopCard({
   onChangeNights: (delta: -1 | 1) => void;
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
+  /** Set when this stop is a region that has since been split into towns. */
+  split?: RegionPicker;
+  chosenIds?: string[];
+  onReplace?: (place: Place) => void;
 }) {
   const { name } = place;
   return (
@@ -58,6 +68,17 @@ export function StopCard({
           </div>
         </div>
       </div>
+      {split && onReplace && (
+        <div className="mt-2 ml-10">
+          <RegionChoices
+            picker={split}
+            heading={splitNote(name)}
+            chosenIds={chosenIds}
+            offerAll={false}
+            onChoose={onReplace}
+          />
+        </div>
+      )}
       <div className="mt-1 flex items-center justify-between">
         <div className="flex items-center" role="group" aria-label={`Nights in ${name}`}>
           <IconButton

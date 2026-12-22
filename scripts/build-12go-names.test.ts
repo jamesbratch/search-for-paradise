@@ -30,10 +30,10 @@ function fakeService(pages: Record<string, () => Response>) {
 const quiet = () => {};
 
 describe("placesToResolve", () => {
-  it("lists guides, areas (with their city), then Agoda places by size, without guide cities", () => {
+  it("lists guides, areas, then Agoda places by size, without guide cities", () => {
     const places = placesToResolve(data);
     expect(places.map((p) => p.id)).toEqual(["koh-lanta", "area-ubud", "agoda-3", "agoda-2"]);
-    expect(places[1].parent).toEqual({ name: "Bali" });
+    expect(places[1]).not.toHaveProperty("parent");
     expect(places[3].name).toBe("Koh Tao"); // shown as Koh, as in the app
   });
 
@@ -66,9 +66,12 @@ describe("resolveAll", () => {
 
     expect(blocked).toBeNull();
     expect(byId.get("koh-lanta")).toMatchObject({ status: "ok", timetableName: "Ko-Lanta", slug: "koh-lanta" });
-    expect(byId.get("area-ubud")).toMatchObject({ status: "ok", timetableName: "Bali", slug: "bali" });
+    // Ubud is never given Bali's slug: a slug is never a parent island's.
+    expect(byId.get("area-ubud")).toMatchObject({ status: "not_found", slug: null });
+    expect(urls.some((u) => u.endsWith("/ID/Bali") || u.includes("/ID/Bali?"))).toBe(true); // Bali itself
+    expect(byId.get("agoda-3")).toMatchObject({ status: "ok", slug: "bali" });
     expect(byId.get("agoda-2")).toMatchObject({ status: "not_found", slug: null });
-    expect(counts).toMatchObject({ ok: 3, not_found: 1, error: 0 });
+    expect(counts).toMatchObject({ ok: 2, not_found: 2, error: 0 });
     // Every request but the first waits 30 seconds.
     expect(pause).toHaveBeenCalledTimes(urls.length - 1);
     expect(pause).toHaveBeenCalledWith(30_000);

@@ -21,7 +21,9 @@ describe("place index", () => {
   it("lists each Agoda city once, with the curated place winning", () => {
     const cityIds = places.flatMap((p) => (p.kind === "area" ? [] : p.agodaCityId));
     expect(new Set(cityIds).size).toBe(cityIds.length);
-    expect(cityIds).toHaveLength(rawPlaces.length);
+    // Less Lapu-Lapu City, which the Mactan area has replaced.
+    expect(cityIds).toHaveLength(rawPlaces.length - 1);
+    expect(cityIds).not.toContain(175418);
     expect(isKnownPlace("agoda-16056")).toBe(false);
   });
 

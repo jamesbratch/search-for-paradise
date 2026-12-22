@@ -80,26 +80,22 @@ describe("createTimetableService", () => {
     expect(urls[before]).toContain("TH/Ko-Palm-Island/Sunny-Bay");
   });
 
-  it("uses an area's parent city when the area's name gives nothing", async () => {
+  it("never asks for the city an area is in", async () => {
     const { fetchFn, urls } = fakeService({
       "Hidden-Cove/Sunny-Bay": { status: 200, body: "<p>No routes</p>" },
       "Big-City/Sunny-Bay": { status: 200, body: timetablePage("big-city", "sunny-bay") },
     });
-    const { getTimetable } = createTimetableService({
-      fetchFn,
-      log: silent,
-      parentOf: (p) => (p.id === "area-cove" ? place("big", "Big City") : undefined),
-    });
-    expect(await getTimetable(AREA, SUNNY)).toMatchObject({ status: "ok", names: ["Big-City", "Sunny-Bay"] });
-    expect(urls).toHaveLength(2);
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent });
+    expect(await getTimetable(AREA, SUNNY)).toMatchObject({ status: "none" });
+    expect(urls.some((u) => u.includes("Big-City"))).toBe(false);
   });
 
-  it("applies known corrections (Denpasar is Bali on 12Go)", async () => {
-    const { fetchFn } = fakeService({ "Bali/Sunny-Bay": { status: 200, body: timetablePage("bali", "sunny-bay") } });
+  it("applies known spellings (Krabi (Ao Nang) is Ao Nang on 12Go)", async () => {
+    const { fetchFn } = fakeService({ "Ao-Nang/Sunny-Bay": { status: 200, body: timetablePage("ao-nang", "sunny-bay") } });
     const { getTimetable } = createTimetableService({ fetchFn, log: silent });
-    expect(await getTimetable(place("d", "Denpasar", "ID"), place("s", "Sunny Bay", "ID"))).toMatchObject({
+    expect(await getTimetable(place("k", "Krabi (Ao Nang)"), place("s", "Sunny Bay"))).toMatchObject({
       status: "ok",
-      names: ["Bali", "Sunny-Bay"],
+      names: ["Ao-Nang", "Sunny-Bay"],
     });
   });
 
@@ -110,7 +106,6 @@ describe("createTimetableService", () => {
       fetchFn,
       log: silent,
       // Every 404 names the destination, so each from-name is tried with each to-name.
-      parentOf: () => undefined,
     });
     const outcome = await getTimetable(SUNNY, many);
     expect(outcome).toEqual({ status: "none", reason: "not-found" });
@@ -128,20 +123,20 @@ describe("createTimetableService", () => {
 
   it("uses the resolved 12Go names and learns slugs from the route link", async () => {
     const { fetchFn, urls } = fakeService({
-      "Sunny/Palm-Isle": { status: 200, body: timetablePage("sunny", "palm-isle") },
+      "Sunny-Bay/Ko-Palm-Island": { status: 200, body: timetablePage("sunny-bay", "ko-palm-island") },
     });
     const names = createNameStore({
       entries: new Map([
-        ["sunny", { placeId: "sunny", timetableName: "Sunny", slug: null, verifiedAt: "2026-12-20", status: "ok" }],
-        ["palm", { placeId: "palm", timetableName: "Palm-Isle", slug: null, verifiedAt: "2026-12-20", status: "ok" }],
+        ["sunny", { placeId: "sunny", timetableName: "Sunny-Bay", slug: null, verifiedAt: "2026-12-20", status: "ok" }],
+        ["palm", { placeId: "palm", timetableName: "Ko-Palm-Island", slug: null, verifiedAt: "2026-12-20", status: "ok" }],
       ]),
       now: () => Date.parse("2026-12-21"),
       log: silent,
     });
     const { getTimetable } = createTimetableService({ fetchFn, log: silent, names });
-    expect(await getTimetable(SUNNY, PALM)).toMatchObject({ status: "ok", slugs: ["sunny", "palm-isle"] });
+    expect(await getTimetable(SUNNY, PALM)).toMatchObject({ status: "ok", slugs: ["sunny-bay", "ko-palm-island"] });
     expect(urls).toHaveLength(1);
-    expect(names.slugOf("palm")).toBe("palm-isle");
+    expect(names.slugOf("palm")).toBe("ko-palm-island");
   });
 
   it("asks nothing for a place 12Go does not know", async () => {

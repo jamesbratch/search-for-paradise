@@ -7,6 +7,8 @@ export type SearchEntry = {
   place: Place;
   /** Matched instead of place.name, which may be spelled differently for display. */
   searchName: string;
+  /** Other names that find it too, e.g. "Gilis". */
+  aliases?: string[];
   hotelCount: number;
 };
 
@@ -48,8 +50,10 @@ export function searchPlaces(query: string, entries: SearchEntry[]): Place[] {
 
   return entries
     .flatMap((entry) => {
-      const quality = matchQuality(entry.searchName, compactQuery);
-      return quality === null ? [] : [{ ...entry, quality }];
+      const qualities = [entry.searchName, ...(entry.aliases ?? [])]
+        .map((name) => matchQuality(name, compactQuery))
+        .filter((q) => q !== null);
+      return qualities.length ? [{ ...entry, quality: Math.min(...qualities) }] : [];
     })
     .sort(
       (a, b) =>

@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TripPlanner } from "@/components/TripPlanner";
 import { fullGuidePlaces } from "@/lib/destinations";
-import { getPlace, isKnownPlace } from "@/lib/place-index";
+import { getPlace, isKnownPlace, type RegionPicker, regionPicker } from "@/lib/place-index";
+import { isPickerOnly } from "@/lib/regions";
 import { transportForPlaces } from "@/lib/transport";
 import {
   INVALID_TRIP_PATH,
@@ -36,11 +37,17 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
   if (!trip) redirect(INVALID_TRIP_PATH);
 
   const ids = trip.stops.map((s) => s.destinationId);
+  // Older links may hold a region since split up ("Palawan"): offer its towns.
+  const splits: Record<string, RegionPicker> = Object.fromEntries(
+    ids.filter(isPickerOnly).map((id) => [id, regionPicker(id)!]),
+  );
+  const optionIds = Object.values(splits).flatMap((s) => s.options.map((p) => p.id));
   return (
     <TripPlanner
       tripPlaces={ids.map((id) => getPlace(id)!)}
-      // Stops added on this page are always full guides, so include all of them.
-      transport={transportForPlaces([...ids, ...fullGuidePlaces.map((p) => p.id)])}
+      splits={splits}
+      // Stops added on this page are full guides or a split region's towns.
+      transport={transportForPlaces([...ids, ...optionIds, ...fullGuidePlaces.map((p) => p.id)])}
     />
   );
 }

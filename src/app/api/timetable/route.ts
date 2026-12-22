@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
-import { getPlace, parentCity } from "@/lib/place-index";
+import { getPlace } from "@/lib/place-index";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { createNameStore } from "@/lib/timetable/name-store";
 import { createTimetableService } from "@/lib/timetable/service";
 
 const REQUESTS_PER_MINUTE = 60;
 
-const names = createNameStore({ parentOf: parentCity });
-const { getTimetable } = createTimetableService({ parentOf: parentCity, names });
+const names = createNameStore();
+const { getTimetable } = createTimetableService({ names });
 const isAllowed = createRateLimiter(REQUESTS_PER_MINUTE, 60_000);
 
 /** The caller's address. Only trustworthy behind a proxy that sets this header. */

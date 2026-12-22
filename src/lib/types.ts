@@ -56,6 +56,11 @@ export type AgodaPlaceRecord = PlaceBase & {
 /** An entry in areas.json: part of an Agoda city, located from hotel addresses. */
 export type AreaRecord = PlaceBase & {
   parentAgodaCityId: number;
+  /**
+   * Other Agoda cities whose hotels all belong to the area, e.g. Agoda's small
+   * "Lapu-Lapu City" for Mactan. Their hotels are shown along with the parent's.
+   */
+  extraAgodaCityIds?: number[];
   hotelCount: number;
   /** Distance within which 90% of the area's hotels lie. */
   spreadKm: number;

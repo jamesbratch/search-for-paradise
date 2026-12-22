@@ -2,6 +2,7 @@
 
 import { distanceKm } from "../geo";
 import type { SearchEntry } from "../place-search";
+import { isPickerOnly } from "../regions";
 import type { CountryCode, Place } from "../types";
 
 export const MAX_CANDIDATES = 80;
@@ -25,7 +26,8 @@ const cityIdOf = (place: Place) =>
 
 /**
  * The places in a country that the AI may suggest: every full guide and area, then
- * Agoda places with at least 50 hotels, most hotels first, at most 80.
+ * Agoda places with at least 50 hotels, most hotels first, at most 80. Regions that
+ * are never a stop (Palawan, Cebu…) are left out: their towns are candidates instead.
  */
 export function buildCandidates(
   countryCode: CountryCode,
@@ -35,6 +37,7 @@ export function buildCandidates(
   const rank = (e: SearchEntry) =>
     e.place.kind === "curated" ? 0 : e.place.kind === "area" ? 1 : 2;
   const chosen = inCountry
+    .filter((e) => !isPickerOnly(e.place.id))
     .filter((e) => e.place.kind !== "agoda" || e.hotelCount >= MIN_CANDIDATE_HOTELS)
     .sort((a, b) => rank(a) - rank(b) || b.hotelCount - a.hotelCount)
     .slice(0, MAX_CANDIDATES);

@@ -1,10 +1,13 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import type { RegionPicker } from "@/lib/place-index";
 import { MIN_QUERY_LENGTH } from "@/lib/place-search";
+import { pickerQuestion } from "@/lib/regions";
 import type { CountryEntry } from "@/lib/suggest/countries";
 import type { Place } from "@/lib/types";
 import { CoverageLabel, placeSubtitle } from "./CoverageLabel";
+import { RegionChoices } from "./RegionChoices";
 
 const DEBOUNCE_MS = 150;
 
@@ -12,6 +15,8 @@ type SearchResult = {
   query: string;
   countries: CountryEntry[];
   places: Place[];
+  /** For places that are regions: where to stay instead. */
+  pickers: RegionPicker[];
   failed: boolean;
 };
 
@@ -35,11 +40,11 @@ function usePlaceResults(query: string): SearchResult | null {
           { signal: controller.signal },
         );
         if (!response.ok) throw new Error(`Search failed: ${response.status}`);
-        const { countries, places } = await response.json();
-        setResult({ query, countries, places, failed: false });
+        const { countries, places, pickers } = await response.json();
+        setResult({ query, countries, places, pickers: pickers ?? [], failed: false });
       } catch {
         if (controller.signal.aborted) return;
-        setResult({ query, countries: [], places: [], failed: true });
+        setResult({ query, countries: [], places: [], pickers: [], failed: true });
       }
     }, DEBOUNCE_MS);
     return () => {
@@ -68,28 +73,43 @@ export function PlaceSearch({
   const id = useId();
   const [text, setText] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
+  /** A region chosen from the results: its towns are offered instead. */
+  const [picking, setPicking] = useState<RegionPicker | null>(null);
   const result = usePlaceResults(text.trim());
-  const options: Option[] = [
-    ...(result?.countries ?? []).map((country) => ({
-      type: "country" as const,
-      country,
-    })),
-    ...(result?.places ?? []).map((place) => ({
-      type: "place" as const,
-      place,
-    })),
-  ];
+  const pickerOf = (place: Place) => result?.pickers.find((p) => p.place.id === place.id);
+  // While a region's towns are offered, the results step aside.
+  const options: Option[] = picking
+    ? []
+    : [
+        ...(result?.countries ?? []).map((country) => ({
+          type: "country" as const,
+          country,
+        })),
+        ...(result?.places ?? []).map((place) => ({
+          type: "place" as const,
+          place,
+        })),
+      ];
   const optionId = (index: number) => `${id}-option-${index}`;
 
   function updateText(value: string) {
     setText(value);
     setActiveIndex(-1);
+    setPicking(null);
   }
 
   function choose(option: Option) {
     if (option.type === "country") return onChooseCountry(option.country);
+    const picker = pickerOf(option.place);
+    if (picker) return setPicking(picker);
     if (chosenIds.includes(option.place.id)) return;
     onChoose(option.place);
+    updateText("");
+  }
+
+  function chooseFromRegion(place: Place) {
+    if (chosenIds.includes(place.id)) return;
+    onChoose(place);
     updateText("");
   }
 
@@ -110,7 +130,7 @@ export function PlaceSearch({
 
   let message = "";
   if (result?.failed) message = "Search isn’t working right now. Try again.";
-  else if (result && !options.length)
+  else if (result && !options.length && !picking)
     message = `No places found for “${result.query}”.`;
 
   return (
@@ -174,6 +194,7 @@ export function PlaceSearch({
           }
           const { place } = option;
           const added = chosenIds.includes(place.id);
+          const picker = pickerOf(place);
           return (
             <li key={place.id} role="option" aria-selected={index === activeIndex} {...common} aria-disabled={added}>
               <span className="min-w-0 flex-1">
@@ -182,14 +203,31 @@ export function PlaceSearch({
                   {added && <span className="font-normal"> (added)</span>}
                 </span>
                 <span className="block text-sm text-slate-600">
-                  {placeSubtitle(place)}
+                  {picker
+                    ? `${place.country} · ${picker.kind}: choose where to stay`
+                    : placeSubtitle(place)}
                 </span>
               </span>
-              <CoverageLabel place={place} />
+              {picker ? (
+                <span aria-hidden="true" className="shrink-0 text-lg text-teal-800">›</span>
+              ) : (
+                <CoverageLabel place={place} />
+              )}
             </li>
           );
         })}
       </ul>
+      {picking && (
+        <div className="mt-2">
+          <RegionChoices
+            picker={picking}
+            heading={pickerQuestion(picking.place.name, picking.kind)}
+            chosenIds={chosenIds}
+            onChoose={chooseFromRegion}
+            onCancel={() => setPicking(null)}
+          />
+        </div>
+      )}
       <p role="status" className="mt-1 text-sm text-slate-700">
         {message}
         {options.length > 0 && (

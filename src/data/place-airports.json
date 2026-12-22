@@ -3374,10 +3374,30 @@
   "name": "Sultan Abdul Aziz Shah International Airport",
   "distanceKm": 7
  },
+ "area-amed": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 71
+ },
+ "area-anda": {
+  "iata": "CGM",
+  "name": "Camiguin Airport",
+  "distanceKm": 56
+ },
+ "area-camotes-islands": {
+  "iata": "CEB",
+  "name": "Mactan Cebu International Airport",
+  "distanceKm": 50
+ },
  "area-canggu": {
   "iata": "DPS",
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
   "distanceKm": 12
+ },
+ "area-cebu-city": {
+  "iata": "CEB",
+  "name": "Mactan Cebu International Airport",
+  "distanceKm": 8
  },
  "area-coron": {
   "iata": "USU",
@@ -3389,15 +3409,80 @@
   "name": "El Nido Airport",
   "distanceKm": 3
  },
- "area-gili-islands": {
+ "area-gili-air": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 50
+ },
+ "area-gili-meno": {
   "iata": "LOP",
   "name": "Lombok International Airport",
   "distanceKm": 52
+ },
+ "area-gili-trawangan": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 52
+ },
+ "area-jimbaran": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 5
  },
  "area-koh-yao-noi": {
   "iata": "HKT",
   "name": "Phuket International Airport",
   "distanceKm": 33
+ },
+ "area-kuta": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 4
+ },
+ "area-kuta-lombok": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 14
+ },
+ "area-laoag": {
+  "iata": "LAO",
+  "name": "Laoag International Airport",
+  "distanceKm": 6
+ },
+ "area-loboc": {
+  "iata": "TAG",
+  "name": "Bohol-Panglao International Airport",
+  "distanceKm": 29
+ },
+ "area-long-beach-san-vicente": {
+  "iata": "SWL",
+  "name": "San Vicente Airport",
+  "distanceKm": 5
+ },
+ "area-lovina": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 67
+ },
+ "area-mactan-lapu-lapu": {
+  "iata": "CEB",
+  "name": "Mactan Cebu International Airport",
+  "distanceKm": 1
+ },
+ "area-moalboal": {
+  "iata": "TAG",
+  "name": "Bohol-Panglao International Airport",
+  "distanceKm": 60
+ },
+ "area-nacpan-beach": {
+  "iata": "ENI",
+  "name": "El Nido Airport",
+  "distanceKm": 12
+ },
+ "area-nusa-dua": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 8
  },
  "area-nusa-lembongan": {
   "iata": "DPS",
@@ -3407,22 +3492,72 @@
  "area-nusa-penida": {
   "iata": "DPS",
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
-  "distanceKm": 37
+  "distanceKm": 38
+ },
+ "area-oslob": {
+  "iata": "DGT",
+  "name": "Sibulan Airport",
+  "distanceKm": 25
+ },
+ "area-pagudpud": {
+  "iata": "LAO",
+  "name": "Laoag International Airport",
+  "distanceKm": 53
+ },
+ "area-panglao": {
+  "iata": "TAG",
+  "name": "Bohol-Panglao International Airport",
+  "distanceKm": 1
+ },
+ "area-perhentian-besar": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 58
+ },
+ "area-perhentian-kecil": {
+  "iata": "KBR",
+  "name": "Sultan Ismail Petra Airport",
+  "distanceKm": 55
  },
  "area-port-barton": {
   "iata": "SWL",
   "name": "San Vicente Airport",
   "distanceKm": 16
  },
+ "area-puerto-princesa": {
+  "iata": "PPS",
+  "name": "Puerto Princesa International Airport / PAF Antonio Bautista Air Base",
+  "distanceKm": 1
+ },
  "area-railay": {
   "iata": "KBV",
   "name": "Krabi International Airport",
   "distanceKm": 19
  },
+ "area-sanur": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 12
+ },
  "area-seminyak": {
   "iata": "DPS",
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
   "distanceKm": 7
+ },
+ "area-senggigi": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 38
+ },
+ "area-sidemen": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 43
+ },
+ "area-tagbilaran": {
+  "iata": "TAG",
+  "name": "Bohol-Panglao International Airport",
+  "distanceKm": 13
  },
  "area-ubud": {
   "iata": "DPS",
@@ -3433,6 +3568,11 @@
   "iata": "DPS",
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
   "distanceKm": 9
+ },
+ "area-vigan": {
+  "iata": "LAO",
+  "name": "Laoag International Airport",
+  "distanceKm": 69
  },
  "koh-lanta": {
   "iata": "KBV",

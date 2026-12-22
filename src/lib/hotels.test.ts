@@ -44,6 +44,24 @@ describe("selectHotels", () => {
     expect(ids(selectHotels(hotels, area(50)))).toEqual([1, 2, 3, 4]);
   });
 
+  it("gives a hotel only to the nearest of the areas that reach it", () => {
+    // Two areas 3 km apart, each reaching 2–5 km: a hotel between them goes to one.
+    const west = { ...ubud, id: "area-west", spreadKm: 5 } as Place;
+    const east = { ...ubud, id: "area-east", lat: ubud.lat + 3 / KM_PER_DEGREE, spreadKm: 5 } as Place;
+    const between = [at(1, 0.5), at(2, 1.4), at(3, 1.6), at(4, 2.9)];
+    expect(ids(selectHotels(between, west, [west, east]))).toEqual([1, 2]);
+    expect(ids(selectHotels(between, east, [west, east]))).toEqual([3, 4]);
+    // Without neighbours, both would have all four.
+    expect(ids(selectHotels(between, west))).toEqual([1, 2, 3, 4]);
+  });
+
+  it("keeps Kuta's and Seminyak's hotel lists apart", async () => {
+    const kuta = await getHotels(getPlace("area-kuta")!);
+    const seminyak = new Set((await getHotels(getPlace("area-seminyak")!)).map((h) => h.agodaHotelId));
+    expect(kuta.length).toBeGreaterThan(50);
+    expect(kuta.filter((h) => seminyak.has(h.agodaHotelId))).toEqual([]);
+  });
+
   it("keeps every hotel in a city, however far out", () => {
     expect(selectHotels(hotels, getPlace("phuket")!)).toHaveLength(5);
   });
@@ -66,6 +84,13 @@ describe("getHotels", () => {
       expect((await getHotels(getPlace(id)!)).length).toBeGreaterThan(50);
     },
   );
+
+  it("shows Mactan the hotels of Agoda's own Lapu-Lapu City too", async () => {
+    const mactan = await getHotels(getPlace("area-mactan-lapu-lapu")!);
+    // Filed under Lapu-Lapu City, not Cebu, and 3.6 km from Mactan's centre.
+    expect(ids(mactan)).toContain(59814819);
+    expect(mactan.length).toBeGreaterThan(50);
+  });
 
   it("returns none for a city without a file", async () => {
     const place = { ...getPlace("phuket")!, agodaCityId: 1 } as Place;

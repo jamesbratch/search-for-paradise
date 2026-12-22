@@ -14,6 +14,9 @@ const kmFormat = new Intl.NumberFormat("en-GB");
 export const TIMETABLE_NOTE =
   "Typical timetable from 12Go. Times and prices vary by date: check live times on 12Go.";
 
+/** Above the transport lines: they are 12Go's typical figures, never live ones. */
+export const TYPICAL_LABEL = "Typical prices from 12Go · not live";
+
 /**
  * A leg card's content. It sits under the previous stop, whose check-out date is
  * the travel date in its links. 12Go's timetable, once loaded, adds a summary line per
@@ -63,25 +66,33 @@ export function LegCardView({
         </p>
       )}
       {summary && (
-        <ul className="mt-0.5" aria-label="Typical on 12Go">
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <>
+          <p className="mt-1 text-[11px] leading-4 text-slate-600">{TYPICAL_LABEL}</p>
+          <ul aria-label="Typical on 12Go">
+            {lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
       )}
+      {!link && !summary && <div className="h-1.5" />}
+      {(link || summary) && (
       <div className="-mx-3 flex flex-wrap items-center justify-between">
-        <a
-          href={link.href}
-          target="_blank"
-          rel="sponsored noopener noreferrer"
-          data-link-source={link.source}
-          className="flex min-h-11 items-center py-1 pr-1 pl-3 text-sm font-semibold text-teal-800 hover:underline"
-        >
-          {link.label}
-          {link.note && <span className="ml-1 font-normal text-slate-600">· {link.note}</span>}
-          <span aria-hidden="true">&nbsp;↗</span>
-          <span className="sr-only">: {route} (opens in a new tab)</span>
-        </a>
+        {link ? (
+          <a
+            href={link.href}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            data-link-source={link.source}
+            className="flex h-11 items-center pr-1 pl-3 text-sm font-semibold text-teal-800 hover:underline"
+          >
+            {link.label}
+            <span aria-hidden="true">&nbsp;↗</span>
+            <span className="sr-only">: {route} (opens in a new tab)</span>
+          </a>
+        ) : (
+          <span />
+        )}
         {summary && (
           <button
             type="button"
@@ -95,6 +106,7 @@ export function LegCardView({
           </button>
         )}
       </div>
+      )}
       {summary && timetable && expanded && (
         <div id={panelId} className="border-t border-slate-200 pt-2 pb-1">
           <p className="rounded bg-amber-50 px-2 py-1 text-amber-950">{TIMETABLE_NOTE}</p>

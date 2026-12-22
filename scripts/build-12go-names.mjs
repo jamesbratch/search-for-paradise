@@ -32,26 +32,18 @@ const displayName = (name, countryCode) =>
 
 /**
  * Every place, in the order to resolve them: full guides, areas, then Agoda places by
- * hotel count. `first` limits the Agoda places. Areas carry their city as `parent`.
+ * hotel count. `first` limits the Agoda places. An area is looked up under its own
+ * name only, never its city's: a slug is never a parent region's.
  */
 export function placesToResolve({ destinations, areas, agodaPlaces }, first = Infinity) {
   const guideCities = new Set(destinations.map((d) => d.agodaCityId));
-  const cityById = new Map([
-    ...agodaPlaces.map((p) => [p.agodaCityId, { name: displayName(p.name, p.countryCode) }]),
-    ...destinations.map((d) => [d.agodaCityId, { name: d.name }]),
-  ]);
   const agoda = agodaPlaces
     .filter((p) => !guideCities.has(p.agodaCityId))
     .toSorted((a, b) => b.hotelCount - a.hotelCount)
     .slice(0, first);
   return [
     ...destinations.map((d) => ({ id: d.id, name: d.name, countryCode: d.countryCode })),
-    ...areas.map((a) => ({
-      id: a.id,
-      name: a.name,
-      countryCode: a.countryCode,
-      parent: cityById.get(a.parentAgodaCityId),
-    })),
+    ...areas.map((a) => ({ id: a.id, name: a.name, countryCode: a.countryCode })),
     ...agoda.map((p) => ({ id: p.id, name: displayName(p.name, p.countryCode), countryCode: p.countryCode })),
   ];
 }
@@ -110,7 +102,8 @@ export async function resolveAll({
     const started = now();
     const result = await lookUpPlace({
       countryCode: place.countryCode,
-      candidates: nameCandidates(place, place.parent),
+      placeName: place.name,
+      candidates: nameCandidates(place),
       fetchFn,
       beforeRequest: async () => {
         if (!first) await pause(PAUSE_MS);

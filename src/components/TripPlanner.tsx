@@ -4,9 +4,10 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
-import { addStop } from "@/lib/trip-logic";
+import { addStop, replaceStop } from "@/lib/trip-logic";
 import { parseTripParams, serializeTrip } from "@/lib/trip-url";
 import type { PlaceTransport } from "@/lib/legs";
+import type { RegionPicker } from "@/lib/place-index";
 import type { Place, TripStop } from "@/lib/types";
 import { ItineraryPanel } from "./ItineraryPanel";
 
@@ -25,15 +26,25 @@ export type EditStops = (edit: (stops: TripStop[]) => TripStop[]) => void;
  */
 export function TripPlanner({
   tripPlaces,
+  splits = {},
   transport,
 }: {
   tripPlaces: Place[];
+  /** Stops at regions since split up, by place id, with the towns to choose from. */
+  splits?: Record<string, RegionPicker>;
   transport: Record<string, PlaceTransport>;
 }) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
-    () => new Map([...fullGuidePlaces, ...tripPlaces].map((p) => [p.id, p])),
-    [tripPlaces],
+    () =>
+      new Map(
+        [
+          ...fullGuidePlaces,
+          ...tripPlaces,
+          ...Object.values(splits).flatMap((s) => s.options),
+        ].map((p) => [p.id, p]),
+      ),
+    [tripPlaces, splits],
   );
   const trip = useMemo(
     () => parseTripParams(new URLSearchParams(query), (id) => placeById.has(id)),
@@ -75,6 +86,12 @@ export function TripPlanner({
     [editStops],
   );
 
+  const handleReplace = useCallback(
+    (id: string, replacementId: string) =>
+      editStops((stops) => replaceStop(stops, id, replacementId)),
+    [editStops],
+  );
+
   // The server has already redirected unreadable links. This is only reached while
   // the page is hidden and the URL belongs to another page.
   if (!trip) return null;
@@ -94,6 +111,8 @@ export function TripPlanner({
         trip={trip}
         places={places}
         transport={transport}
+        splits={splits}
+        onReplaceStop={handleReplace}
         expanded={expanded}
         onToggleExpanded={() => setExpanded((value) => !value)}
         onEditStops={editStops}

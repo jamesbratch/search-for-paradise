@@ -1,0 +1,152 @@
+// Provinces, big islands and island groups that are too large to be one stop.
+// Searching one asks "where will you stay?" and offers its towns and areas instead.
+// Plain data, safe for the browser.
+
+export type RegionKind = "province" | "island" | "regency" | "island group";
+
+export type Region = {
+  /** The place id the region already has (an Agoda city or a retired area). */
+  id: string;
+  kind: RegionKind;
+  /**
+   * True for Bali and Lombok only: "Not sure yet: all of Bali" adds the region
+   * itself as a stop. Other regions can never be a stop.
+   */
+  addable: boolean;
+  /** Where to stay instead, best known first. Every id must be a known place. */
+  optionIds: string[];
+  /** Other names to find it by, e.g. "Gilis". */
+  aliases?: string[];
+};
+
+const BALI_SOUTH = [
+  "area-kuta",
+  "area-seminyak",
+  "area-canggu",
+  "area-jimbaran",
+  "area-nusa-dua",
+  "area-uluwatu",
+];
+
+export const REGIONS: Region[] = [
+  {
+    id: "agoda-17193", // Bali
+    kind: "island",
+    addable: true,
+    optionIds: [
+      "area-ubud",
+      ...BALI_SOUTH,
+      "area-sanur",
+      "area-nusa-penida",
+      "area-nusa-lembongan",
+      "area-amed",
+      "area-lovina",
+      "area-sidemen",
+    ],
+  },
+  {
+    id: "agoda-717279", // Badung: the regency of south Bali's beach towns
+    kind: "regency",
+    addable: false,
+    optionIds: BALI_SOUTH,
+  },
+  {
+    id: "agoda-16842", // Lombok
+    kind: "island",
+    addable: true,
+    optionIds: [
+      "area-kuta-lombok",
+      "area-senggigi",
+      "area-gili-trawangan",
+      "area-gili-air",
+      "area-gili-meno",
+    ],
+  },
+  {
+    id: "area-gili-islands", // retired: now one stop per island
+    kind: "island group",
+    addable: false,
+    optionIds: ["area-gili-trawangan", "area-gili-air", "area-gili-meno"],
+    aliases: ["Gilis", "Gili"],
+  },
+  {
+    id: "agoda-106060", // Perhentian Islands
+    kind: "island group",
+    addable: false,
+    optionIds: ["area-perhentian-kecil", "area-perhentian-besar"],
+  },
+  {
+    id: "agoda-16185", // Palawan
+    kind: "province",
+    addable: false,
+    optionIds: [
+      "area-el-nido",
+      "area-coron",
+      "area-puerto-princesa",
+      "area-port-barton",
+      "area-long-beach-san-vicente",
+      "area-nacpan-beach",
+    ],
+  },
+  {
+    id: "agoda-4001", // Cebu
+    kind: "province",
+    addable: false,
+    optionIds: [
+      "area-cebu-city",
+      "area-mactan-lapu-lapu",
+      "area-moalboal",
+      "area-oslob",
+      "area-malapascua",
+      "area-bantayan-island",
+      "area-camotes-islands",
+    ],
+  },
+  {
+    id: "agoda-16429", // Bohol
+    kind: "province",
+    addable: false,
+    optionIds: ["area-panglao", "area-tagbilaran", "area-anda", "area-loboc"],
+  },
+  {
+    id: "agoda-720988", // Ilocos Norte
+    kind: "province",
+    addable: false,
+    optionIds: ["area-laoag", "area-pagudpud"],
+  },
+  {
+    id: "agoda-390245", // Ilocos Sur
+    kind: "province",
+    addable: false,
+    optionIds: ["area-vigan"],
+  },
+];
+
+/**
+ * Places replaced by another, old id to new. Agoda's "Lapu-Lapu City" (17 hotels)
+ * is now the area "Mactan (Lapu-Lapu)", with the Cebu hotels on Mactan too. Older
+ * trip links open the new stop.
+ */
+export const MOVED_PLACES: Readonly<Record<string, string>> = {
+  "agoda-175418": "area-mactan-lapu-lapu",
+};
+
+/** The id a place has now: its own, or its replacement's. */
+export const currentPlaceId = (id: string) => MOVED_PLACES[id] ?? id;
+
+const byId = new Map(REGIONS.map((region) => [region.id, region]));
+
+export const regionOf = (placeId: string): Region | undefined => byId.get(placeId);
+
+/** A region that can never be a stop: searching it only offers its towns. */
+export const isPickerOnly = (placeId: string) => byId.get(placeId)?.addable === false;
+
+/** "Palawan is a province: where will you stay?" */
+export const pickerQuestion = (name: string, kind: RegionKind) =>
+  `${name} is ${kind.startsWith("island") ? "an" : "a"} ${kind}: where will you stay?`;
+
+/** On a stop from an older link: "Palawan is now split: pick where you'll stay". */
+export const splitNote = (name: string) => `${name} is now split: pick where you’ll stay`;
+
+/** "Not sure yet: all of Bali" */
+export const allOfLabel = (name: string) => `Not sure yet: all of ${name}`;

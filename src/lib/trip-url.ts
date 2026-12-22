@@ -1,3 +1,4 @@
+import { currentPlaceId } from "./regions";
 import { tripSchema } from "./schemas";
 import { MAX_TRIP_NIGHTS, nightsBetween } from "./trip-logic";
 import type { Currency, PlannedTrip } from "./types";
@@ -40,10 +41,12 @@ export function parseTripParams(
     id: DRAFT_TRIP_ID,
     startDate,
     endDate,
-    stops: stops.split(",").map((part, order) => {
-      const [, destinationId, nights] = /^([^:]+):(\d+)$/.exec(part) ?? [];
-      return { destinationId, order, nights: Number(nights) };
-    }),
+    stops: mergeMoved(
+      stops.split(",").map((part) => {
+        const [, id, nights] = /^([^:]+):(\d+)$/.exec(part) ?? [];
+        return { id, nights: Number(nights) };
+      }),
+    ).map((stop, order) => ({ ...stop, order })),
     adults: Number(params.get("adults") ?? DEFAULT_ADULTS),
     currency: params.get("currency") ?? DEFAULT_CURRENCY,
   });
@@ -57,6 +60,26 @@ export function parseTripParams(
     new Set(ids).size === ids.length &&
     trip.stops.every((s) => s.nights >= 1 && s.nights <= MAX_TRIP_NIGHTS);
   return valid ? { ...trip, startDate, endDate } : null;
+}
+
+/**
+ * A place since replaced (Lapu-Lapu City) opens as its replacement (Mactan). If the
+ * link names both, they become one stop, where the first was, with both stays'
+ * nights. Any other repeated place is left for validation to reject.
+ */
+function mergeMoved(stops: { id: string | undefined; nights: number }[]) {
+  const merged: { destinationId: string | undefined; nights: number; moved: boolean }[] = [];
+  for (const { id, nights } of stops) {
+    const destinationId = id && currentPlaceId(id);
+    const moved = destinationId !== id;
+    const earlier = merged.find((s) => s.destinationId === destinationId);
+    if (destinationId && earlier && (moved || earlier.moved)) {
+      earlier.nights = Math.min(earlier.nights + nights, MAX_TRIP_NIGHTS);
+    } else {
+      merged.push({ destinationId, nights, moved });
+    }
+  }
+  return merged.map(({ destinationId, nights }) => ({ destinationId, nights }));
 }
 
 /** Built by hand because URLSearchParams would escape ":" and ",". */

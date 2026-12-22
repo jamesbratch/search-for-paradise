@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Place } from "../types";
+import { getPlace } from "../place-index";
 import { createNameStore, fileNames, type NameEntry } from "./name-store";
+import { isOwnSlug } from "./names.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const TODAY = Date.parse("2026-12-21T12:00:00Z");
@@ -28,6 +30,33 @@ const answering = (slug: string) => {
 const silent = () => {};
 
 describe("data/12go-names.json", () => {
+  it("never gives two different places the same slug", () => {
+    const bySlug = new Map<string, string[]>();
+    for (const entry of fileNames.values()) {
+      // Reviewed entries have no slug, so they can never share one.
+      if (!entry.slug || entry.source === "reviewed") continue;
+      bySlug.set(entry.slug, [...(bySlug.get(entry.slug) ?? []), entry.placeId]);
+    }
+    const shared = [...bySlug].filter(([, ids]) => ids.length > 1);
+    expect(shared).toEqual([]);
+  });
+
+  it("gives each place only its own slug, never a parent region's or another place's", () => {
+    const wrong = [...fileNames.values()]
+      .filter((e) => e.slug)
+      .map((e) => ({ id: e.placeId, name: getPlace(e.placeId)?.name ?? "?", slug: e.slug! }))
+      .filter(({ name, slug }) => !isOwnSlug(name, slug));
+    expect(wrong).toEqual([]);
+  });
+
+  it("has no slug for places whose 12Go page was a parent region", () => {
+    // Canggu, Uluwatu → bali; Palawan → puerto-princesa; Bohol → tagbilaran;
+    // Gili Islands → gili-trawangan.
+    for (const id of ["area-canggu", "area-uluwatu", "agoda-16185", "agoda-16429", "area-gili-islands"]) {
+      expect(fileNames.get(id)).toMatchObject({ slug: null, source: "reviewed" });
+    }
+  });
+
   it("has the seeds", () => {
     expect(fileNames.get("krabi-ao-nang")).toMatchObject({ status: "ok", slug: "ao-nang" });
     expect(fileNames.get("agoda-17193")).toMatchObject({ status: "ok", slug: "bali", timetableName: "Bali" });
@@ -59,7 +88,7 @@ describe("reviewed entries", () => {
     const store = createNameStore({ entries: new Map([["jkt", reviewed]]), fetchFn, now: () => TODAY, log: silent });
     expect(store.slugOf("jkt")).toBeNull();
     expect(store.ensure(place("jkt", "Jakarta"))).toBeNull(); // nearly a year old, still not re-checked
-    store.learn("jkt", "Jakarta", "tangerang");
+    store.learn({ id: "jkt", name: "Jakarta" }, "Jakarta", "jakarta");
     expect(store.slugOf("jkt")).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
   });
@@ -98,7 +127,8 @@ describe("createNameStore", () => {
       log: silent,
     });
     expect(store.ensure(place("b", "B"))).toBeNull();
-    const pending = store.ensure(place("a", "A"));
+    // 12Go's page for "New Slug" gives the slug new-slug: the place's own.
+    const pending = store.ensure(place("a", "New Slug"));
     expect(store.slugOf("a")).toBe("old-slug");
     await pending;
     expect(store.slugOf("a")).toBe("new-slug");
@@ -186,10 +216,28 @@ describe("createNameStore", () => {
       now: () => TODAY,
       log: silent,
     });
-    store.learn("a", "Other", "other");
-    store.learn("b", "Beta", "beta");
+    store.learn({ id: "a", name: "Other" }, "Other", "other");
+    store.learn({ id: "b", name: "Beta" }, "Beta", "beta");
     expect(store.slugOf("a")).toBe("alpha");
     expect(store.get("b")).toMatchObject({ slug: "beta", timetableName: "Beta", source: "timetable" });
     expect(TODAY - Date.parse(store.get("b")!.verifiedAt)).toBeLessThan(DAY);
+  });
+
+  it("never learns a parent region's or another place's slug", () => {
+    const store = createNameStore({ entries: new Map(), fetchFn: answering("x"), now: () => TODAY, log: silent });
+    store.learn({ id: "area-kuta", name: "Kuta" }, "Kuta", "bali");
+    store.learn({ id: "agoda-16185", name: "Palawan" }, "Palawan", "puerto-princesa");
+    expect(store.slugOf("area-kuta")).toBeNull();
+    expect(store.slugOf("agoda-16185")).toBeNull();
+    store.learn({ id: "area-kuta", name: "Kuta" }, "Kuta", "kuta");
+    expect(store.slugOf("area-kuta")).toBe("kuta");
+  });
+
+  it("does not take a looked-up slug that belongs to somewhere else", async () => {
+    // 12Go's page for Jakarta lists routes from Tangerang (the airport city).
+    const store = createNameStore({ entries: new Map(), fetchFn: answering("tangerang"), now: () => TODAY, log: silent });
+    await store.ensure(place("jkt", "Jakarta"));
+    expect(store.slugOf("jkt")).toBeNull();
+    expect(store.get("jkt")).toMatchObject({ status: "not_found" });
   });
 });
