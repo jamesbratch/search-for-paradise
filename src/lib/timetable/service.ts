@@ -2,10 +2,10 @@
 // This is the only 12Go address the app requests. Results are kept for 24 hours, as
 // 12Go's own client library does, so each leg is asked for at most once a day.
 
-import { TWELVE_GO_AFFILIATE_ID } from "../legs";
 import { createRateLimiter } from "../rate-limit";
 import type { Place } from "../types";
-import { nameCandidates, toSlug } from "./names";
+import type { NameStore } from "./name-store";
+import { fetchTextWithin, nameCandidates, toSlug, TWELVE_GO_AFFILIATE_ID } from "./names.mjs";
 import { parseTimetable } from "./parse";
 import type { Timetable } from "./types";
 
@@ -21,7 +21,13 @@ export const UPSTREAM_PER_MINUTE = 30;
 const MAX_BYTES = 1_000_000;
 
 export type TimetableOutcome =
-  | { status: "ok"; timetable: Timetable; names: [string, string] }
+  | {
+      status: "ok";
+      timetable: Timetable;
+      names: [string, string];
+      /** 12Go's slugs for both places, from the route's own link. */
+      slugs: [string, string] | null;
+    }
   | { status: "none"; reason: "cross-border" | "not-found" | "no-routes" }
   | { status: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" };
 
@@ -38,6 +44,7 @@ export function createTimetableService({
   log = (line: string) => console.info(line),
   upstreamPerMinute = UPSTREAM_PER_MINUTE,
   timeoutMs = TIMETABLE_TIMEOUT_MS,
+  names,
 }: {
   fetchFn?: typeof fetch;
   now?: () => number;
@@ -46,6 +53,8 @@ export function createTimetableService({
   log?: (line: string) => void;
   upstreamPerMinute?: number;
   timeoutMs?: number;
+  /** 12Go's names for places (data/12go-names.json and runtime lookups). */
+  names?: NameStore;
 } = {}) {
   const legs = new Map<string, Cached<TimetableOutcome>>();
   const inFlight = new Map<string, Promise<TimetableOutcome>>();
@@ -58,10 +67,14 @@ export function createTimetableService({
   const fresh = <T>(entry: Cached<T> | undefined) =>
     entry && entry.expires > now() ? entry.value : undefined;
 
+  /** Names to try for a place: the resolved one when known, none when 12Go has none. */
   function candidates(place: Place): string[] {
-    const names = nameCandidates(place, parentOf(place));
+    const entry = names?.get(place.id);
+    if (entry?.status === "ok" && entry.timetableName) return [entry.timetableName];
+    if (entry?.status === "not_found") return [];
+    const guesses = nameCandidates(place, parentOf(place));
     const known = fresh(workingName.get(place.id));
-    const ordered = known ? [known, ...names.filter((n) => n !== known)] : names;
+    const ordered = known ? [known, ...guesses.filter((n) => n !== known)] : guesses;
     return ordered.filter((n) => !fresh(unknownName.get(`${place.countryCode}/${n}`)));
   }
 
@@ -73,14 +86,12 @@ export function createTimetableService({
   async function request(countryCode: string, from: string, to: string): Promise<Attempt> {
     if (!upstreamAllowed("12go")) return { kind: "error", reason: "busy" };
     try {
-      const response = await fetchFn(timetableUrl(countryCode, from, to), {
-        headers: { Accept: "text/html", "Accept-Language": "en" },
-        signal: AbortSignal.timeout(timeoutMs),
-        cache: "no-store",
-      });
-      const length = Number(response.headers.get("content-length") ?? 0);
-      if (length > MAX_BYTES) return { kind: "error", reason: "too-large" };
-      const text = await response.text();
+      const { response, text } = await fetchTextWithin(
+        fetchFn,
+        timetableUrl(countryCode, from, to),
+        { headers: { Accept: "text/html", "Accept-Language": "en" }, cache: "no-store" },
+        timeoutMs,
+      );
       if (text.length > MAX_BYTES) return { kind: "error", reason: "too-large" };
       if (response.status === 404) {
         // e.g. "Province 'nowhereville' not found"
@@ -100,7 +111,12 @@ export function createTimetableService({
     const country = from.countryCode;
     const fromNames = candidates(from);
     const toNames = candidates(to);
-    const wanted = { fromSlugs: fromNames.map(toSlug), toSlugs: toNames.map(toSlug) };
+    if (fromNames.length === 0 || toNames.length === 0) return { status: "none", reason: "not-found" };
+    const knownSlug = (place: Place) => names?.slugOf(place.id) ?? [];
+    const wanted = {
+      fromSlugs: [...fromNames.map(toSlug), ...[knownSlug(from)].flat()],
+      toSlugs: [...toNames.map(toSlug), ...[knownSlug(to)].flat()],
+    };
     const isUnknown = (name: string) => fresh(unknownName.get(`${country}/${name}`)) === true;
     let requests = 0;
     let sawRoutesPage = false;
@@ -127,7 +143,12 @@ export function createTimetableService({
         if (timetable) {
           workingName.set(from.id, { value: fromName, expires: now() + CACHE_MS });
           workingName.set(to.id, { value: toName, expires: now() + CACHE_MS });
-          return { status: "ok", timetable, names: [fromName, toName] };
+          const slugs = routeSlugs(timetable.routes[0].link);
+          if (slugs) {
+            names?.learn(from.id, fromName, slugs[0]);
+            names?.learn(to.id, toName, slugs[1]);
+          }
+          return { status: "ok", timetable, names: [fromName, toName], slugs };
         }
       }
     }
@@ -159,6 +180,15 @@ export function createTimetableService({
   }
 
   return { getTimetable };
+}
+
+/** "/en/travel/{from}/{to}" in a checked 12Go link → [from, to]. */
+function routeSlugs(link: string | null): [string, string] | null {
+  if (!link) return null;
+  const match = /^\/[a-z]{2}\/travel\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(
+    new URL(link).pathname,
+  );
+  return match ? [match[1], match[2]] : null;
 }
 
 /** One log line per lookup: place ids and the outcome, nothing else. */

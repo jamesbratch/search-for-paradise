@@ -1,10 +1,11 @@
 import { distanceKm } from "./geo";
+import { TWELVE_GO_AFFILIATE_ID } from "./timetable/names.mjs";
 import type { Place } from "./types";
 
 // Transport between stops. Nothing here states times, prices or schedules: the leg
 // card gives a rough guide from distance and airports, and links to 12Go for the rest.
 
-export const TWELVE_GO_AFFILIATE_ID = "17995494";
+export { TWELVE_GO_AFFILIATE_ID };
 const TWELVE_GO = "https://12go.asia/en";
 
 export type Airport = { iata: string; name: string; distanceKm: number };
@@ -13,7 +14,7 @@ export type Airport = { iata: string; name: string; distanceKm: number };
 export type PlaceTransport = {
   /** The nearest airport with scheduled flights within 80 km, in the same country. */
   airport: Airport | null;
-  /** 12Go's slug for the place, only when it has been verified. */
+  /** 12Go's slug for the place, only when resolved through the Timetable Service. */
   twelveGoSlug: string | null;
 };
 
@@ -35,7 +36,7 @@ export function legGuide(km: number, bothHaveAirports: boolean): LegGuide {
   return bothHaveAirports ? "flight" : "long";
 }
 
-export type LinkSource = "verified-slugs" | "timetable" | "search";
+export type LinkSource = "known-slugs" | "search";
 
 export type TwelveGoLink = { href: string; label: string; source: LinkSource };
 
@@ -48,40 +49,28 @@ export function withTravelDate(href: string, date: string, today: string | null)
   return url.toString();
 }
 
-const ROUTE_LABEL = "See times & book on 12Go";
-
 /**
- * The route page when 12Go's slugs for both places are verified, else the route
- * link from 12Go's timetable for the leg, else 12Go's search page. The date is left
- * out when it has passed. `today` is null while rendering on the server, which
- * cannot know the user's date.
+ * The route page when 12Go's slugs for both places are known (resolved through
+ * the Timetable Service, never guessed), otherwise 12Go's search page. A wrong
+ * slug gives a 404 on 12Go. The date is left out when it has passed. `today` is
+ * null while rendering on the server, which cannot know the user's date.
  */
 export function twelveGoLink({
   fromSlug,
   toSlug,
-  timetableLink = null,
   date,
   today,
 }: {
   fromSlug: string | null;
   toSlug: string | null;
-  /** Already checked (https, 12Go's hosts, our affiliate id): see timetable/parse.ts. */
-  timetableLink?: string | null;
   date: string;
   today: string | null;
 }): TwelveGoLink {
   if (fromSlug && toSlug && fromSlug !== toSlug) {
     return {
       href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}`, date, today),
-      label: ROUTE_LABEL,
-      source: "verified-slugs",
-    };
-  }
-  if (timetableLink) {
-    return {
-      href: withTravelDate(timetableLink, date, today),
-      label: ROUTE_LABEL,
-      source: "timetable",
+      label: "See times & book on 12Go",
+      source: "known-slugs",
     };
   }
   return {
@@ -108,7 +97,6 @@ export function buildLeg({
   to,
   fromTransport,
   toTransport,
-  timetableLink = null,
   date,
   today,
 }: {
@@ -116,7 +104,6 @@ export function buildLeg({
   to: Place;
   fromTransport: PlaceTransport;
   toTransport: PlaceTransport;
-  timetableLink?: string | null;
   date: string;
   today: string | null;
 }): Leg {
@@ -134,7 +121,6 @@ export function buildLeg({
     link: twelveGoLink({
       fromSlug: fromTransport.twelveGoSlug,
       toSlug: toTransport.twelveGoSlug,
-      timetableLink,
       date,
       today,
     }),

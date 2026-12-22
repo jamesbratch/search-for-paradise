@@ -8,6 +8,7 @@ import {
   twelveGoLink,
   withTravelDate,
 } from "./legs";
+import { fileNames } from "./timetable/name-store";
 import { transportFor, transportForPlaces } from "./transport";
 import type { Place } from "./types";
 
@@ -36,7 +37,7 @@ describe("twelveGoLink", () => {
     expect(twelveGoLink({ ...verified, date: "2027-01-05", today: "2026-12-21" })).toEqual({
       href: "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494",
       label: "See times & book on 12Go",
-      source: "verified-slugs",
+      source: "known-slugs",
     });
   });
 
@@ -67,32 +68,6 @@ describe("twelveGoLink", () => {
   });
 });
 
-describe("twelveGoLink with a timetable link", () => {
-  const timetableLink = "https://12go.asia/en/travel/phi-phi/koh-lanta?z=17995494&curr=USD";
-
-  it("uses the timetable's route link when the slugs are not verified", () => {
-    expect(
-      twelveGoLink({ fromSlug: "koh-phi-phi", toSlug: null, timetableLink, date: "2027-01-09", today: "2026-12-21" }),
-    ).toEqual({
-      href: "https://12go.asia/en/travel/phi-phi/koh-lanta?z=17995494&curr=USD&date=2027-01-09",
-      label: "See times & book on 12Go",
-      source: "timetable",
-    });
-  });
-
-  it("leaves a past date out of the timetable link", () => {
-    expect(
-      twelveGoLink({ fromSlug: null, toSlug: null, timetableLink, date: "2026-12-01", today: "2026-12-21" }).href,
-    ).toBe(timetableLink);
-  });
-
-  it("prefers verified slugs over the timetable link", () => {
-    expect(
-      twelveGoLink({ fromSlug: "phuket", toSlug: "koh-phi-phi", timetableLink, date: "2027-01-09", today: null }).source,
-    ).toBe("verified-slugs");
-  });
-});
-
 describe("withTravelDate", () => {
   it("replaces any date and affiliate id already in the link", () => {
     expect(
@@ -102,24 +77,26 @@ describe("withTravelDate", () => {
 });
 
 describe("transportFor", () => {
-  it("gives verified slugs and airports", () => {
+  it("gives resolved slugs and airports", () => {
     expect(transportFor("area-el-nido")).toEqual({
       airport: { iata: "ENI", name: expect.any(String), distanceKm: expect.any(Number) },
       twelveGoSlug: "el-nido",
     });
     expect(transportFor("agoda-17193").twelveGoSlug).toBe("bali");
+    expect(transportFor("krabi-ao-nang").twelveGoSlug).toBe("ao-nang");
   });
 
-  it("gives no slug for unverified places", () => {
-    expect(transportFor("koh-lipe")).toEqual(NO_TRANSPORT);
-    expect(transportFor("area-ubud")).toEqual({
-      airport: expect.objectContaining({ iata: "DPS" }),
-      twelveGoSlug: null,
+  it("gives a slug only when the names file has one, never a guess", () => {
+    for (const id of ["koh-lipe", "area-ubud", "agoda-16552", "area-gili-islands"]) {
+      const entry = fileNames.get(id);
+      expect(transportFor(id).twelveGoSlug).toBe(entry?.status === "ok" ? entry.slug : null);
+    }
+  });
+
+  it("leaves out places with neither an airport nor a slug", () => {
+    expect(transportForPlaces(["not-a-place", "phuket", "phuket"])).toEqual({
+      phuket: transportFor("phuket"),
     });
-  });
-
-  it("leaves out places with neither", () => {
-    expect(Object.keys(transportForPlaces(["koh-lipe", "phuket", "phuket"]))).toEqual(["phuket"]);
   });
 });
 

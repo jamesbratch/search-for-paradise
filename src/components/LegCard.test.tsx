@@ -13,13 +13,12 @@ const SAMPLE = readFileSync(
 );
 const timetable = parseTimetable(SAMPLE, { fromSlugs: ["sunny-bay"], toSlugs: ["palm-island"] })!;
 
-const leg = (fromId: string, toId: string, withTransport = true, timetableLink: string | null = null) =>
+const leg = (fromId: string, toId: string, withTransport = true) =>
   buildLeg({
     from: getPlace(fromId)!,
     to: getPlace(toId)!,
     fromTransport: withTransport ? transportFor(fromId) : NO_TRANSPORT,
     toTransport: withTransport ? transportFor(toId) : NO_TRANSPORT,
-    timetableLink,
     date: "2027-01-05",
     today: "2026-12-21",
   });
@@ -63,13 +62,22 @@ describe("LegCardView", () => {
     expect(html).not.toContain("Typical timetable");
   });
 
-  it("uses the timetable's route link in place of a search", () => {
-    const html = render("koh-phi-phi", "koh-lanta", true, timetable.routes[0].link);
-    expect(html).toContain("See times &amp; book on 12Go");
-    expect(html).toContain('data-link-source="timetable"');
-    expect(html).toContain(
-      'href="https://12go.asia/en/travel/sunny-bay/palm-island?z=17995494&amp;curr=USD&amp;date=2027-01-05"',
-    );
+  it("searches 12Go when a slug is not known, never guessing one", () => {
+    const html = renderToStaticMarkup(
+      <LegCardView
+        leg={buildLeg({
+          from: getPlace("phuket")!,
+          to: getPlace("koh-phi-phi")!,
+          fromTransport: transportFor("phuket"),
+          toTransport: NO_TRANSPORT,
+          date: "2027-01-05",
+          today: "2026-12-21",
+        })}
+      />,
+    )
+    expect(html).toContain('data-link-source="search"');
+    expect(html).toContain('href="https://12go.asia/en/?z=17995494"');
+    expect(html).not.toContain("/travel/");
   });
 
   it("adds a summary and a collapsed 'Typical timetable' expander", () => {
