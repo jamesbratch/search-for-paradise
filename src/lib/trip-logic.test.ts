@@ -10,6 +10,7 @@ import {
   localToday,
   moveStop,
   nightsBetween,
+  reorderStop,
   replaceStop,
   nightsStatus,
   removeStop,
@@ -273,6 +274,32 @@ describe("editing stops", () => {
     );
     expect(moveStop(stops, "phuket", -1)).toEqual(stops);
     expect(moveStop(stops, "koh-lipe", 1)).toEqual(stops);
+  });
+
+  it("drags a stop to any position, keeping its nights", () => {
+    expect(reorderStop(stops, "koh-lipe", 0)).toEqual(
+      makeStops(["koh-lipe", 6], ["phuket", 5], ["koh-lanta", 3]),
+    );
+    expect(reorderStop(stops, "phuket", 2)).toEqual(
+      makeStops(["koh-lanta", 3], ["koh-lipe", 6], ["phuket", 5]),
+    );
+    expect(assignedNights(reorderStop(stops, "koh-lipe", 0))).toBe(14);
+  });
+
+  it("leaves the stops alone for a drop in place or off the list", () => {
+    expect(reorderStop(stops, "koh-lanta", 1)).toBe(stops);
+    expect(reorderStop(stops, "koh-lanta", 3)).toBe(stops);
+    expect(reorderStop(stops, "koh-lanta", -1)).toBe(stops);
+    expect(reorderStop(stops, "bangkok", 0)).toBe(stops);
+  });
+
+  it("still suggests an order after a drag, from the new first stop", () => {
+    const lngs: Record<string, number> = { a: 100, b: 101, c: 103 };
+    const positionOf = (id: string) => ({ lat: 0, lng: lngs[id] });
+    const dragged = reorderStop(makeStops(["a", 2], ["b", 3], ["c", 4]), "c", 0);
+    expect(suggestOrder(dragged, positionOf)).toEqual(
+      makeStops(["c", 4], ["b", 3], ["a", 2]),
+    );
   });
 
   it("changes nights within 1 to 60", () => {

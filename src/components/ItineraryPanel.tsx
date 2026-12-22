@@ -13,13 +13,18 @@ import {
   moveStop,
   nightsStatus,
   removeStop,
+  reorderStop,
   stopDates,
 } from "@/lib/trip-logic";
 import { hotelsPath, serializeTrip } from "@/lib/trip-url";
+import { townInRegionStop } from "@/lib/regions";
 import type { Place, PlannedTrip, TripStop } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
+import { useDndContext } from "@dnd-kit/core";
+import type { ReactNode } from "react";
 import { LegCard } from "./LegCard";
 import { NightsBadge } from "./NightsBadge";
+import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
 import type { EditStops } from "./TripPlanner";
@@ -72,6 +77,11 @@ export function ItineraryPanel({
 
   const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
+  const stopIds = trip.stops.map((s) => s.destinationId);
+  const townName = (regionId: string) => {
+    const townId = townInRegionStop(regionId, stopIds);
+    return townId ? places[stopIds.indexOf(townId)]?.name : undefined;
+  };
   // The collapsed state only applies to the mobile sheet.
   const body = expanded ? "" : "max-md:hidden";
 
@@ -136,50 +146,76 @@ export function ItineraryPanel({
           onSuggest={onSuggestOrder}
           onUndo={() => undoStops && onEditStops(() => undoStops)}
         />
-        <ol>
-        {trip.stops.map((stop, index) => (
-          <li key={stop.destinationId}>
-            {index > 0 && (
-              <LegCard
-                from={places[index - 1]}
-                to={places[index]}
-                fromTransport={transport[places[index - 1].id] ?? NO_TRANSPORT}
-                toTransport={transport[places[index].id] ?? NO_TRANSPORT}
-                date={dates[index - 1].checkOut}
-                today={today}
-              />
-            )}
-            <StopCard
-              number={index + 1}
-              place={places[index]}
-              nights={stop.nights}
-              dates={dates[index]}
-              hotelsHref={hotelsPath(trip, index + 1)}
-              isFirst={index === 0}
-              isLast={index === trip.stops.length - 1}
-              onChangeNights={(delta) =>
-                onEditStops((stops) =>
-                  changeNights(stops, stop.destinationId, delta),
-                )
-              }
-              onMove={(offset) =>
-                onEditStops((stops) =>
-                  moveStop(stops, stop.destinationId, offset),
-                )
-              }
-              onRemove={() =>
-                onEditStops((stops) => removeStop(stops, stop.destinationId))
-              }
-              split={splits[stop.destinationId]}
-              klook={klook[stop.destinationId]}
-              chosenIds={trip.stops.map((s) => s.destinationId)}
-              onReplace={(replacement) =>
-                onReplaceStop?.(stop.destinationId, replacement.id)
-              }
-            />
-          </li>
-        ))}
-        </ol>
+        <SortableList
+          id="route"
+          items={trip.stops.map((stop, index) => ({
+            id: stop.destinationId,
+            name: places[index].name,
+          }))}
+          onMove={(id, toIndex) =>
+            onEditStops((stops) => reorderStop(stops, id, toIndex))
+          }
+        >
+          <ol>
+            {trip.stops.map((stop, index) => (
+              <RouteStop
+                key={stop.destinationId}
+                id={stop.destinationId}
+                name={places[index].name}
+                canMove={trip.stops.length > 1}
+                leg={
+                  index > 0 && (
+                    <LegCard
+                      from={places[index - 1]}
+                      to={places[index]}
+                      fromTransport={
+                        transport[places[index - 1].id] ?? NO_TRANSPORT
+                      }
+                      toTransport={transport[places[index].id] ?? NO_TRANSPORT}
+                      date={dates[index - 1].checkOut}
+                      today={today}
+                    />
+                  )
+                }
+              >
+                {(dragHandle) => (
+                  <StopCard
+                    number={index + 1}
+                    place={places[index]}
+                    nights={stop.nights}
+                    dates={dates[index]}
+                    hotelsHref={hotelsPath(trip, index + 1)}
+                    isFirst={index === 0}
+                    isLast={index === trip.stops.length - 1}
+                    onChangeNights={(delta) =>
+                      onEditStops((stops) =>
+                        changeNights(stops, stop.destinationId, delta),
+                      )
+                    }
+                    onMove={(offset) =>
+                      onEditStops((stops) =>
+                        moveStop(stops, stop.destinationId, offset),
+                      )
+                    }
+                    onRemove={() =>
+                      onEditStops((stops) =>
+                        removeStop(stops, stop.destinationId),
+                      )
+                    }
+                    split={splits[stop.destinationId]}
+                    klook={klook[stop.destinationId]}
+                    chosenIds={stopIds}
+                    onReplace={(replacement) =>
+                      onReplaceStop?.(stop.destinationId, replacement.id)
+                    }
+                    dragHandle={dragHandle}
+                    townInside={townName(stop.destinationId)}
+                  />
+                )}
+              </RouteStop>
+            ))}
+          </ol>
+        </SortableList>
       </div>
 
       <footer
@@ -203,3 +239,32 @@ export function ItineraryPanel({
   );
 }
 
+
+/** One stop on the route, with the leg that leads to it, draggable by its grip. */
+function RouteStop({
+  id,
+  name,
+  canMove,
+  leg,
+  children,
+}: {
+  id: string;
+  name: string;
+  canMove: boolean;
+  leg: ReactNode;
+  children: (dragHandle: ReactNode) => ReactNode;
+}) {
+  const { setNodeRef, style, handle, isDragging } = useSortableRow(id, name);
+  // Legs are for the old order while a stop is dragged: fade them till the drop.
+  const dragging = useDndContext().active !== null;
+  return (
+    <li ref={setNodeRef} style={style} className={isDragging ? DRAGGING : ""}>
+      {leg && (
+        <div className={dragging ? "opacity-30 transition-opacity" : "transition-opacity"}>
+          {leg}
+        </div>
+      )}
+      {children(canMove ? handle : undefined)}
+    </li>
+  );
+}

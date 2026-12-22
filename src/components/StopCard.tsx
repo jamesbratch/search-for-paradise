@@ -4,7 +4,7 @@ import { formatDates, formatNights } from "@/lib/format";
 import { KLOOK_DISCLOSURE, KLOOK_REL, type KlookDestination, klookLink } from "@/lib/klook";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
 import type { RegionPicker } from "@/lib/place-index";
-import { splitNote } from "@/lib/regions";
+import { regionTownNote, splitNote } from "@/lib/regions";
 import type { Place } from "@/lib/types";
 import { CoverageLabel } from "./CoverageLabel";
 import { RegionChoices } from "./RegionChoices";
@@ -24,6 +24,8 @@ export function StopCard({
   chosenIds = [],
   onReplace,
   klook,
+  dragHandle,
+  townInside,
 }: {
   number: number;
   place: Place;
@@ -41,6 +43,10 @@ export function StopCard({
   onReplace?: (place: Place) => void;
   /** The place's Klook destination, if it has one: else the link searches Klook. */
   klook?: KlookDestination;
+  /** The grip for dragging the stop into a new order, when there's more than one. */
+  dragHandle?: ReactNode;
+  /** For "all of Bali": the name of a Bali town that is also a stop. */
+  townInside?: string;
 }) {
   const { name } = place;
   return (
@@ -71,7 +77,22 @@ export function StopCard({
             </Link>
           </div>
         </div>
+        {dragHandle && <div className="-mt-2 -mr-2">{dragHandle}</div>}
       </div>
+      {townInside && (
+        <div className="mt-2 ml-10 flex items-center gap-2 rounded-lg bg-amber-50 py-1 pr-1 pl-3 text-sm text-amber-950">
+          <p className="min-w-0 flex-1">{regionTownNote(townInside, name)}</p>
+          <button
+            type="button"
+            aria-label={`Remove all of ${name}`}
+            disabled={isFirst && isLast}
+            onClick={onRemove}
+            className="h-11 shrink-0 cursor-pointer rounded-md px-3 font-semibold text-red-800 hover:bg-amber-100"
+          >
+            Remove
+          </button>
+        </div>
+      )}
       {split && onReplace && (
         <div className="mt-2 ml-10">
           <RegionChoices

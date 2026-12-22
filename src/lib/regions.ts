@@ -150,3 +150,20 @@ export const splitNote = (name: string) => `${name} is now split: pick where you
 
 /** "Not sure yet: all of Bali" */
 export const allOfLabel = (name: string) => `Not sure yet: all of ${name}`;
+
+/**
+ * For a stop at a whole region ("all of Bali"): the first other stop that is one
+ * of its towns, if the trip has one. Only Bali and Lombok can be stops.
+ */
+export function townInRegionStop(
+  regionId: string,
+  stopIds: string[],
+): string | undefined {
+  const region = byId.get(regionId);
+  if (!region?.addable) return undefined;
+  return stopIds.find((id) => region.optionIds.includes(id));
+}
+
+/** "Gili Trawangan is in Lombok. Remove ‘all of Lombok’?" */
+export const regionTownNote = (town: string, region: string) =>
+  `${town} is in ${region}. Remove ‘all of ${region}’?`;

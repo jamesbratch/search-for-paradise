@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { klookDestinationsFor } from "@/lib/klook-data";
-import { getPlace, regionPicker } from "@/lib/place-index";
+import { getPlace, isKnownPlace, regionPicker } from "@/lib/place-index";
+import { parseTripParams } from "@/lib/trip-url";
 import { pickerQuestion, splitNote } from "@/lib/regions";
+import { ChosenPlaces } from "./ChosenPlaces";
+import { ItineraryPanel } from "./ItineraryPanel";
 import { RegionChoices } from "./RegionChoices";
 import { StopCard } from "./StopCard";
 
@@ -126,5 +129,87 @@ describe("StopCard: things to do", () => {
     expect(html).toContain("Palawan is now split");
     expect(html).not.toContain("Klook");
     expect(html).not.toContain("Affiliate link");
+  });
+});
+
+describe("StopCard: a region and one of its towns", () => {
+  const card = (id: string, townInside?: string) =>
+    renderToStaticMarkup(
+      <StopCard
+        number={1}
+        place={getPlace(id)!}
+        nights={3}
+        dates={{ checkIn: "2027-01-02", checkOut: "2027-01-05" }}
+        hotelsHref="/trip/hotels"
+        isFirst
+        isLast={false}
+        onChangeNights={noop}
+        onMove={noop}
+        onRemove={noop}
+        townInside={townInside}
+      />,
+    );
+
+  it("asks whether to remove all of Lombok when Gili Trawangan is a stop too", () => {
+    const html = card("agoda-16842", "Gili Trawangan");
+    expect(html).toContain("Gili Trawangan is in Lombok. Remove ‘all of Lombok’?");
+    expect(html).toContain('aria-label="Remove all of Lombok"');
+  });
+
+  it("shows no note without a town of the region", () => {
+    const html = card("agoda-16842");
+    expect(html).not.toContain("is in Lombok");
+    expect(html).not.toContain("Remove all of");
+  });
+});
+
+describe("dragging stops into a new order", () => {
+  it("gives each place in 'Your places' a grip handle when there are two or more", () => {
+    const places = ["agoda-16842", "area-ubud", "area-gili-trawangan"].map((id) => getPlace(id)!);
+    const html = renderToStaticMarkup(
+      <ChosenPlaces places={places} onRemove={noop} onMove={noop} />,
+    );
+    expect(html.match(/aria-roledescription="sortable"/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Reorder Gili Trawangan"');
+    expect(html).toContain("⋮⋮");
+    // 44×44px, and a drag on it never scrolls the page.
+    expect(html).toMatch(/class="[^"]*size-11[^"]*touch-none/);
+    expect(html).toContain('aria-describedby="your-places"');
+  });
+
+  it("has no handle for a single place", () => {
+    const html = renderToStaticMarkup(
+      <ChosenPlaces places={[getPlace("area-ubud")!]} onRemove={noop} onMove={noop} />,
+    );
+    expect(html).not.toContain("Reorder");
+  });
+
+  it("gives every stop on the route a handle and keeps the arrows", () => {
+    const trip = parseTripParams(
+      new URLSearchParams(
+        "start=2027-01-02&end=2027-01-12&stops=agoda-16842:3,area-ubud:3,area-gili-trawangan:4&adults=2&currency=USD",
+      ),
+      isKnownPlace,
+    )!;
+    const html = renderToStaticMarkup(
+      <ItineraryPanel
+        trip={trip}
+        places={trip.stops.map((s) => getPlace(s.destinationId)!)}
+        transport={{}}
+        expanded
+        onToggleExpanded={noop}
+        onEditStops={noop}
+        undoStops={null}
+        onSuggestOrder={noop}
+        onCoveredHeightChange={noop}
+      />,
+    );
+    for (const name of ["Lombok", "Ubud", "Gili Trawangan"]) {
+      expect(html).toContain(`aria-label="Reorder ${name}"`);
+      expect(html).toContain(`aria-label="Move ${name} up"`);
+    }
+    // Lombok is a stop and so is Gili Trawangan: the note is on Lombok only.
+    expect(html).toContain("Gili Trawangan is in Lombok. Remove ‘all of Lombok’?");
+    expect(html.match(/ is in /g)).toHaveLength(1);
   });
 });
