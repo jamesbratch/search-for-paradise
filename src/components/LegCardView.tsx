@@ -75,9 +75,10 @@ export function LegCardView({
           target="_blank"
           rel="sponsored noopener noreferrer"
           data-link-source={link.source}
-          className="flex h-11 items-center pr-1 pl-3 text-sm font-semibold text-teal-800 hover:underline"
+          className="flex min-h-11 items-center py-1 pr-1 pl-3 text-sm font-semibold text-teal-800 hover:underline"
         >
           {link.label}
+          {link.note && <span className="ml-1 font-normal text-slate-600">· {link.note}</span>}
           <span aria-hidden="true">&nbsp;↗</span>
           <span className="sr-only">: {route} (opens in a new tab)</span>
         </a>

@@ -38,7 +38,48 @@ export function legGuide(km: number, bothHaveAirports: boolean): LegGuide {
 
 export type LinkSource = "known-slugs" | "search";
 
-export type TwelveGoLink = { href: string; label: string; source: LinkSource };
+export type TwelveGoLink = {
+  href: string;
+  label: string;
+  source: LinkSource;
+  /**
+   * Where 12Go's ticket really starts or ends, when that is not the stop itself,
+   * e.g. "via Gili Trawangan" for the Gili Islands. Null when the stops match.
+   */
+  note: string | null;
+};
+
+/** 12Go's place name from its slug: "gili-trawangan" → "Gili Trawangan". */
+export const placeNameFromSlug = (slug: string) =>
+  slug
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+
+const squash = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^koh?\b/, "ko")
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * 12Go's name for the place a slug stands for, when it is a different place from
+ * our stop: Canggu → "Bali", but not Phu Quoc Island → phu-quoc or Dalat → da-lat.
+ */
+export function slugPlaceIfDifferent(name: string, slug: string | null): string | null {
+  if (!slug) return null;
+  const bracket = /\(([^)]+)\)/.exec(name)?.[1];
+  const variants = [
+    name,
+    name.replace(/\s*\([^)]*\)/, ""),
+    ...(bracket ? [bracket] : []),
+    name.replace(/\s+(island|islands|city|province)$/i, ""),
+  ];
+  const wanted = squash(slug);
+  return variants.some((v) => squash(v) === wanted) ? null : placeNameFromSlug(slug);
+}
 
 /** Adds the travel date to a 12Go link unless it has passed (or `today` is unknown: keep it). */
 export function withTravelDate(href: string, date: string, today: string | null): string {
@@ -58,25 +99,39 @@ export function withTravelDate(href: string, date: string, today: string | null)
 export function twelveGoLink({
   fromSlug,
   toSlug,
+  fromName,
+  toName,
   date,
   today,
 }: {
   fromSlug: string | null;
   toSlug: string | null;
+  /** Our stops' names, to say when 12Go's place is a different one. */
+  fromName: string;
+  toName: string;
   date: string;
   today: string | null;
 }): TwelveGoLink {
+  const fromAs = slugPlaceIfDifferent(fromName, fromSlug);
+  const toAs = slugPlaceIfDifferent(toName, toSlug);
   if (fromSlug && toSlug && fromSlug !== toSlug) {
+    const parts = [fromAs && `from ${fromAs}`, toAs && `via ${toAs}`].filter(Boolean);
     return {
       href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}`, date, today),
       label: "See times & book on 12Go",
       source: "known-slugs",
+      note: parts.length > 0 ? parts.join(", ") : null,
     };
   }
+  const search = { href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}`, source: "search" as const };
+  // Both stops are one place on 12Go (e.g. Canggu and Uluwatu are both Bali).
+  if (fromSlug && fromSlug === toSlug) {
+    return { ...search, label: "Search on 12Go", note: `12Go lists both as ${placeNameFromSlug(fromSlug)}` };
+  }
   return {
-    href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}`,
-    label: "Search on 12Go",
-    source: "search",
+    ...search,
+    label: toAs ? `Search 12Go to ${toAs}` : "Search on 12Go",
+    note: fromAs ? `from ${fromAs}` : null,
   };
 }
 
@@ -121,6 +176,8 @@ export function buildLeg({
     link: twelveGoLink({
       fromSlug: fromTransport.twelveGoSlug,
       toSlug: toTransport.twelveGoSlug,
+      fromName: from.name,
+      toName: to.name,
       date,
       today,
     }),

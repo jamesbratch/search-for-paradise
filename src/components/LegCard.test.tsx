@@ -55,6 +55,20 @@ describe("LegCardView", () => {
     expect(html).toContain('rel="sponsored noopener noreferrer"');
   });
 
+  it("names the place 12Go's ticket goes to when it is not the stop itself", () => {
+    const toGili = render("agoda-16842", "area-gili-islands");
+    expect(toGili).toContain("See times &amp; book on 12Go");
+    expect(toGili).toContain("· via Gili Trawangan");
+    expect(toGili).toContain("/travel/lombok/gili-trawangan");
+
+    // Ubud → Canggu: Canggu is Bali on 12Go.
+    expect(render("area-ubud", "area-canggu")).toContain("· via Bali");
+    // Canggu → Uluwatu: both are Bali on 12Go, so there is no route page.
+    const withinBali = render("area-canggu", "area-uluwatu");
+    expect(withinBali).toContain("Search on 12Go");
+    expect(withinBali).toContain("· 12Go lists both as Bali");
+  });
+
   it("states no times or prices of its own without a timetable", () => {
     const html = render("phuket", "koh-phi-phi");
     expect(html).toContain("Usually ferry, boat, bus or van");

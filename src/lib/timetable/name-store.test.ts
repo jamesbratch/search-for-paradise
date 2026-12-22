@@ -144,6 +144,41 @@ describe("createNameStore", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
+  it("waits 24 hours after a timeout, and gives no slug meanwhile", async () => {
+    let now = TODAY;
+    const fetchFn = vi.fn(async () => {
+      throw new DOMException("too slow", "TimeoutError");
+    });
+    const store = createNameStore({
+      entries: new Map(),
+      fetchFn: fetchFn as unknown as typeof fetch,
+      now: () => now,
+      log: silent,
+    });
+    const koh = place("agoda-17402", "Koh Pha-ngan");
+    await store.ensure(koh);
+    // Not stored as "not found" (that would wait 30 days), and no slug from the untried spelling.
+    expect(store.get(koh.id)).toBeUndefined();
+    expect(store.slugOf(koh.id)).toBeNull();
+    now += 11 * 60 * 1000;
+    expect(store.ensure(koh)).toBeNull(); // an error would be retried by now; a timeout is not
+    now = TODAY + 23 * 60 * 60 * 1000;
+    expect(store.ensure(koh)).toBeNull();
+    now = TODAY + 24 * 60 * 60 * 1000 + 1;
+    expect(store.ensure(koh)).not.toBeNull();
+  });
+
+  it("gives a slug for a corrected spelling only once its lookup worked", async () => {
+    let answer: () => Response = () => new Response("Province 'x' not found", { status: 404 });
+    const fetchFn = vi.fn(async () => answer());
+    const store = createNameStore({ entries: new Map(), fetchFn: fetchFn as unknown as typeof fetch, now: () => TODAY, log: silent });
+    const koh = place("koh", "Koh Pha-ngan");
+    expect(store.slugOf("koh")).toBeNull(); // before any lookup
+    answer = () => new Response(placePage("koh-phangan"));
+    await store.ensure(koh);
+    expect(store.slugOf("koh")).toBe("koh-phangan");
+  });
+
   it("learns slugs from 12Go's route links without replacing fresh entries", () => {
     const store = createNameStore({
       entries: new Map([["a", entry("a", "alpha")]]),
