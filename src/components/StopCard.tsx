@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDates, formatNights } from "@/lib/format";
+import { KLOOK_DISCLOSURE, KLOOK_REL, type KlookDestination, klookLink } from "@/lib/klook";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
 import type { RegionPicker } from "@/lib/place-index";
 import { splitNote } from "@/lib/regions";
@@ -22,6 +23,7 @@ export function StopCard({
   split,
   chosenIds = [],
   onReplace,
+  klook,
 }: {
   number: number;
   place: Place;
@@ -37,6 +39,8 @@ export function StopCard({
   split?: RegionPicker;
   chosenIds?: string[];
   onReplace?: (place: Place) => void;
+  /** The place's Klook destination, if it has one: else the link searches Klook. */
+  klook?: KlookDestination;
 }) {
   const { name } = place;
   return (
@@ -126,6 +130,23 @@ export function StopCard({
           </button>
         </div>
       </div>
+      {/* A region still to be split has no things to do of its own: its towns do. */}
+      {!split && (
+        <div className="ml-10">
+          <a
+            href={klookLink(name, klook).href}
+            target="_blank"
+            rel={KLOOK_REL}
+            className="-ml-2 flex min-h-11 items-center px-2 text-sm font-semibold text-teal-800"
+          >
+            <span>
+              Things to do in {klook?.linkName ?? name} on Klook<span aria-hidden="true">&nbsp;›</span>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </span>
+          </a>
+          <p className="-mt-1.5 text-[11px] leading-4 text-slate-600">{KLOOK_DISCLOSURE}</p>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TripPlanner } from "@/components/TripPlanner";
 import { fullGuidePlaces } from "@/lib/destinations";
+import { klookDestinationsFor } from "@/lib/klook-data";
 import { getPlace, isKnownPlace, type RegionPicker, regionPicker } from "@/lib/place-index";
 import { isPickerOnly } from "@/lib/regions";
 import { transportForPlaces } from "@/lib/transport";
@@ -42,12 +43,14 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
     ids.filter(isPickerOnly).map((id) => [id, regionPicker(id)!]),
   );
   const optionIds = Object.values(splits).flatMap((s) => s.options.map((p) => p.id));
+  // Stops added on this page are full guides or a split region's towns.
+  const placeIds = [...ids, ...optionIds, ...fullGuidePlaces.map((p) => p.id)];
   return (
     <TripPlanner
       tripPlaces={ids.map((id) => getPlace(id)!)}
       splits={splits}
-      // Stops added on this page are full guides or a split region's towns.
-      transport={transportForPlaces([...ids, ...optionIds, ...fullGuidePlaces.map((p) => p.id)])}
+      transport={transportForPlaces(placeIds)}
+      klook={klookDestinationsFor(placeIds)}
     />
   );
 }
