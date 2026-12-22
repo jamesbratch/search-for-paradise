@@ -161,6 +161,19 @@ The rules are in `src/lib/legs.ts`.
   `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
   links.
 
+## Things to do (Klook)
+
+Each stop card links "Things to do in <place> on Klook", with our affiliate id
+`aid=111906` on every link (always `www.klook.com`, never `s.klook.com`), in a new tab
+with `rel="sponsored noopener noreferrer"` and the line "Affiliate link: we may earn a
+commission at no extra cost to you." A place listed in `data/klook-destinations.json`
+goes to its destination page (`/destination/c7-phuket/1-things-to-do/` for a Klook city,
+`p…` for a Klook place); any other goes to Klook's search for its name. The ids come
+from klook.com addresses found by web search (each entry keeps its `sourceUrl`) and are
+never guessed. Gili Trawangan, Meno and Air share the Gili Islands page, and their link
+says so ("Things to do in the Gili Islands on Klook"). A region still to be split (an older link with Palawan) has no row. Links
+only: the app loads no Klook widget or script and stores no Klook content.
+
 ## AI route suggestions
 
 Searching for a country ("thai", "philippines") offers "Get suggestions for …". The

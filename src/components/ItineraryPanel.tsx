@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
+import type { KlookDestination } from "@/lib/klook";
 import { NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
 import type { RegionPicker } from "@/lib/place-index";
 import {
@@ -28,6 +29,7 @@ export function ItineraryPanel({
   trip,
   places,
   transport,
+  klook = {},
   splits = {},
   onReplaceStop,
   expanded,
@@ -42,6 +44,8 @@ export function ItineraryPanel({
   places: Place[];
   /** Airport and 12Go slug by place id; places without either are missing. */
   transport: Record<string, PlaceTransport>;
+  /** Klook destinations by place id; places without one get Klook's search. */
+  klook?: Record<string, KlookDestination>;
   /** Stops at regions since split up, with the towns to choose from. */
   splits?: Record<string, RegionPicker>;
   onReplaceStop?: (id: string, replacementId: string) => void;
@@ -167,6 +171,7 @@ export function ItineraryPanel({
                 onEditStops((stops) => removeStop(stops, stop.destinationId))
               }
               split={splits[stop.destinationId]}
+              klook={klook[stop.destinationId]}
               chosenIds={trip.stops.map((s) => s.destinationId)}
               onReplace={(replacement) =>
                 onReplaceStop?.(stop.destinationId, replacement.id)

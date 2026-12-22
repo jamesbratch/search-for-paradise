@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
+import type { KlookDestination } from "@/lib/klook";
 import { addStop, replaceStop } from "@/lib/trip-logic";
 import { parseTripParams, serializeTrip } from "@/lib/trip-url";
 import type { PlaceTransport } from "@/lib/legs";
@@ -28,11 +29,14 @@ export function TripPlanner({
   tripPlaces,
   splits = {},
   transport,
+  klook = {},
 }: {
   tripPlaces: Place[];
   /** Stops at regions since split up, by place id, with the towns to choose from. */
   splits?: Record<string, RegionPicker>;
   transport: Record<string, PlaceTransport>;
+  /** Klook destinations by place id, for the same places. */
+  klook?: Record<string, KlookDestination>;
 }) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
@@ -111,6 +115,7 @@ export function TripPlanner({
         trip={trip}
         places={places}
         transport={transport}
+        klook={klook}
         splits={splits}
         onReplaceStop={handleReplace}
         expanded={expanded}
