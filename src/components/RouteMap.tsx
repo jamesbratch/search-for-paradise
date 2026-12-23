@@ -6,11 +6,16 @@ import {
   type Map as MapLibreMap,
   Marker,
 } from "maplibre-gl";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef, useSyncExternalStore } from "react";
 import { createMap } from "@/lib/create-map";
 import { fullGuidePlaces } from "@/lib/destinations";
+import { distanceKm } from "@/lib/geo";
+import { legGuide, type PlaceTransport } from "@/lib/legs";
+import { TROPICAL } from "@/lib/map-style";
+import { arcMiddle, legMode, tripArcs } from "@/lib/route-arcs";
 import type { Place } from "@/lib/types";
-import { createAddPin, createStopPin } from "./map-pins";
+import { legKey, loadedLegInfo, noLegInfoOnServer, subscribeLegInfo } from "./leg-info";
+import { createAddPin, createModeIcon, createStopPin } from "./map-pins";
 
 const ROUTE_ID = "route-order";
 
@@ -34,20 +39,12 @@ const zoomLevel = (zoom: number) => {
 
 const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
 
-const routeLine = (stops: Place[]) => ({
-  type: "Feature" as const,
-  properties: {},
-  geometry: {
-    type: "LineString" as const,
-    coordinates: stops.map(position),
-  },
-});
-
 export default function RouteMap({
   stops,
   coveredHeight,
   showNames,
   onAdd,
+  transport,
 }: {
   /** The trip's places, in order. */
   stops: Place[];
@@ -56,11 +53,18 @@ export default function RouteMap({
   showNames: boolean;
   /** Without it, the map shows only the route, with no pins to add places. */
   onAdd?: (placeId: string) => void;
+  /**
+   * Airports and 12Go slugs by place id. With it, each leg's middle shows how it is
+   * usually travelled, as far as we know (see legMode).
+   */
+  transport?: Record<string, PlaceTransport>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const stopsRef = useRef(stops);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  // Timetables the leg cards have loaded; the map never asks 12Go itself.
+  const legInfo = useSyncExternalStore(subscribeLegInfo, loadedLegInfo, noLegInfoOnServer);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -74,16 +78,24 @@ export default function RouteMap({
     map.on("style.load", () => {
       map.addSource(ROUTE_ID, {
         type: "geojson",
-        data: routeLine(stopsRef.current),
+        data: tripArcs(stopsRef.current),
+      });
+      map.addLayer({
+        id: `${ROUTE_ID}-casing`,
+        type: "line",
+        source: ROUTE_ID,
+        layout: { "line-cap": "round" },
+        paint: { "line-color": TROPICAL.routeCasing, "line-width": 7 },
       });
       map.addLayer({
         id: ROUTE_ID,
         type: "line",
         source: ROUTE_ID,
+        layout: { "line-cap": "round" },
         paint: {
-          "line-color": "#0f766e",
-          "line-width": 2.5,
-          "line-dasharray": [2, 2],
+          "line-color": TROPICAL.route,
+          "line-width": 3.5,
+          "line-dasharray": [2, 1.5],
         },
       });
     });
@@ -100,7 +112,7 @@ export default function RouteMap({
 
     // Before the style has loaded there is no source yet; it starts from this ref.
     stopsRef.current = stops;
-    map.getSource<GeoJSONSource>(ROUTE_ID)?.setData(routeLine(stops));
+    map.getSource<GeoJSONSource>(ROUTE_ID)?.setData(tripArcs(stops));
 
     const addMarker = (place: Place, element: HTMLElement) =>
       new Marker({ element }).setLngLat(position(place)).addTo(map);
@@ -117,6 +129,27 @@ export default function RouteMap({
     ];
     return () => markers.forEach((marker) => marker.remove());
   }, [stops, onAdd]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !transport) return;
+    const markers = stops.slice(1).map((to, i) => {
+      const from = stops[i];
+      const airports = {
+        from: transport[from.id]?.airport?.iata ?? null,
+        to: transport[to.id]?.airport?.iata ?? null,
+      };
+      const mode = legMode({
+        guide: legGuide(Math.round(distanceKm(from, to)), !!airports.from && !!airports.to),
+        airports,
+        timetable: legInfo.get(legKey(from.id, to.id))?.timetable ?? null,
+      });
+      return new Marker({ element: createModeIcon(mode) })
+        .setLngLat(arcMiddle(from, to))
+        .addTo(map);
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [stops, transport, legInfo]);
 
   // Changes only when a stop is added or removed, so that changing nights or the
   // order never moves the map.
@@ -148,7 +181,10 @@ export default function RouteMap({
       className="route-map group/map h-full w-full"
     >
       <div ref={containerRef} className="h-full w-full" />
-      <p className="pointer-events-none absolute bottom-[calc(var(--covered-height)+1.75rem)] left-2 z-10 rounded bg-white/90 px-2 py-1 text-xs text-slate-800 shadow-sm">
+      <p
+        className="pointer-events-none absolute bottom-[calc(var(--covered-height)+1.75rem)] left-2 z-10 rounded px-2 py-1 text-xs font-medium shadow-sm"
+        style={{ background: TROPICAL.pinLabelBg, color: TROPICAL.pinLabelText }}
+      >
         Route order, not a travel path
       </p>
     </div>

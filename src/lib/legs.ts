@@ -36,6 +36,21 @@ export function legGuide(km: number, bothHaveAirports: boolean): LegGuide {
   return bothHaveAirports ? "flight" : "long";
 }
 
+/**
+ * "Bohol-Panglao International Airport" → "Bohol-Panglao", "Clark International
+ * Airport / Clark Air Base" → "Clark": the name without the military half or "Airport".
+ */
+export const shortAirportName = (name: string) =>
+  name
+    .replace(/\s*\/.*$/, "")
+    .replace(/\s+(International\s+)?(Airport|Airfield|Aerodrome)$/i, "")
+    .trim();
+
+/** The flight line's wording. We know the nearest airports, never whether a route flies. */
+export const flightAirportsText = (from: Airport, to: Airport) =>
+  `Nearest airports: ${shortAirportName(from.name)} (${from.iata}) and ${shortAirportName(to.name)} (${to.iata})`;
+export const FLIGHT_NOTE = "Direct flights may not exist; check routes on 12Go.";
+
 export type LinkSource = "known-slugs" | "search";
 
 export type TwelveGoLink = { href: string; label: string; source: LinkSource };

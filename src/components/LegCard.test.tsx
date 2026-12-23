@@ -36,14 +36,23 @@ describe("LegCardView", () => {
     const html = render("agoda-1622", "area-el-nido");
     expect(html).toContain("Usually by flight");
     expect(html).toContain("(rough guide)");
-    expect(html).toContain("MNL → ENI");
-    expect(html).toContain("Ninoy Aquino International Airport");
+    expect(html).toContain("Nearest airports: Ninoy Aquino (MNL) and El Nido (ENI)");
+    expect(html).toContain("Direct flights may not exist; check routes on 12Go.");
     expect(html).toContain("See times &amp; book on 12Go");
     expect(html).toContain(
       'href="https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&amp;z=17995494"',
     );
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="sponsored noopener noreferrer"');
+  });
+
+  it("names the nearest airports without implying a route between them", () => {
+    const html = render("area-el-nido", "area-panglao");
+    expect(html).toContain("✈ </span>Nearest airports: El Nido (ENI) and Bohol-Panglao (TAG)");
+    expect(html).toMatch(/<p class="text-slate-600">Direct flights may not exist; check routes on 12Go\.<\/p>/);
+    expect(html).not.toContain("→");
+    expect(html).not.toContain("ENI to TAG");
+    expect(html).not.toContain("Airport to");
   });
 
   it("shows distance and rough guide only when 12Go knows neither place", () => {

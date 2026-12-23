@@ -133,6 +133,7 @@ export function TripPlanner({
             // Names collide in the small strip of map above an open sheet.
             showNames={coveredHeight === 0 || !expanded}
             onAdd={handleAdd}
+            transport={transport}
           />
         )}
       </div>
