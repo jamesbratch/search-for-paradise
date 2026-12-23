@@ -6,6 +6,13 @@
 //   npm run build:12go-names -- --traveller  only the traveller places (full guides, areas
 //                                            and src/data/traveller-places.json), never-tried first
 //   npm run build:12go-names -- --seeds-only adds the known seeds to the file, no requests
+//   npm run build:12go-names -- --harvest    for each place with a confirmed slug (hubs
+//                                            first), reads its page of all routes once and
+//                                            learns the destinations that are our places
+//   npm run build:12go-names -- --harvest --dry-run --cache=DIR
+//                                            the same from pages saved in DIR only
+//                                            ({CC}-{Name}.html), no requests, nothing saved
+//   (--cache=DIR on a real harvest also saves each page there, for later dry runs)
 //
 // Gentle: one request at a time with a 30-second pause between them, at most 3 names
 // per place. It stops at the first 403, 429 or bot check, and after 3 errors or
@@ -13,9 +20,19 @@
 // every place, so a stopped run carries on where it left off. Entries over 30 days old
 // are checked again, except those marked "reviewed" (checked by hand).
 
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { lookUpPlace, nameCandidates, SEEDS } from "../src/lib/timetable/names.mjs";
+import {
+  fetchPlacePage,
+  HARVEST_HUBS,
+  harvestMatches,
+  isOwnSlug,
+  lookUpPlace,
+  nameCandidates,
+  sameName,
+  SEEDS,
+} from "../src/lib/timetable/names.mjs";
 
 export const PAUSE_MS = 30_000;
 export const MAX_AGE_DAYS = 30;
@@ -171,6 +188,171 @@ export async function resolveAll({
   return { counts, blocked: null, tooManyErrors: false };
 }
 
+/** @type {(source: { countryCode: string; timetableName: string }, html: string) => Promise<void>} */
+const ignorePage = async () => {};
+
+/** A hub's page of routes is bigger than most: allow it longer than a lookup. */
+export const HARVEST_TIMEOUT_MS = 240_000;
+
+/**
+ * The places to harvest from: every place with a confirmed slug and Timetable Service
+ * name, the hubs first (in HARVEST_HUBS order), then the rest by id; each page once.
+ */
+export function harvestSources(byId, places) {
+  const placeById = new Map(places.map((p) => [p.id, p]));
+  const confirmed = [...byId.values()]
+    .filter((e) => e.status === "ok" && e.slug && e.timetableName && placeById.has(e.placeId))
+    .map((e) => ({ ...placeById.get(e.placeId), slug: e.slug, timetableName: e.timetableName }));
+  const hubRank = (source) => {
+    const index = HARVEST_HUBS.findIndex((hub) => sameName(hub, source.name) || isOwnSlug(hub, source.slug));
+    return index === -1 ? HARVEST_HUBS.length : index;
+  };
+  const ordered = confirmed.toSorted((a, b) => hubRank(a) - hubRank(b) || a.id.localeCompare(b.id));
+  const seen = new Set();
+  return ordered
+    .filter((source) => {
+      const key = `${source.countryCode}/${source.slug}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((source) => ({ ...source, hub: hubRank(source) < HARVEST_HUBS.length }));
+}
+
+/** The cached page's file name: "TH-Koh-Samui.html". */
+export const cacheFile = (dir, source) => path.join(dir, `${source.countryCode}-${source.timetableName}.html`);
+
+/**
+ * Reads each source's page of routes (fetched, or from `readCached` in a dry run) and
+ * learns the destinations that are our places: only when the route link's slug is the
+ * place's own (see harvestMatches). Never replaces a reviewed entry or a fresh
+ * confirmed slug. Gentle: 30 s between requests, stops at the first block and after 3
+ * errors in a row; `onSave` after every page.
+ */
+export async function harvestAll({
+  sources,
+  byId,
+  places,
+  now = Date.now,
+  fetchFn = fetch,
+  pause = (ms) => new Promise((r) => setTimeout(r, ms)),
+  readCached = /** @type {null | ((source: { countryCode: string; timetableName: string }) => Promise<string | null>)} */ (null),
+  onPage = ignorePage,
+  onSave = async () => {},
+  log = console.log,
+}) {
+  const today = new Date(now()).toISOString().slice(0, 10);
+  const perHub = [];
+  let requests = 0;
+  let errorsInARow = 0;
+  for (const [index, source] of sources.entries()) {
+    const label = `${index + 1}/${sources.length} ${source.name} (${source.countryCode}/${source.timetableName})`;
+    let html;
+    if (readCached) {
+      html = await readCached(source);
+      if (html === null) {
+        if (source.hub) log(`${label}: no cached page`);
+        continue;
+      }
+    } else {
+      if (requests > 0) await pause(PAUSE_MS);
+      requests++;
+      const started = now();
+      const page = await fetchPlacePage({
+        countryCode: source.countryCode,
+        name: source.timetableName,
+        fetchFn,
+        timeoutMs: HARVEST_TIMEOUT_MS,
+      });
+      const seconds = Math.round((now() - started) / 1000);
+      if (page.status === "blocked") {
+        log(`${label}: BLOCKED (${page.reason}). Stopping.`);
+        return { perHub, requests, blocked: page.reason, tooManyErrors: false };
+      }
+      if (page.status !== "ok") {
+        errorsInARow++;
+        log(`${label}: ${page.status === "error" ? `error (${describeError(page)})` : "not found"} after ${seconds}s`);
+        if (page.status === "error" && errorsInARow >= MAX_ERRORS_IN_A_ROW) {
+          log(`${errorsInARow} errors in a row. Stopping: 12Go is struggling, try again later.`);
+          return { perHub, requests, blocked: null, tooManyErrors: true };
+        }
+        if (page.status !== "error") errorsInARow = 0;
+        continue;
+      }
+      errorsInARow = 0;
+      html = page.html;
+      await onPage(source, html);
+    }
+    const { pageIsHub, routes, matches, ambiguous } = harvestMatches({ hub: source, html, places });
+    if (!pageIsHub) {
+      log(`${label}: the page's routes start from another place; skipped`);
+      continue;
+    }
+    const learned = [];
+    let known = 0;
+    for (const match of matches) {
+      const current = byId.get(match.placeId);
+      if (current?.source === "reviewed") continue;
+      if (current?.status === "ok" && current.slug && isFresh(current, now())) {
+        known++;
+        continue;
+      }
+      byId.set(match.placeId, { ...match, verifiedAt: today, status: "ok", source: "timetable" });
+      learned.push(match);
+    }
+    perHub.push({ source, routes, learned, known, ambiguous });
+    if (learned.length) await onSave(byId);
+    log(
+      `${label}: ${routes} routes; learned ${learned.length}` +
+        (learned.length ? ` (${learned.map((m) => `${m.placeId}→${m.slug}`).join(", ")})` : "") +
+        `; already known ${known}` +
+        (ambiguous.length ? `; skipped, two places of that name: ${ambiguous.join(", ")}` : ""),
+    );
+  }
+  return { perHub, requests, blocked: null, tooManyErrors: false };
+}
+
+async function harvest(args, data, byId, learned) {
+  const cacheDir = args.map((a) => /^--cache=(.+)$/.exec(a)?.[1]).find(Boolean) ?? null;
+  const dryRun = args.includes("--dry-run");
+  if (dryRun && !cacheDir) {
+    console.log("--dry-run reads saved pages only: give --cache=DIR.");
+    process.exitCode = 1;
+    return;
+  }
+  const places = placesToResolve(data);
+  // Slugs the app confirmed while running are sources too (not written back here).
+  const sourcesById = new Map(byId);
+  for (const entry of learned) if (!sourcesById.get(entry.placeId)?.slug) sourcesById.set(entry.placeId, entry);
+  const sources = harvestSources(sourcesById, places);
+  const hubs = sources.filter((s) => s.hub).length;
+  const missingHubs = HARVEST_HUBS.filter((hub) => !sources.some((s) => s.hub && (sameName(hub, s.name) || isOwnSlug(hub, s.slug))));
+  console.log(`${sources.length} places with a confirmed slug (${hubs} hubs first)${dryRun ? ", dry run from saved pages" : ""}.`);
+  if (missingHubs.length) console.log(`Hubs with no confirmed slug yet, so not harvested: ${missingHubs.join(", ")}`);
+  const result = await harvestAll({
+    sources,
+    byId,
+    places,
+    readCached: dryRun ? (source) => readFile(cacheFile(cacheDir, source), "utf8").catch(() => null) : null,
+    onPage: cacheDir && !dryRun
+      ? async (source, html) => {
+          await mkdir(cacheDir, { recursive: true });
+          await writeFile(cacheFile(cacheDir, source), html);
+        }
+      : async () => {},
+    onSave: dryRun ? async () => {} : save,
+  });
+  const total = result.perHub.reduce((n, h) => n + h.learned.length, 0);
+  console.log(`\nLearned ${total} names from ${result.perHub.length} pages; ${result.requests} requests to 12Go.`);
+  if (result.blocked) {
+    console.log(`Stopped: 12Go blocked the requests (${result.blocked}). Run again later to carry on.`);
+    process.exitCode = 2;
+  } else if (result.tooManyErrors) {
+    console.log(`Stopped after ${MAX_ERRORS_IN_A_ROW} errors in a row. Run again later to carry on.`);
+    process.exitCode = 3;
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const first = Number(args.map((a) => /^--first=(\d+)$/.exec(a)?.[1]).find(Boolean) ?? Infinity);
@@ -184,6 +366,11 @@ async function main() {
   // Slugs the app confirmed while running count as checked, so they aren't asked again.
   const learned = await readFile(LEARNED, "utf8").then(JSON.parse, () => []);
   const learnedFresh = new Set(learned.filter((e) => isFresh(e, Date.now())).map((e) => e.placeId));
+
+  if (args.includes("--harvest")) {
+    await harvest(args, data, byId, learned);
+    return;
+  }
 
   let places = placesToResolve(data, first);
   if (args.includes("--traveller")) {

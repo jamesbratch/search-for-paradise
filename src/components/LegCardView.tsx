@@ -20,8 +20,12 @@ export const TYPICAL_LABEL = "Typical prices from 12Go · not live";
 
 /** 12Go's timetable couldn't be had (blocked, timeout, error): never left unsaid. */
 export const TIMETABLE_UNAVAILABLE = "Typical times unavailable right now: check 12Go for live times.";
-/** 12Go has no typical timetable for the leg (or the service can't cover it). */
+/** Both ends have 12Go slugs and 12Go has no typical timetable for the leg. */
 export const TIMETABLE_NONE = "No typical times for this leg: check 12Go for options.";
+
+/** One or both ends have no 12Go slug yet, so we can't say whether 12Go runs the leg. */
+export const notMatchedText = (places: { name: string }[]) =>
+  `We haven't matched ${places.map((p) => p.name).join(" and ")} to 12Go yet: search this leg below.`;
 
 /** Why a loaded leg has no timetable. */
 export type TimetableGap = "unavailable" | "none";
@@ -80,8 +84,10 @@ export function LegCardView({
           {TIMETABLE_UNAVAILABLE}
         </p>
       )}
-      {!checking && !summary && gap === "none" && link && (
-        <p className="mt-0.5 text-slate-600">{TIMETABLE_NONE}</p>
+      {!checking && !summary && gap === "none" && (
+        <p className="mt-0.5 text-slate-600">
+          {leg.unmatched.length === 0 ? TIMETABLE_NONE : notMatchedText(leg.unmatched)}
+        </p>
       )}
       {!checking && !summary && gap !== null && <TwelveGoSearch from={from.name} to={to.name} date={leg.date} />}
       {summary && (

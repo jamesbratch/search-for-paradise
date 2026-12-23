@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { describeError, isFresh, PAUSE_MS, placesToResolve, resolveAll, travellerPlacesToResolve, withSeeds } from "./build-12go-names.mjs";
+import {
+  describeError,
+  harvestAll,
+  harvestSources,
+  isFresh,
+  PAUSE_MS,
+  placesToResolve,
+  resolveAll,
+  travellerPlacesToResolve,
+  withSeeds,
+} from "./build-12go-names.mjs";
 
 const TODAY = Date.parse("2026-12-21T12:00:00Z");
 
@@ -185,5 +195,154 @@ describe("resolveAll", () => {
   it("never looks up a reviewed entry again", () => {
     expect(isFresh({ verifiedAt: "2025-01-01", source: "reviewed" }, TODAY)).toBe(true);
     expect(isFresh({ verifiedAt: "2025-01-01", source: "seed" }, TODAY)).toBe(false);
+  });
+});
+
+/** A page of all routes from `from`, with 12Go's names in each header link. */
+const routesPage = (from: [string, string], tos: [string, string][]) =>
+  tos
+    .map(
+      ([slug, name]) => `<div class="one2go-route-container"><div class="one2go-route-header">
+  <a target="_blank" href="https://12go.asia/en/travel/${from[0]}/${slug}?z=17995494&curr=USD">${from[1]} - ${name}</a>
+  <a class="one2go-buy-button" target="_blank" href="https://12go.asia/en/travel/${from[0]}/${slug}?z=17995494&curr=USD">More info / Tickets</a>
+</div></div>`,
+    )
+    .join("\n");
+
+describe("--harvest", () => {
+  const places = [
+    { id: "samui", name: "Koh Samui", countryCode: "TH" },
+    { id: "phangan", name: "Koh Pha-ngan", countryCode: "TH" },
+    { id: "tao", name: "Ko Tao", countryCode: "TH" },
+    { id: "jum", name: "Koh Jum / Koh Pu (Krabi)", countryCode: "TH" },
+    { id: "lanta", name: "Koh Lanta", countryCode: "TH" },
+    { id: "bangkok", name: "Bangkok", countryCode: "TH" },
+    { id: "reviewed", name: "Surat Thani", countryCode: "TH" },
+  ];
+  type Entry = {
+    placeId: string;
+    timetableName: string | null;
+    slug: string | null;
+    verifiedAt: string;
+    status: "ok" | "not_found";
+    source?: string;
+  };
+  const entry = (placeId: string, timetableName: string | null, slug: string | null, extra: Partial<Entry> = {}): Entry => ({
+    placeId,
+    timetableName,
+    slug,
+    verifiedAt: "2026-12-21",
+    status: "ok",
+    ...extra,
+  });
+  const SAMUI_PAGE = routesPage(["koh-samui", "Koh Samui"], [
+    ["koh-phangan", "Koh Phangan"],
+    ["koh-tao", "Koh Tao"],
+    ["krabi", "Krabi"],
+    ["bangkok", "Bangkok"],
+    ["surat-thani", "Surat Thani"],
+    ["nowhere", "Nowhere"],
+  ]);
+
+  it("orders hubs first, then the rest, each page once", () => {
+    const byId = new Map([
+      ["lanta", entry("lanta", "Koh-Lanta", "koh-lanta")],
+      ["samui", entry("samui", "Koh-Samui", "koh-samui")],
+      ["bangkok", entry("bangkok", "Bangkok", "bangkok")],
+      ["tao", entry("tao", null, null, { status: "not_found" })],
+    ]);
+    expect(harvestSources(byId, places).map((s) => [s.id, s.hub])).toEqual([
+      ["bangkok", true],
+      ["samui", true],
+      ["lanta", false],
+    ]);
+  });
+
+  it("learns destinations the route link confirms, never a bracket's province, a reviewed entry or a fresh slug", async () => {
+    const byId = new Map<string, Entry>([
+      ["samui", entry("samui", "Koh-Samui", "koh-samui")],
+      ["bangkok", entry("bangkok", "Bangkok", "bangkok", { verifiedAt: "2026-12-20" })],
+      ["tao", entry("tao", null, null, { status: "not_found" })],
+      ["reviewed", entry("reviewed", "Surat-Thani", null, { source: "reviewed" })],
+    ]);
+    const { fetchFn, urls } = fakeService({ "Koh-Samui": () => new Response(SAMUI_PAGE) });
+    const pause = vi.fn(async () => {});
+    const onSave = vi.fn(async () => {});
+    const result = await harvestAll({
+      sources: harvestSources(new Map([["samui", byId.get("samui")!]]), places),
+      byId,
+      places,
+      fetchFn,
+      pause,
+      onSave,
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(urls).toEqual(["https://12go.asia/en/timetable/TH/Koh-Samui?embedded&css=yes&z=17995494&lang=en&currency=USD"]);
+    expect(result.perHub[0]).toMatchObject({ routes: 6, known: 1 });
+    expect(result.perHub[0].learned.map((m: { placeId: string }) => m.placeId).sort()).toEqual(["phangan", "tao"]);
+    expect(byId.get("phangan")).toEqual({
+      placeId: "phangan",
+      timetableName: "Koh-Phangan",
+      slug: "koh-phangan",
+      verifiedAt: "2026-12-21",
+      status: "ok",
+      source: "timetable",
+    });
+    // "not found" is replaced: the route link shows 12Go has it.
+    expect(byId.get("tao")).toMatchObject({ slug: "koh-tao", timetableName: "Koh-Tao", status: "ok" });
+    expect(byId.has("jum")).toBe(false);
+    expect(byId.get("reviewed")).toMatchObject({ slug: null, source: "reviewed" });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  it("pauses 30 s between pages, stops at a block and saves nothing more", async () => {
+    const byId = new Map<string, Entry>([
+      ["bangkok", entry("bangkok", "Bangkok", "bangkok")],
+      ["samui", entry("samui", "Koh-Samui", "koh-samui")],
+      ["lanta", entry("lanta", "Koh-Lanta", "koh-lanta")],
+    ]);
+    const { fetchFn, urls } = fakeService({
+      Bangkok: () => new Response(routesPage(["bangkok", "Bangkok"], [["koh-samui", "Koh Samui"]])),
+      "Koh-Samui": () => new Response("Forbidden", { status: 403 }),
+    });
+    const pause = vi.fn(async () => {});
+    const result = await harvestAll({ sources: harvestSources(byId, places), byId, places, fetchFn, pause, now: () => TODAY, log: quiet });
+    expect(result.blocked).toBe("HTTP 403");
+    expect(urls).toHaveLength(2);
+    expect(pause).toHaveBeenCalledWith(PAUSE_MS);
+    expect(PAUSE_MS).toBe(30_000);
+  });
+
+  it("dry run: reads saved pages only, no requests", async () => {
+    const byId = new Map<string, Entry>([["samui", entry("samui", "Koh-Samui", "koh-samui")]]);
+    const fetchFn = vi.fn();
+    const result = await harvestAll({
+      sources: harvestSources(byId, places),
+      byId,
+      places,
+      fetchFn: fetchFn as unknown as typeof fetch,
+      readCached: async () => SAMUI_PAGE,
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(result.requests).toBe(0);
+    expect(result.perHub[0].learned.map((m: { placeId: string }) => m.placeId).sort()).toEqual(["bangkok", "phangan", "reviewed", "tao"]);
+  });
+
+  it("skips a page whose routes start from another place", async () => {
+    const byId = new Map<string, Entry>([["samui", entry("samui", "Koh-Samui", "koh-samui")]]);
+    const result = await harvestAll({
+      sources: harvestSources(byId, places),
+      byId,
+      places,
+      readCached: async () => routesPage(["surat-thani", "Surat Thani"], [["koh-phangan", "Koh Phangan"]]),
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(result.perHub).toEqual([]);
+    expect(byId.has("phangan")).toBe(false);
   });
 });

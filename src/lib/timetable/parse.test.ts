@@ -27,6 +27,20 @@ describe("parseTimetable", () => {
     expect(parseTimetable(SAMPLE, { fromSlugs: ["bad-link-port"], toSlugs: ["palm-island"] })).toBeNull();
   });
 
+  it("finds the wanted route anywhere on the page, by slug or by a spelling test", async () => {
+    const { timetablePage } = await import("./fixtures/page");
+    const many = ["a", "b", "c", "d", "e", "f", "g"].map((to) => timetablePage("koh-samui", `koh-${to}`)).join("");
+    const page = many + timetablePage("koh-samui", "koh-phangan");
+    const found = parseTimetable(page, {
+      fromSlugs: ["koh-samui"],
+      toSlugs: ["koh-pha-ngan"],
+      toMatches: (slug) => slug === "koh-phangan",
+    })!;
+    expect(found.routes[0].link).toContain("/travel/koh-samui/koh-phangan");
+    expect(found.routes).toHaveLength(5);
+    expect(parseTimetable(page, { fromSlugs: ["koh-samui"], toSlugs: ["koh-pha-ngan"] })).toBeNull();
+  });
+
   it("reads types, prices, durations and departures by class", () => {
     const [ferry, flight, taxi] = timetable.routes[0].rows;
     expect(ferry).toEqual({

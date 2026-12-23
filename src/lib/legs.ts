@@ -123,6 +123,8 @@ export type Leg = {
   flight: { from: Airport; to: Airport } | null;
   /** Null when 12Go knows neither place: the card shows the rough guide only. */
   link: TwelveGoLink | null;
+  /** The ends we have no confirmed 12Go slug for yet. */
+  unmatched: Place[];
 };
 
 export function buildLeg({
@@ -151,6 +153,10 @@ export function buildLeg({
     km,
     guide,
     flight: guide === "flight" && a && b && a.iata !== b.iata ? { from: a, to: b } : null,
+    unmatched: [
+      ...(fromTransport.twelveGoSlug ? [] : [from]),
+      ...(toTransport.twelveGoSlug ? [] : [to]),
+    ],
     link: twelveGoLink({
       fromSlug: fromTransport.twelveGoSlug,
       toSlug: toTransport.twelveGoSlug,

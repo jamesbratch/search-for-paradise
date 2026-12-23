@@ -5,7 +5,7 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { LegCardView, TIMETABLE_NONE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
+import { LegCardView, notMatchedText, TIMETABLE_NONE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
   new URL("../lib/timetable/fixtures/timetable-sample.html", import.meta.url),
@@ -64,6 +64,44 @@ describe("LegCardView", () => {
     const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lanta", "krabi-ao-nang")} gap="none" />);
     expect(html).toContain(TIMETABLE_NONE);
     expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
+  });
+
+  it("says 'no typical times' only when 12Go knows both ends", () => {
+    const both = buildLeg({
+      from: getPlace("koh-lanta")!,
+      to: getPlace("krabi-ao-nang")!,
+      fromTransport: { airport: null, twelveGoSlug: "koh-lanta" },
+      toTransport: { airport: null, twelveGoSlug: "ao-nang" },
+      date: "2027-01-05",
+      today: null,
+    });
+    expect(both.unmatched).toEqual([]);
+    const html = renderToStaticMarkup(<LegCardView leg={both} gap="none" />);
+    expect(html).toContain(TIMETABLE_NONE);
+    expect(html).not.toContain("haven&#x27;t matched");
+  });
+
+  it("says which place isn't matched to 12Go yet, never 'no typical times'", () => {
+    const samui = getPlace("agoda-17198")!;
+    const phangan = getPlace("agoda-17402")!;
+    const oneEnd = buildLeg({
+      from: samui,
+      to: phangan,
+      fromTransport: { airport: null, twelveGoSlug: "koh-samui" },
+      toTransport: NO_TRANSPORT,
+      date: "2027-01-05",
+      today: null,
+    });
+    expect(notMatchedText(oneEnd.unmatched)).toBe(`We haven't matched ${phangan.name} to 12Go yet: search this leg below.`);
+    const html = renderToStaticMarkup(<LegCardView leg={oneEnd} gap="none" />);
+    expect(html).toContain(`We haven&#x27;t matched ${phangan.name} to 12Go yet: search this leg below.`);
+    expect(html).not.toContain(TIMETABLE_NONE);
+    expect(html).toContain("Search this leg on 12Go");
+
+    const neither = buildLeg({ from: samui, to: phangan, fromTransport: NO_TRANSPORT, toTransport: NO_TRANSPORT, date: "2027-01-05", today: null });
+    expect(renderToStaticMarkup(<LegCardView leg={neither} gap="none" />)).toContain(
+      `We haven&#x27;t matched ${samui.name} and ${phangan.name} to 12Go yet: search this leg below.`,
+    );
   });
 
   it("shows neither message once the timetable is there", () => {

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  placeKey,
+  sameName,
   isOwnSlug,
   lookUpPlace,
   nameCandidates,
@@ -45,6 +47,24 @@ describe("toSegment", () => {
   });
 });
 
+describe("placeKey and sameName", () => {
+  it("ignore hyphens, spaces, Ko/Koh, Island, accents and brackets", () => {
+    expect(placeKey("Koh Pha-ngan")).toBe("phangan");
+    expect(sameName("Koh Pha-ngan", "koh-phangan")).toBe(true);
+    expect(sameName("Ko Pha-ngan", "koh pha ngan")).toBe(true);
+    expect(sameName("Siargao Island", "siargao")).toBe(true);
+    expect(sameName("Hạ Long", "halong")).toBe(true);
+    expect(sameName("Kuta (Lombok)", "kuta-lombok")).toBe(true);
+  });
+
+  it("keep different places apart", () => {
+    expect(sameName("Gili Trawangan", "gili-islands")).toBe(false);
+    expect(sameName("Koh Samui", "koh-phangan")).toBe(false);
+    expect(sameName("Kuta (Lombok)", "kuta")).toBe(false);
+    expect(sameName("", "")).toBe(false);
+  });
+});
+
 describe("isOwnSlug", () => {
   it("accepts the place itself or a spelling of it", () => {
     for (const [name, slug] of [
@@ -78,6 +98,10 @@ describe("isOwnSlug", () => {
       ["Tagaytay", "manila"],
       ["Shah Alam", "selangor"],
       ["Denpasar", "bali"],
+      // A bracket is usually the province, never the place itself.
+      ["Koh Jum / Koh Pu (Krabi)", "krabi"],
+      ["Khao Sok (Suratthani)", "suratthani"],
+      ["Krabi (Ao Nang)", "krabi"],
     ]) {
       expect(isOwnSlug(name, slug), `${name} → ${slug}`).toBe(false);
     }
@@ -91,7 +115,8 @@ describe("nameCandidates", () => {
   });
 
   it("applies known spellings right after the name itself", () => {
-    expect(nameCandidates({ name: "Krabi (Ao Nang)" })).toEqual(["Krabi-Ao-Nang", "Ao-Nang", "Krabi"]);
+    // Krabi town is not Ao Nang: the bare name is never tried.
+    expect(nameCandidates({ name: "Krabi (Ao Nang)" })).toEqual(["Krabi-Ao-Nang", "Ao-Nang"]);
     // Never another place: Denpasar is not "Bali", Gili Islands not "Gili Trawangan".
     expect(nameCandidates({ name: "Denpasar" })).toEqual(["Denpasar"]);
     expect(nameCandidates({ name: "Gili Islands" })).toEqual(["Gili-Islands", "Gili"]);
