@@ -163,9 +163,10 @@ The rules are in `src/lib/legs.ts`.
   48 hours, and back to 6 once 12Go answers normally. Each block is logged with its
   reason and the time requests start again (`[12go] blocked (HTTP 403): …`).
 - **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
-  to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494`. When only one is,
-  "Search 12Go for trips to El Nido" (or "from", naming whichever end 12Go knows) goes
-  to `https://12go.asia/en/?z=17995494`; when neither is, the
+  to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494&sub_id=sfp-deeplink`.
+  When only one is, "Search 12Go for trips to El Nido" (or "from", naming whichever
+  end 12Go knows) goes to `https://12go.asia/en/?z=17995494&sub_id=sfp-deeplink`
+  (`sfp-deeplink` shows these bookings by source in 12Go's stats); when neither is, the
   card shows the distance and rough guide only, with no 12Go link. A slug is never
   guessed: 12Go answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit
   behind an AWS WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app
@@ -187,6 +188,48 @@ The rules are in `src/lib/legs.ts`.
   route link replaces the search link. Each
   lookup logs one line, e.g. `[timetable] phuket → koh-phi-phi: ok as
   Phuket/Koh-Phi-Phi, route link`.
+- **12Go search form** (`src/components/TwelveGoSearch.tsx`, `src/lib/twelve-go-form.ts`,
+  `src/app/embed/12go-form/route.ts`): a leg card with no typical timetable (no slug
+  at one or both ends, "none" or "unavailable") shows "Search this leg on 12Go".
+  Tapping it shows "Set the date to Thu 4 Feb, your travel day." (the day the
+  traveller leaves the earlier stop; the form takes no date of ours) and 12Go's own
+  search form (from the affiliate dashboard's Search form constructor), prefilled with
+  both place names in plain form ("Kuta (Lombok)" → "Kuta Lombok", "Hua Hin / Cha-am"
+  → "Hua Hin"), `data-sub_id="sfp-leg"` so leg-card bookings show by source in 12Go's
+  stats, and `data-adaptive="1"` (the form script's full-width mode, fields stacked
+  under 400px).
+  - **Isolated**: the form never runs on the trip page. It sits in an iframe of our
+    own tiny page, `/embed/12go-form?from=&to=&sub_id=`, which holds only the
+    builder's embed and the mandatory "Powered by 12Go system" link
+    (`https://12go.asia/?z=17995494&sub_id=sfp-leg`). The iframe has
+    `sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"`
+    (no `allow-same-origin`, so 12Go's script cannot reach our page, cookies or
+    storage), `referrerpolicy="no-referrer"` and `loading="lazy"`, and is as tall as
+    the form says it is (the embed page posts its height; the card accepts it only
+    from its own frame, 120–1200px).
+  - **Checked parameters**: from/to may hold only letters, digits, spaces and hyphens
+    (at most 60), sub_id only one of ours (`sfp-leg`); anything else gets a 400 with
+    nothing of 12Go's. The page may be framed only by our own pages
+    (`frame-ancestors 'self'`) and is `noindex`.
+  - **Find Tickets** opens 12Go in a new tab (the form's own `target="_blank"`, out of
+    the sandbox), e.g. `/en/travel/kuta-lombok/gili-trawangan?date=…&z=17995494&sub_id=sfp-leg`.
+  - **Sandbox fix**: the form script calls jQuery 1.11's `show()` on its own script
+    tag, which in a sandbox without same-origin throws and leaves "Find Tickets"
+    unwired; the embed page styles `script[data-one2go]` as displayed (empty) so it
+    does not.
+  - The route deep link stays where both slugs are known. Searching and booking happen
+    on 12Go, not in the app; our server never contacts 12Go for the form.
+- **Third-party script, for the privacy/cookie notice (Task 8)**: nothing from 12Go
+  loads until the traveller taps the button. After the tap, their browser loads, in
+  the sandboxed frame, from `cdn0.trainbusferry.com` (the form script, its CSS, logo
+  and an icon font), `ajax.googleapis.com` (jQuery 1.11.0, which the form script loads
+  itself) and a counter request to `agent.12go.asia/tools/form/cnt.php` carrying our
+  affiliate id and sub_id. The frame has an opaque origin, so these requests carry no
+  cookies of ours and 12Go cannot set first-party cookies on our site; third-party
+  cookies of 12Go's or Google's may still apply as the browser allows. The notice
+  should name 12Go (and Google's CDN) as third parties that load only on request.
+  Each open form is its own frame and loads the form script again (12Go sends no
+  cache headers).
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
   links.

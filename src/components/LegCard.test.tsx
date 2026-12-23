@@ -26,6 +26,24 @@ const leg = (fromId: string, toId: string, withTransport = true) =>
 const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<LegCardView leg={leg(...args)} />);
 
 describe("LegCardView", () => {
+  it("offers 12Go's search form only when there is no typical timetable", () => {
+    const button = "Search this leg on 12Go";
+    const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
+      renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} {...props} />);
+    expect(view({ gap: "unavailable" })).toContain(button);
+    expect(view({ gap: "none" })).toContain(button);
+    // No slug at one end: the server says "none", and the card still offers the form.
+    expect(renderToStaticMarkup(<LegCardView leg={leg("area-kuta-lombok", "area-gili-trawangan")} gap="none" />)).toContain(button);
+    expect(view({ gap: "unavailable", checking: true })).not.toContain(button);
+    expect(view({})).not.toContain(button);
+    expect(view({ timetable: parseTimetable(SAMPLE), gap: null })).not.toContain(button);
+    // Nothing from 12Go's form is on the page before the tap.
+    expect(view({ gap: "none" })).not.toContain("trainbusferry");
+    expect(view({ gap: "none" })).not.toContain("<iframe");
+    // The deep link stays where both slugs are known.
+    expect(view({ gap: "unavailable" })).toContain('href="https://12go.asia/en/travel/koh-lipe/koh-lanta');
+  });
+
   it("says so when 12Go's timetable can't be had (blocked, timeout, error), never silently", () => {
     const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" />);
     expect(TIMETABLE_UNAVAILABLE).toBe("Typical times unavailable right now: check 12Go for live times.");
@@ -68,7 +86,7 @@ describe("LegCardView", () => {
     expect(html).toContain("Direct flights may not exist; check routes on 12Go.");
     expect(html).toContain("See times &amp; book on 12Go");
     expect(html).toContain(
-      'href="https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&amp;z=17995494"',
+      'href="https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&amp;z=17995494&amp;sub_id=sfp-deeplink"',
     );
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="sponsored noopener noreferrer"');
@@ -123,7 +141,7 @@ describe("LegCardView", () => {
       />,
     )
     expect(html).toContain('data-link-source="search"');
-    expect(html).toContain('href="https://12go.asia/en/?z=17995494"');
+    expect(html).toContain('href="https://12go.asia/en/?z=17995494&amp;sub_id=sfp-deeplink"');
     expect(html).not.toContain("/travel/");
   });
 
@@ -191,6 +209,6 @@ describe("LegCardView: Kuta (Lombok) to Gili Trawangan", () => {
     const html = renderToStaticMarkup(<LegCardView leg={kutaGili("gili-trawangan")} checking />);
     expect(html).toContain("Checking 12Go…");
     expect(html).toContain("Search 12Go for trips to Gili Trawangan");
-    expect(html).toContain('href="https://12go.asia/en/?z=17995494"');
+    expect(html).toContain('href="https://12go.asia/en/?z=17995494&amp;sub_id=sfp-deeplink"');
   });
 });
