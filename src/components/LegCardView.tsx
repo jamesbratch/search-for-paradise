@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { TwelveGoSearch } from "./TwelveGoSearch";
 import { FLIGHT_NOTE, flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
 import {
   formatDurationRange,
@@ -82,6 +83,7 @@ export function LegCardView({
       {!checking && !summary && gap === "none" && link && (
         <p className="mt-0.5 text-slate-600">{TIMETABLE_NONE}</p>
       )}
+      {!checking && !summary && gap !== null && <TwelveGoSearch from={from.name} to={to.name} date={leg.date} />}
       {summary && (
         <>
           <p className="mt-1 text-[11px] leading-4 text-slate-600">{TYPICAL_LABEL}</p>

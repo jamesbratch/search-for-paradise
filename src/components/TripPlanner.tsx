@@ -110,7 +110,10 @@ export function TripPlanner({
   }
 
   return (
-    <main className="relative h-dvh overflow-hidden md:flex">
+    // overflow-clip, not -hidden: a hidden box can still be scrolled by focus or
+    // scrollIntoView (a field in the 12Go form did), lifting the map off the top and
+    // leaving a blank strip under the sheet.
+    <main className="relative h-dvh overflow-clip md:flex">
       <ItineraryPanel
         trip={trip}
         places={places}

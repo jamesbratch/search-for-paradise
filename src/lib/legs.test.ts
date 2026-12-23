@@ -37,7 +37,7 @@ describe("twelveGoLink", () => {
 
   it("links to the route with the travel date and affiliate id when both slugs are verified", () => {
     expect(twelveGoLink({ ...verified, date: "2027-01-05", today: "2026-12-21" })).toEqual({
-      href: "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494",
+      href: "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494&sub_id=sfp-deeplink",
       label: "See times & book on 12Go",
       source: "known-slugs",
     });
@@ -48,7 +48,7 @@ describe("twelveGoLink", () => {
       "date=2026-12-21",
     );
     expect(twelveGoLink({ ...verified, date: "2026-12-20", today: "2026-12-21" })?.href).toBe(
-      "https://12go.asia/en/travel/manila/el-nido?z=17995494",
+      "https://12go.asia/en/travel/manila/el-nido?z=17995494&sub_id=sfp-deeplink",
     );
   });
 
@@ -62,12 +62,12 @@ describe("twelveGoLink", () => {
     const names = { fromName: "Manila", toName: "El Nido" };
     const date = "2027-01-05";
     expect(twelveGoLink({ ...names, fromSlug: null, toSlug: "el-nido", date, today: null })).toEqual({
-      href: "https://12go.asia/en/?z=17995494",
+      href: "https://12go.asia/en/?z=17995494&sub_id=sfp-deeplink",
       label: "Search 12Go for trips to El Nido",
       source: "search",
     });
     expect(twelveGoLink({ ...names, fromSlug: "manila", toSlug: null, date, today: null })).toEqual({
-      href: "https://12go.asia/en/?z=17995494",
+      href: "https://12go.asia/en/?z=17995494&sub_id=sfp-deeplink",
       label: "Search 12Go for trips from Manila",
       source: "search",
     });
@@ -85,6 +85,12 @@ describe("withTravelDate", () => {
     expect(
       withTravelDate("https://12go.asia/en/travel/a/b?date=2020-01-01&z=1", "2027-01-09", "2026-12-21"),
     ).toBe("https://12go.asia/en/travel/a/b?z=17995494&date=2027-01-09");
+  });
+
+  it("keeps the sub_id, after z", () => {
+    expect(
+      withTravelDate("https://12go.asia/en/travel/a/b?sub_id=sfp-deeplink", "2027-01-09", "2026-12-21"),
+    ).toBe("https://12go.asia/en/travel/a/b?date=2027-01-09&z=17995494&sub_id=sfp-deeplink");
   });
 });
 
@@ -138,7 +144,7 @@ describe("buildLeg", () => {
     expect(manilaToElNido.flight?.from.iata).toBe("MNL");
     expect(manilaToElNido.flight?.to.iata).toBe("ENI");
     expect(manilaToElNido.link?.href).toBe(
-      "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494",
+      "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494&sub_id=sfp-deeplink",
     );
   });
 

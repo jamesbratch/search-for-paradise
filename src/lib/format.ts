@@ -13,6 +13,13 @@ const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+const weekdayDayMonth = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
 
 /** "3 Nov – 8 Nov" */
@@ -22,6 +29,9 @@ export const formatDates = (start: string, end: string) =>
 /** "3 Nov – 24 Nov 2026" */
 export const formatDatesWithYear = (start: string, end: string) =>
   `${dayMonth.format(toDate(start))} – ${dayMonthYear.format(toDate(end))}`;
+
+/** "Fri 5 Feb" */
+export const formatTravelDay = (isoDate: string) => weekdayDayMonth.format(toDate(isoDate));
 
 /** "1 night", "4 nights" */
 export const formatNights = (nights: number) =>

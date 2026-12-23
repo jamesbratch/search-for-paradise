@@ -8,6 +8,9 @@ import type { Place } from "./types";
 export { TWELVE_GO_AFFILIATE_ID };
 const TWELVE_GO = "https://12go.asia/en";
 
+/** Bookings through the leg card's route and search links show under this sub_id in 12Go's stats. */
+export const DEEPLINK_SUB_ID = "sfp-deeplink";
+
 export type Airport = { iata: string; name: string; distanceKm: number };
 
 /** What the leg card knows about a place, looked up on the server (see transport.ts). */
@@ -61,6 +64,12 @@ export function withTravelDate(href: string, date: string, today: string | null)
   url.searchParams.delete("date");
   if (!today || date >= today) url.searchParams.set("date", date);
   url.searchParams.set("z", TWELVE_GO_AFFILIATE_ID);
+  const subId = url.searchParams.get("sub_id");
+  if (subId) {
+    // After z, as 12Go writes it.
+    url.searchParams.delete("sub_id");
+    url.searchParams.set("sub_id", subId);
+  }
   return url.toString();
 }
 
@@ -90,14 +99,14 @@ export function twelveGoLink({
 }): TwelveGoLink | null {
   if (fromSlug && toSlug && fromSlug !== toSlug) {
     return {
-      href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}`, date, today),
+      href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}?sub_id=${DEEPLINK_SUB_ID}`, date, today),
       label: "See times & book on 12Go",
       source: "known-slugs",
     };
   }
   if (!fromSlug && !toSlug) return null;
   return {
-    href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}`,
+    href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}`,
     label: toSlug ? `Search 12Go for trips to ${toName}` : `Search 12Go for trips from ${fromName}`,
     source: "search",
   };
