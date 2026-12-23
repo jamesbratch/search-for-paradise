@@ -20,7 +20,7 @@ const GOOD = {
     title: "Andaman",
     summary: "",
     seasonNote: null,
-    stops: [{ placeId: "phuket", nights: 10, reason: "" }, { placeId: "krabi-ao-nang", nights: 11, reason: "" }],
+    stops: [{ placeId: "phuket", nights: 10 }, { placeId: "krabi-ao-nang", nights: 11 }],
   }],
 };
 
@@ -108,5 +108,14 @@ describe("POST /api/suggest", () => {
   it("reports other failures", async () => {
     suggestRoutes.mockRejectedValue(new AiError("failed", "500"));
     expect(await post(BODY)).toMatchObject({ status: 503, json: { error: "failed" } });
+  });
+
+  it("allows at most 3 refreshes, each with the routes to avoid", async () => {
+    const avoid = [["koh-lanta", "koh-lipe"]];
+    expect((await post({ ...BODY, refresh: 3, avoid })).status).toBe(200);
+    expect((await post({ ...BODY, refresh: 4, avoid })).status).toBe(400);
+    expect((await post({ ...BODY, refresh: 1 })).status).toBe(400);
+    expect((await post({ ...BODY, avoid })).status).toBe(400);
+    expect((await post({ ...BODY, refresh: 1, avoid: [["<script>"]] })).status).toBe(400);
   });
 });

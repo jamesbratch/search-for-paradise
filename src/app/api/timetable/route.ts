@@ -24,7 +24,12 @@ const clientIp = (request: NextRequest) =>
 
 /**
  * GET /api/timetable?from=phuket&to=koh-phi-phi returns 12Go's typical timetable
- * for the leg (or null) and 12Go's slugs for both places when they are known.
+ * for the leg (or null), why there is none ("status") and 12Go's slugs for both
+ * places when they are known.
+ *
+ * status: "ok"; "none" when 12Go has no timetable for the leg; "unavailable" when it
+ * couldn't be asked or didn't answer (blocked, timeout, error, busy). Unavailable
+ * answers are never cached by the browser, so the card can try again later.
  * A place without a resolved 12Go name is looked up in the background, so a
  * later visit can link straight to the route.
  */
@@ -45,11 +50,13 @@ export async function GET(request: NextRequest) {
   // After the leg, which may already have taught us both slugs.
   names.ensure(from);
   names.ensure(to);
+  const status = outcome.status === "error" ? "unavailable" : outcome.status;
   return Response.json(
     {
+      status,
       timetable: outcome.status === "ok" ? outcome.timetable : null,
       slugs: { from: names.slugOf(from.id), to: names.slugOf(to.id) },
     },
-    { headers: { "Cache-Control": "private, max-age=3600" } },
+    { headers: { "Cache-Control": status === "unavailable" ? "no-store" : "private, max-age=3600" } },
   );
 }

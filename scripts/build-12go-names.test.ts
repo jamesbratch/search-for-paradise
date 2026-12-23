@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { describeError, isFresh, PAUSE_MS, placesToResolve, resolveAll, withSeeds } from "./build-12go-names.mjs";
+import { describeError, isFresh, PAUSE_MS, placesToResolve, resolveAll, travellerPlacesToResolve, withSeeds } from "./build-12go-names.mjs";
 
 const TODAY = Date.parse("2026-12-21T12:00:00Z");
 
@@ -28,6 +28,35 @@ function fakeService(pages: Record<string, () => Response>) {
 }
 
 const quiet = () => {};
+
+describe("travellerPlacesToResolve (--traveller)", () => {
+  const traveller = { about: "text", fullGuides: ["koh-lanta"], areas: ["area-ubud"], popular: ["agoda-2", "agoda-3", "agoda-gone"], featured: ["agoda-2"] };
+  const withAreaHotels = { ...data, areas: [{ ...data.areas[0], hotelCount: 400 }] };
+
+  it("lists guides, areas and the file's places once each, never-tried first, biggest first", () => {
+    const { places, unknown } = travellerPlacesToResolve({ ...withAreaHotels, traveller }, new Set(["agoda-3", "koh-lanta"]));
+    // Never tried: Ubud (400 hotels), Ko Tao (50). Tried: Koh Lanta (999, its city's count), Bali (900).
+    expect(places.map((p) => p.id)).toEqual(["area-ubud", "agoda-2", "koh-lanta", "agoda-3"]);
+    expect(places.find((p) => p.id === "agoda-2")).toEqual({ id: "agoda-2", name: "Koh Tao", countryCode: "TH" });
+    expect(unknown).toEqual(["agoda-gone"]);
+  });
+
+  it("is asked with the same gentle rules: 30 s pauses, stops on a block, saves after every place", async () => {
+    // Ubud, then Koh Tao (blocked), then Koh Lanta and Bali, which must never be asked.
+    const { places } = travellerPlacesToResolve({ ...withAreaHotels, traveller }, new Set(["agoda-3", "koh-lanta"]));
+    const { fetchFn, urls } = fakeService({
+      Ubud: () => new Response(page("ubud")),
+      "Koh-Tao": () => new Response("blocked", { status: 403 }),
+    });
+    const pause = vi.fn<(ms: number) => Promise<void>>(async () => {});
+    const onSave = vi.fn(async () => {});
+    const result = await resolveAll({ places, byId: new Map(), now: () => TODAY, fetchFn, pause, onSave, log: quiet });
+    expect(result.blocked).not.toBeNull();
+    expect(onSave).toHaveBeenCalledTimes(1); // after Ubud, before the block
+    expect(pause.mock.calls.every(([ms]) => ms === PAUSE_MS)).toBe(true);
+    expect(urls.some((u) => u.includes("Koh-Lanta"))).toBe(false); // nothing after the block
+  });
+});
 
 describe("placesToResolve", () => {
   it("lists guides, areas, then Agoda places by size, without guide cities", () => {

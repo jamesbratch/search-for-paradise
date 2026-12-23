@@ -40,17 +40,45 @@ describe("GET /api/timetable", () => {
     twelveGo.mockResolvedValue(new Response(SAMPLE));
     const { response, json } = await get("from=phuket&to=koh-phi-phi");
     expect(response.status).toBe(200);
+    expect(json.status).toBe("ok");
     expect(json.timetable.routes.length).toBeGreaterThan(0);
+    expect(response.headers.get("cache-control")).toBe("private, max-age=3600");
     expect(String(twelveGo.mock.calls[0][0])).toBe(
       "https://12go.asia/en/timetable/TH/Phuket/Koh-Phi-Phi?embedded&css=yes&z=17995494&lang=en&currency=USD",
     );
   });
 
-  it("returns null when the service fails", async () => {
+  it("says the timetable is unavailable when the service fails, and the browser may not keep it", async () => {
     twelveGo.mockResolvedValue(new Response("oops", { status: 500 }));
     const { response, json } = await get("from=phuket&to=koh-phi-phi");
     expect(response.status).toBe(200);
-    expect(json).toEqual({ timetable: null, slugs: { from: "phuket", to: "koh-phi-phi" } });
+    expect(json).toEqual({ status: "unavailable", timetable: null, slugs: { from: "phuket", to: "koh-phi-phi" } });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("says unavailable on a timeout", async () => {
+    twelveGo.mockRejectedValue(Object.assign(new Error("slow"), { name: "TimeoutError" }));
+    expect((await get("from=phuket&to=koh-phi-phi")).json.status).toBe("unavailable");
+  });
+
+  it("says unavailable while 12Go blocks us, and keeps the block: no request until it's over", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    twelveGo.mockResolvedValue(new Response("blocked", { status: 403 }));
+    expect((await get("from=phuket&to=koh-phi-phi")).json.status).toBe("unavailable");
+    const calls = twelveGo.mock.calls.length;
+    twelveGo.mockResolvedValue(new Response(SAMPLE));
+    const again = await get("from=phuket&to=koh-phi-phi");
+    expect(again.json.status).toBe("unavailable");
+    expect(again.response.headers.get("cache-control")).toBe("no-store");
+    expect(twelveGo.mock.calls.length).toBe(calls);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("[12go] blocked"));
+  });
+
+  it("says none, not unavailable, for a leg 12Go has no timetable for", async () => {
+    // Across a border the service is never asked.
+    const { json } = await get("from=phuket&to=area-ubud");
+    expect(json.status).toBe("none");
+    expect(json.timetable).toBeNull();
   });
 
   it("refuses unknown places and same-place legs without asking 12Go", async () => {

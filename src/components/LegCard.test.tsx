@@ -5,7 +5,7 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { LegCardView, TIMETABLE_NOTE, TYPICAL_LABEL } from "./LegCardView";
+import { LegCardView, TIMETABLE_NONE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
   new URL("../lib/timetable/fixtures/timetable-sample.html", import.meta.url),
@@ -26,6 +26,34 @@ const leg = (fromId: string, toId: string, withTransport = true) =>
 const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<LegCardView leg={leg(...args)} />);
 
 describe("LegCardView", () => {
+  it("says so when 12Go's timetable can't be had (blocked, timeout, error), never silently", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" />);
+    expect(TIMETABLE_UNAVAILABLE).toBe("Typical times unavailable right now: check 12Go for live times.");
+    expect(html).toContain(TIMETABLE_UNAVAILABLE);
+    expect(html).toContain('role="status"');
+    // The route link stays, so the traveller can check live times.
+    expect(html).toContain('href="https://12go.asia/en/travel/koh-lipe/koh-lanta');
+    expect(html).not.toContain(TYPICAL_LABEL);
+  });
+
+  it("says 'checking', not 'unavailable', while still asking", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" checking />);
+    expect(html).toContain("Checking 12Go…");
+    expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
+  });
+
+  it("says when 12Go has no typical times for a linked leg", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lanta", "krabi-ao-nang")} gap="none" />);
+    expect(html).toContain(TIMETABLE_NONE);
+    expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
+  });
+
+  it("shows neither message once the timetable is there", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={parseTimetable(SAMPLE)} />);
+    expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
+    expect(html).not.toContain(TIMETABLE_NONE);
+  });
+
   it("says it is checking 12Go while the timetable loads", () => {
     const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} checking />);
     expect(html).toContain('role="status"');

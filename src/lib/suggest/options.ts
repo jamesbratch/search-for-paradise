@@ -42,8 +42,16 @@ const COUNTRY_CODES = [
 ] as const satisfies readonly CountryCode[];
 export const countryCodeSchema = z.enum(COUNTRY_CODES);
 
+/** "Show different ideas" asks again at most this many times per visit. */
+export const MAX_REFRESHES = 3;
+/** Routes sent back as "avoid": everything shown in a visit (4 options × 4 sets). */
+const MAX_AVOID_ROUTES = 16;
+
+const placeIdSchema = z.string().regex(/^[a-z0-9-]{1,80}$/);
+
 /** The body of POST /api/suggest. Nothing personal: no adults, no currency. */
-export const suggestRequestSchema = z.strictObject({
+export const suggestRequestSchema = z
+  .strictObject({
   countryCode: countryCodeSchema,
   startDate: z.iso.date(),
   endDate: z.iso.date(),
@@ -53,7 +61,12 @@ export const suggestRequestSchema = z.strictObject({
     .max(MAX_INTERESTS)
     .refine((list) => new Set(list).size === list.length, "Duplicate interest"),
   pace: z.enum(Object.keys(PACES) as [Pace, ...Pace[]]),
-});
+  /** For "Show different ideas": which refresh this is, 1 to 3. */
+  refresh: z.number().int().min(1).max(MAX_REFRESHES).optional(),
+  /** The routes already shown, as place ids, so the new set doesn't repeat them. */
+  avoid: z.array(z.array(placeIdSchema).min(1).max(MAX_SUGGEST_STOPS)).min(1).max(MAX_AVOID_ROUTES).optional(),
+})
+  .refine((r) => (r.refresh === undefined) === (r.avoid === undefined), "refresh and avoid go together");
 export type SuggestRequest = z.infer<typeof suggestRequestSchema>;
 
 export { MAX_TRIP_NIGHTS };

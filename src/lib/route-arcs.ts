@@ -36,6 +36,19 @@ export function arc(a: Point, b: Point, bend = ARC_BEND): [number, number][] {
 export const arcMiddle = (a: Point, b: Point, bend = ARC_BEND): [number, number] =>
   arc(a, b, bend)[ARC_POINTS / 2];
 
+/** The compact credit's "i" button (24px) and its 10px margin, plus half a 28px pin. */
+const CREDIT_ROOM = 48;
+
+/**
+ * A small map's room around its stops: 15% of each side, never under 24px, so no pin
+ * is clipped; at the bottom, enough to keep pins clear of the map credit's button.
+ */
+export function miniMapPadding(width: number, height: number) {
+  const x = Math.max(24, Math.round(width * 0.15));
+  const y = Math.max(24, Math.round(height * 0.15));
+  return { top: y, bottom: Math.max(y, CREDIT_ROOM), left: x, right: x };
+}
+
 /** The arcs of a trip, one per leg, as GeoJSON. */
 export const tripArcs = (stops: Point[]) => ({
   type: "FeatureCollection" as const,

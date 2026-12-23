@@ -18,13 +18,21 @@ setWorkerUrl(
  */
 export const createMap = (
   container: HTMLElement,
-  options: Omit<MapOptions, "container" | "attributionControl"> = {},
+  {
+    compactAttribution = false,
+    ...options
+  }: Omit<MapOptions, "container" | "attributionControl"> & {
+    /**
+     * Small maps only (the route ideas' mini maps): the credit sits behind a
+     * tappable "i" button instead of a full line. Large maps always show it in full.
+     */
+    compactAttribution?: boolean;
+  } = {},
 ) =>
   new MapLibreMap({
     style: MAP_STYLE_URL,
     transformStyle: (_previous, next) => adjustStyle(next),
     ...options,
     container,
-    // Never collapse the OpenStreetMap credit behind an "i" button.
-    attributionControl: { compact: false },
+    attributionControl: { compact: compactAttribution },
   });

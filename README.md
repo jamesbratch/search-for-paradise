@@ -133,6 +133,10 @@ The rules are in `src/lib/legs.ts`.
   a row, logs the HTTP status of every error, saves after every place, carries on
   where it left off, and checks entries over 30 days old again. 12Go can take over
   90 s to answer for a place with many routes, so a full run takes hours.
+  `npm run build:12go-names -- --traveller` asks only about the traveller places
+  (full guides, areas and every id in `src/data/traveller-places.json`), those never
+  tried first, biggest first, with the same pauses and stops; slugs the app already
+  learned while running count as checked.
   Entries marked `"source": "reviewed"` were checked by hand and are never looked up
   or changed again: Jakarta, Ha Long, Tagaytay, Shah Alam, Canggu, Uluwatu, Palawan,
   Bohol and the Gili Islands have no slug, because 12Go's page for them pointed at

@@ -2,7 +2,12 @@ import { countryName } from "./countries";
 import type { Candidate } from "./candidates";
 import { INTERESTS, PACES, type SuggestRequest } from "./options";
 
-export const TEXT_LIMITS = { title: 60, summary: 200, reason: 120, seasonNote: 160 };
+/** title is the option's theme ("Island hopper"); summary is one "why this fits" line. */
+export const TEXT_LIMITS = { title: 30, summary: 120, chip: 20, seasonNote: 160 };
+export const MIN_OPTIONS = 3;
+export const MAX_OPTIONS = 4;
+export const MIN_CHIPS = 2;
+export const MAX_CHIPS = 3;
 
 /** The JSON schema the model must follow. Lengths are checked again on our side. */
 export function responseSchema(stops: { min: number; max: number }) {
@@ -12,12 +17,13 @@ export function responseSchema(stops: { min: number; max: number }) {
     properties: {
       options: {
         type: "array",
-        minItems: 2,
-        maxItems: 3,
+        minItems: MIN_OPTIONS,
+        maxItems: MAX_OPTIONS,
         items: {
           type: "object",
           properties: {
             title: text(TEXT_LIMITS.title),
+            chips: { type: "array", minItems: MIN_CHIPS, maxItems: MAX_CHIPS, items: text(TEXT_LIMITS.chip) },
             summary: text(TEXT_LIMITS.summary),
             stops: {
               type: "array",
@@ -29,9 +35,8 @@ export function responseSchema(stops: { min: number; max: number }) {
                   placeId: { type: "string" },
                   placeName: { type: "string" },
                   nights: { type: "integer", minimum: 1 },
-                  reason: text(TEXT_LIMITS.reason),
                 },
-                required: ["placeId", "placeName", "nights", "reason"],
+                required: ["placeId", "placeName", "nights"],
               },
             },
             seasonNote: {
@@ -39,7 +44,7 @@ export function responseSchema(stops: { min: number; max: number }) {
               maxLength: TEXT_LIMITS.seasonNote,
             },
           },
-          required: ["title", "summary", "stops", "seasonNote"],
+          required: ["title", "chips", "summary", "stops", "seasonNote"],
         },
       },
     },
@@ -54,13 +59,15 @@ const MONTHS = [
 
 /**
  * The instructions and the request. Only the country, month, length, interests
- * and pace are sent: nothing about the traveller.
+ * and pace are sent: nothing about the traveller. `avoid` lists routes already shown
+ * (place ids only), for "Show different ideas".
  */
 export function buildPrompt(
   request: SuggestRequest,
   nights: number,
   candidates: Candidate[],
   stops: { min: number; max: number },
+  avoid: string[][] = [],
 ) {
   const [year, month] = request.startDate.split("-").map(Number);
   const pace = PACES[request.pace];
@@ -72,11 +79,16 @@ export function buildPrompt(
     "- For every stop, also give placeName: the candidate's name exactly as listed.",
     `- Every option's nights must add up to exactly ${nights}.`,
     `- Every option has ${stops.min} to ${stops.max} stops, in a sensible travel order, each with at least 1 night and each place only once.`,
-    "- Give 2 or 3 options that differ from each other.",
+    `- Give ${MIN_OPTIONS} or ${MAX_OPTIONS} distinct options: each a different theme and a different set of places, not the same places reordered.`,
+    ...(avoid.length
+      ? ["- The traveller has seen the routes in avoidRoutes. Suggest new ideas: never repeat one of those routes, and prefer places they don't use."]
+      : []),
     '- A candidate whose region is "area within X" is part of X: never use both it and X in one option.',
     '- A title or summary may only name regions, coasts, seas or islands that the option\'s stops are actually in. For example, never say "Gulf" for a route that only visits the Andaman coast.',
     "- Never mention prices, costs, currencies, travel times, durations, distances, ferry, boat or bus schedules, availability, or specific hotels.",
-    `- title: at most ${TEXT_LIMITS.title} characters. summary: at most ${TEXT_LIMITS.summary}. reason: at most ${TEXT_LIMITS.reason}, saying why the stop suits these interests.`,
+    `- title: a short theme name for the option, at most ${TEXT_LIMITS.title} characters, e.g. "Island hopper", "Beaches & diving", "Slow and easy".`,
+    `- chips: ${MIN_CHIPS} or ${MAX_CHIPS} short theme tags, at most ${TEXT_LIMITS.chip} characters each, e.g. "Snorkelling", "Quiet beaches".`,
+    `- summary: one sentence, at most ${TEXT_LIMITS.summary} characters, saying why this route fits the traveller's interests and pace.`,
     `- seasonNote: at most ${TEXT_LIMITS.seasonNote} characters of general weather guidance for those places in that month, or null if unsure.`,
   ].join("\n");
 
@@ -92,6 +104,7 @@ export function buildPrompt(
       region,
       hotels: hotelCount,
     })),
+    ...(avoid.length ? { avoidRoutes: avoid } : {}),
   });
   return { instructions, prompt };
 }
