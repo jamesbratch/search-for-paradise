@@ -6,7 +6,7 @@ import { createRateLimiter } from "../rate-limit";
 import type { Place } from "../types";
 import { type BlockGate, createBlockGate, isBlockResponse } from "./block-gate";
 import type { NameStore } from "./name-store";
-import { fetchTextWithin, nameCandidates, toSlug, TWELVE_GO_AFFILIATE_ID } from "./names.mjs";
+import { fetchTextWithin, isOwnSlug, nameCandidates, toSlug, TWELVE_GO_AFFILIATE_ID } from "./names.mjs";
 import { parseTimetable } from "./parse";
 import type { Timetable } from "./types";
 
@@ -81,7 +81,7 @@ export function createTimetableService({
 
   type Attempt =
     | { kind: "html"; html: string }
-    | { kind: "unknown-name"; name: string | null }
+    | { kind: "unknown-name"; name: string | null; end: "from" | "to" | null }
     | { kind: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" | "blocked" };
 
   async function request(countryCode: string, from: string, to: string): Promise<Attempt> {
@@ -101,10 +101,7 @@ export function createTimetableService({
       }
       if (response.ok || response.status === 404) gate.answered();
       if (text.length > MAX_BYTES) return { kind: "error", reason: "too-large" };
-      if (response.status === 404) {
-        // e.g. "Province 'nowhereville' not found"
-        return { kind: "unknown-name", name: /'([^']{1,80})' not found/i.exec(text)?.[1] ?? null };
-      }
+      if (response.status === 404) return { kind: "unknown-name", ...notFound(text) };
       if (!response.ok) return { kind: "error", reason: "http" };
       return { kind: "html", html: text };
     } catch (error) {
@@ -121,9 +118,13 @@ export function createTimetableService({
     const toNames = candidates(to);
     if (fromNames.length === 0 || toNames.length === 0) return { status: "none", reason: "not-found" };
     const knownSlug = (place: Place) => names?.slugOf(place.id) ?? [];
+    // A route link is the leg's when its slugs are the names asked for, the known
+    // slugs, or spellings of the places' own names (koh-phangan for Koh Pha-ngan).
     const wanted = {
       fromSlugs: [...fromNames.map(toSlug), ...[knownSlug(from)].flat()],
       toSlugs: [...toNames.map(toSlug), ...[knownSlug(to)].flat()],
+      fromMatches: (slug: string) => isOwnSlug(from.name, slug),
+      toMatches: (slug: string) => isOwnSlug(to.name, slug),
     };
     const isUnknown = (name: string) => fresh(unknownName.get(`${country}/${name}`)) === true;
     let requests = 0;
@@ -138,9 +139,12 @@ export function createTimetableService({
         const attempt = await request(country, fromName, toName);
         if (attempt.kind === "error") return { status: "error", reason: attempt.reason };
         if (attempt.kind === "unknown-name") {
-          const said = attempt.name?.toLowerCase();
-          const missing =
-            said === fromName.toLowerCase() ? fromName : said === toName.toLowerCase() ? toName : null;
+          // 12Go names the place its own way: "Destination 'koh pha ngan' not found"
+          // for Koh-Pha-ngan. Compare letters and digits only.
+          const said = attempt.name === null ? null : looseName(attempt.name);
+          const isFrom = attempt.end !== "to" && said === looseName(fromName);
+          const isTo = attempt.end !== "from" && said === looseName(toName);
+          const missing = isFrom ? fromName : isTo ? toName : null;
           // A 404 that names neither place is not understood: stop rather than guess.
           if (!missing) return { status: "none", reason: "not-found" };
           unknownName.set(`${country}/${missing}`, { value: true, expires: now() + CACHE_MS });
@@ -189,6 +193,20 @@ export function createTimetableService({
   }
 
   return { getTimetable };
+}
+
+/** "Koh-Pha-ngan", "koh pha ngan" → "kohphangan": letters and digits only. */
+const looseName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The name in 12Go's 404 and which end it is: "Destination 'koh pha ngan' not found"
+ * → the "to" end; "Origin '…'" → "from"; "Province '…'" → either.
+ */
+export function notFound(text: string): { name: string | null; end: "from" | "to" | null } {
+  const match = /(?:\b(origin|destination|province)\s+)?'([^']{1,80})' not found/i.exec(text);
+  if (!match) return { name: null, end: null };
+  const word = match[1]?.toLowerCase();
+  return { name: match[2], end: word === "origin" ? "from" : word === "destination" ? "to" : null };
 }
 
 /** "/en/travel/{from}/{to}" in a checked 12Go link → [from, to]. */

@@ -18,9 +18,11 @@ export const PLACE_LOOKUP_TIMEOUT_MS = 150_000;
  */
 export const NAME_CORRECTIONS = {
   "Krabi (Ao Nang)": ["Ao Nang"],
-  // Not yet confirmed: 12Go was too slow to answer for these (a wrong name gets
-  // "not found" at once). They are only names to try; a link needs a lookup that worked.
+  // 12Go's route links say koh-phangan (Koh Lanta's page of routes, Dec 2026); 12Go
+  // does not know "Koh Pha-ngan" ("Destination 'koh pha ngan' not found").
   "Koh Pha-ngan": ["Koh Phangan"],
+  // Not yet confirmed: only names to try; a link needs a lookup or route link that
+  // confirmed it.
   "Hua Hin / Cha-am": ["Hua Hin"],
   Haiphong: ["Hai Phong"],
 };
@@ -31,7 +33,7 @@ export const NAME_CORRECTIONS = {
  * Neither is ever tried or accepted for them, only the full name and its corrections.
  * @type {Set<string>}
  */
-export const QUALIFIED_NAMES = new Set(["Kuta (Lombok)", "Long Beach (San Vicente)"]);
+export const QUALIFIED_NAMES = new Set(["Kuta (Lombok)", "Long Beach (San Vicente)", "Krabi (Ao Nang)"]);
 
 /**
  * Places whose 12Go name and slug we already knew from 12Go's own links before the
@@ -83,7 +85,7 @@ function kohVariant(name) {
 
 /**
  * "Siargao Island" → "Siargao", "Ho Chi Minh City" → "Ho Chi Minh",
- * "Krabi (Ao Nang)" → "Krabi".
+ * "Mae Sai (Chiang Rai)" → "Mae Sai". Never for qualified names ("Kuta (Lombok)").
  * @param {string} name
  */
 function shorter(name) {
@@ -119,17 +121,47 @@ export const APPROVED_SLUGS = {
 };
 
 /**
- * Letters and digits only, no accents, "Koh" as "Ko": "Hạ Long" → "halong".
+ * A name or slug reduced to what identifies the place: letters and digits only, no
+ * accents, brackets, hyphens or spaces, no leading "Ko"/"Koh" and no word "Island".
+ * "Koh Pha-ngan", "Ko Phangan" and "koh-phangan" → "phangan"; "Hạ Long" → "halong";
+ * "Siargao Island" → "siargao"; "Kuta (Lombok)" → "kutalombok".
  * @param {string} text
  */
-const squash = (text) =>
+export const placeKey = (text) =>
   text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/gi, "d")
     .toLowerCase()
-    .replace(/^koh?(?=[^a-z])/, "ko")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^koh? (?=\S)/, "")
+    .replace(/\bisland\b/g, " ")
     .replace(/[^a-z0-9]/g, "");
+
+/**
+ * True if two spellings name the same place, by placeKey: "Koh Phangan" and
+ * "koh pha ngan", "Siargao" and "Siargao Island".
+ * @param {string} a
+ * @param {string} b
+ */
+export const sameName = (a, b) => placeKey(a) !== "" && placeKey(a) === placeKey(b);
+
+/**
+ * How a 12Go slug spells the place: 0 for its own full name (or an approved
+ * exception), a higher number for a weaker spelling (the bracket, the name without
+ * "Island" or its bracket, the other Ko/Koh, a known correction), -1 if it is not the
+ * place at all.
+ * @param {string} name our place's name
+ * @param {string} slug
+ */
+export function ownSlugRank(name, slug) {
+  if (APPROVED_SLUGS[name] === slug) return 0;
+  // Never the bracket alone: in our names it is almost always the province ("Khao Sok
+  // (Suratthani)", "Koh Jum / Koh Pu (Krabi)"); "Krabi (Ao Nang)" has its correction.
+  const spellings = [name, ...(NAME_CORRECTIONS[name] ?? []), ...kohVariant(name), ...shorter(name)];
+  return spellings.findIndex((spelling) => sameName(spelling, slug));
+}
 
 /**
  * True if a 12Go slug stands for the place itself: its name or a spelling of it
@@ -139,19 +171,7 @@ const squash = (text) =>
  * @param {string} name our place's name
  * @param {string} slug
  */
-export function isOwnSlug(name, slug) {
-  if (APPROVED_SLUGS[name] === slug) return true;
-  const bracket = QUALIFIED_NAMES.has(name) ? undefined : /\(([^)]+)\)/.exec(name)?.[1];
-  const spellings = [
-    name,
-    ...(bracket ? [bracket] : []),
-    ...shorter(name),
-    ...kohVariant(name),
-    ...(NAME_CORRECTIONS[name] ?? []),
-  ];
-  const wanted = squash(slug.replaceAll("-", " "));
-  return spellings.some((spelling) => squash(spelling) === wanted);
-}
+export const isOwnSlug = (name, slug) => ownSlugRank(name, slug) >= 0;
 
 /**
  * The Timetable Service's page of all routes from one place.
@@ -235,6 +255,52 @@ function networkDetail(error) {
 }
 
 /**
+ * @typedef {{ status: "ok"; html: string }
+ *   | { status: "not_found" }
+ *   | { status: "error"; reason: "timeout" | "http" | "network"; httpStatus: number | null; detail?: string }
+ *   | { status: "blocked"; reason: string }} PlacePageResult
+ */
+
+/**
+ * One request for the Timetable Service's page of all routes from a place. Anything
+ * that looks like a block (403, 429, a WAF action, a captcha) comes back as
+ * "blocked", for the caller to stop at.
+ * @param {object} options
+ * @param {string} options.countryCode
+ * @param {string} options.name the Timetable Service name, e.g. "Koh-Samui"
+ * @param {typeof fetch} [options.fetchFn]
+ * @param {number} [options.timeoutMs]
+ * @returns {Promise<PlacePageResult>}
+ */
+export async function fetchPlacePage({ countryCode, name, fetchFn = fetch, timeoutMs = PLACE_LOOKUP_TIMEOUT_MS }) {
+  let response;
+  let text;
+  try {
+    ({ response, text } = await fetchTextWithin(
+      fetchFn,
+      placeTimetableUrl(countryCode, name),
+      { headers: { Accept: "text/html", "Accept-Language": "en" }, cache: "no-store" },
+      timeoutMs,
+    ));
+  } catch (error) {
+    const kind = error instanceof Error ? error.name : "";
+    if (kind === "TimeoutError" || kind === "AbortError") {
+      return { status: "error", reason: "timeout", httpStatus: null };
+    }
+    return { status: "error", reason: "network", httpStatus: null, detail: networkDetail(error) };
+  }
+  const challenge = response.headers.get("x-amzn-waf-action");
+  if (response.status === 403 || response.status === 429 || challenge || /captcha/i.test(text)) {
+    return { status: "blocked", reason: `HTTP ${response.status}${challenge ? `, waf ${challenge}` : ""}` };
+  }
+  if (response.status === 404 && /not found/i.test(text)) return { status: "not_found" };
+  if (!response.ok || response.status !== 200) {
+    return { status: "error", reason: "http", httpStatus: response.status };
+  }
+  return { status: "ok", html: text };
+}
+
+/**
  * Works out 12Go's name and slug for a place by asking the Timetable Service for all
  * routes from each candidate name in turn. "Province 'x' not found" moves on to the
  * next name; a page of routes gives the name and, from its links, the slug, which
@@ -260,34 +326,87 @@ export async function lookUpPlace({
 }) {
   for (const name of candidates.slice(0, MAX_CANDIDATES)) {
     await beforeRequest();
-    let response;
-    let text;
-    try {
-      ({ response, text } = await fetchTextWithin(
-        fetchFn,
-        placeTimetableUrl(countryCode, name),
-        { headers: { Accept: "text/html", "Accept-Language": "en" }, cache: "no-store" },
-        timeoutMs,
-      ));
-    } catch (error) {
-      const kind = error instanceof Error ? error.name : "";
-      if (kind === "TimeoutError" || kind === "AbortError") {
-        return { status: "error", reason: "timeout", httpStatus: null };
-      }
-      return { status: "error", reason: "network", httpStatus: null, detail: networkDetail(error) };
-    }
-    const challenge = response.headers.get("x-amzn-waf-action");
-    if (response.status === 403 || response.status === 429 || challenge || /captcha/i.test(text)) {
-      return { status: "blocked", reason: `HTTP ${response.status}${challenge ? `, waf ${challenge}` : ""}` };
-    }
-    if (response.status === 404 && /not found/i.test(text)) continue;
-    if (!response.ok || response.status !== 200) {
-      return { status: "error", reason: "http", httpStatus: response.status };
-    }
-    const slug = slugFromPlacePage(text);
+    const page = await fetchPlacePage({ countryCode, name, fetchFn, timeoutMs });
+    if (page.status === "not_found") continue;
+    if (page.status !== "ok") return page;
+    const slug = slugFromPlacePage(page.html);
     // A known place with no routes, or routes only from another place, is no use
     // for links: try the next name.
     if (slug && isOwnSlug(placeName, slug)) return { status: "ok", timetableName: name, slug };
   }
   return { status: "not_found" };
+}
+
+/** The hubs harvested first, in this order (see scripts/build-12go-names.mjs --harvest). */
+export const HARVEST_HUBS = [
+  "Bangkok", "Phuket", "Krabi (Ao Nang)", "Koh Samui", "Surat Thani", "Chiang Mai", "Hanoi",
+  "Ho Chi Minh City", "Da Nang", "Bali", "Lombok", "Manila", "Cebu City", "Puerto Princesa",
+  "El Nido", "Coron", "Kuala Lumpur", "Penang", "Singapore", "Phnom Penh", "Siem Reap",
+];
+
+/** @type {Record<string, string>} */
+const ENTITY = { amp: "&", quot: '"', apos: "'", "#39": "'", nbsp: " ", ndash: "–" };
+
+/**
+ * The routes on a page of all routes from a place, from each route's header link
+ * (https://12go.asia/en/travel/{from}/{to}, text "From - To"): 12Go's slugs and its
+ * name for the destination, once per route.
+ * @param {string} html
+ * @returns {{ from: string; slug: string; name: string }[]}
+ */
+export function routeDestinations(html) {
+  /** @type {Map<string, { from: string; slug: string; name: string }>} */
+  const found = new Map();
+  const links = html.matchAll(
+    /<a\b[^>]*href="https:\/\/(?:www\.)?12go\.(?:asia|com)\/[a-z]{2}\/travel\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\?[^"]*)?"[^>]*>([^<]{1,160})<\/a>/g,
+  );
+  for (const [, from, slug, rawText] of links) {
+    const text = rawText.replace(/&(#39|[a-z]+);/gi, (m, code) => ENTITY[code.toLowerCase()] ?? m).trim();
+    const dash = text.indexOf(" - ");
+    if (dash === -1 || found.has(`${from}/${slug}`)) continue;
+    const name = text.slice(dash + 3).trim();
+    if (name) found.set(`${from}/${slug}`, { from, slug, name });
+  }
+  return [...found.values()];
+}
+
+/**
+ * What a hub's page of routes teaches: for each destination, our places whose own
+ * name (or a known spelling) the route's slug is, by isOwnSlug. A slug that fits two
+ * places of the same name is skipped: we can't tell them apart.
+ * @param {object} options
+ * @param {{ slug: string }} options.hub the hub's confirmed slug
+ * @param {string} options.html its page of routes
+ * @param {{ id: string; name: string }[]} options.places every place
+ * @returns {{ pageIsHub: boolean; routes: number; matches: { placeId: string; slug: string; timetableName: string }[]; ambiguous: string[] }}
+ */
+export function harvestMatches({ hub, html, places }) {
+  const pageIsHub = slugFromPlacePage(html) === hub.slug;
+  if (!pageIsHub) return { pageIsHub, routes: 0, matches: [], ambiguous: [] };
+  const destinations = routeDestinations(html).filter((d) => d.from === hub.slug);
+  /** @type {Map<string, { placeId: string; slug: string; timetableName: string; rank: number }>} */
+  const best = new Map();
+  const ambiguous = [];
+  for (const destination of destinations) {
+    let fits = places
+      .map((place) => ({ place, rank: ownSlugRank(place.name, destination.slug) }))
+      .filter((fit) => fit.rank >= 0);
+    // A place named exactly this wins over places that only match by their bracket or
+    // a shortened name ("Koh Jum / Koh Pu (Krabi)" is not Krabi).
+    if (fits.some((fit) => fit.rank === 0)) fits = fits.filter((fit) => fit.rank === 0);
+    const keys = fits.map((fit) => placeKey(fit.place.name));
+    if (new Set(keys).size < keys.length) {
+      ambiguous.push(destination.slug);
+      continue;
+    }
+    const timetableName = toSegment(destination.name);
+    if (!timetableName) continue;
+    for (const { place, rank } of fits) {
+      const current = best.get(place.id);
+      // One slug per place: its best spelling (Krabi (Ao Nang) → ao-nang, not krabi).
+      if (!current || rank < current.rank) best.set(place.id, { placeId: place.id, slug: destination.slug, timetableName, rank });
+    }
+  }
+  const matches = [...best.values()].map(({ placeId, slug, timetableName }) => ({ placeId, slug, timetableName }));
+  return { pageIsHub, routes: destinations.length, matches, ambiguous };
 }

@@ -3,6 +3,7 @@ import type { Place } from "../types";
 import {
   CACHE_MS,
   createTimetableService,
+  notFound,
   FAILURE_CACHE_MS,
   TIMETABLE_TIMEOUT_MS,
   timetableUrl,
@@ -49,6 +50,72 @@ describe("timetableUrl", () => {
     expect(timetableUrl("TH", "Phuket", "Koh-Phi-Phi")).toBe(
       "https://12go.asia/en/timetable/TH/Phuket/Koh-Phi-Phi?embedded&css=yes&z=17995494&lang=en&currency=USD",
     );
+  });
+});
+
+describe("notFound", () => {
+  it("reads which end 12Go did not know, as it words it", () => {
+    expect(notFound("Destination 'koh pha ngan' not found")).toEqual({ name: "koh pha ngan", end: "to" });
+    expect(notFound("Origin 'cebu city' not found")).toEqual({ name: "cebu city", end: "from" });
+    expect(notFound("Province 'x' not found")).toEqual({ name: "x", end: null });
+    expect(notFound("Something else")).toEqual({ name: null, end: null });
+  });
+});
+
+describe("Koh Samui → Koh Pha-ngan (12Go says \"Destination 'koh pha ngan' not found\")", () => {
+  const SAMUI = place("agoda-17198", "Koh Samui");
+  const PHANGAN = place("agoda-17402", "Koh Pha-ngan");
+
+  it("moves on to the next spelling, finds the route and learns the slug", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.includes("/Koh-Samui/Koh-Phangan?")) {
+        return new Response(timetablePage("koh-samui", "koh-phangan"), { status: 200 });
+      }
+      return new Response("Destination 'koh pha ngan' not found", { status: 404 });
+    }) as typeof fetch;
+    const saved: unknown[] = [];
+    const names = createNameStore({
+      entries: new Map([["agoda-17198", { placeId: "agoda-17198", timetableName: "Koh-Samui", slug: "koh-samui", verifiedAt: "2026-12-21", status: "ok" as const }]]),
+      fetchFn: (() => { throw new Error("no lookups here"); }) as unknown as typeof fetch,
+      persist: (entry) => saved.push(entry),
+      log: silent,
+    });
+    const { getTimetable } = createTimetableService({ fetchFn, names, log: silent });
+    const outcome = await getTimetable(SAMUI, PHANGAN);
+    expect(outcome).toMatchObject({ status: "ok", names: ["Koh-Samui", "Koh-Phangan"], slugs: ["koh-samui", "koh-phangan"] });
+    expect(urls.map((u) => /TH\/([^?]+)/.exec(u)![1])).toEqual(["Koh-Samui/Koh-Pha-ngan", "Koh-Samui/Koh-Phangan"]);
+    expect(names.slugOf("agoda-17402")).toBe("koh-phangan");
+    expect(saved).toEqual([expect.objectContaining({ placeId: "agoda-17402", timetableName: "Koh-Phangan", slug: "koh-phangan", source: "runtime" })]);
+  });
+
+  it("accepts a route link that is a spelling of the place, whatever name was asked", async () => {
+    // Asked as Koh-Pha-ngan, 12Go answers with its koh-phangan route: a spelling of
+    // the place's own name (hyphens, spaces and Ko/Koh ignored), so it is the leg's.
+    const fetchFn = (async () =>
+      new Response(timetablePage("koh-samui", "koh-phangan"), { status: 200 })) as unknown as typeof fetch;
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent });
+    expect(await getTimetable(SAMUI, PHANGAN)).toMatchObject({ status: "ok", slugs: ["koh-samui", "koh-phangan"] });
+  });
+
+  it("still refuses a route to another place", async () => {
+    const fetchFn = (async () =>
+      new Response(timetablePage("koh-samui", "koh-tao"), { status: 200 })) as unknown as typeof fetch;
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent });
+    expect(await getTimetable(SAMUI, PHANGAN)).toMatchObject({ status: "none", reason: "no-routes" });
+  });
+
+  it("stops when the 404 names neither place, rather than guess", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      urls.push(String(input));
+      return new Response("Destination 'somewhere else' not found", { status: 404 });
+    }) as typeof fetch;
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent });
+    expect(await getTimetable(SAMUI, PHANGAN)).toMatchObject({ status: "none", reason: "not-found" });
+    expect(urls).toHaveLength(1);
   });
 });
 

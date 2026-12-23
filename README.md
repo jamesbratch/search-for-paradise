@@ -144,14 +144,39 @@ The rules are in `src/lib/legs.ts`.
   Tagbilaran, Gili Trawangan).
   `--first=150` does the full guides, areas and 150 biggest Agoda places;
   `--seeds-only` writes the 12 seeds known from earlier tasks.
+  `npm run build:12go-names -- --harvest` reads, once each, the page of all routes
+  from every place with a confirmed slug (hubs first: Bangkok, Phuket, Krabi/Ao Nang,
+  Koh Samui, Surat Thani, Chiang Mai, Hanoi, Ho Chi Minh City, Da Nang, Bali, Lombok,
+  Manila, Cebu City, Puerto Princesa, El Nido, Coron, Kuala Lumpur, Penang,
+  Singapore, Phnom Penh, Siem Reap; a hub with no confirmed slug yet is skipped) and
+  matches each route's destination against our places: a place learns the slug (and
+  12Go's name for it, as `"source": "timetable"`) only when the route link's slug is
+  the place itself or a spelling of it, ignoring hyphens, spaces, Ko/Koh, "Island" and
+  accents. A slug that fits two places of the same name is skipped; a place named
+  exactly so wins over one that matches only without its bracket. It never replaces a
+  reviewed entry or a fresh confirmed slug. Same gentle rules: 30 s between requests
+  (240 s timeout per page), stops at a block and after 3 errors in a row, saves after
+  every page. `--harvest --dry-run --cache=DIR` does the same from pages saved in DIR
+  only, with no requests and nothing saved (`--cache=DIR` on a real harvest saves
+  each page there for later dry runs).
   The server also looks up places missing from the file, in the background (at most
   30 a minute, 2 at a time), and learns slugs from the route links in leg timetables.
   After a timeout it waits 24 hours before asking again (after other errors, 10
   minutes; "not found" stands for 30 days). Spellings to try that 12Go has not yet
   confirmed (Koh Phangan, Hua Hin, Hai Phong) are only names to ask for: a place gets
-  a slug, and so a route link, only from a lookup that worked. Names whose bracket
-  only says which one is meant, Kuta (Lombok) and Long Beach (San Vicente), are tried
-  and accepted only in full: never Bali's Kuta, or the San Vicente municipality.
+  a slug, and so a route link, only from a lookup or route link that confirmed it.
+  Names whose bracket only says which one is meant, Kuta (Lombok), Long Beach (San
+  Vicente) and Krabi (Ao Nang), are tried and accepted only in full (or as Ao Nang):
+  never Bali's Kuta, the San Vicente municipality or Krabi town. A bracket alone is
+  never a spelling of the place: in our names it is usually the province (Khao Sok
+  (Suratthani), Koh Jum / Koh Pu (Krabi)).
+- **Route links teach names**: a leg's timetable route counts as the leg's when its
+  slugs are the names asked for, the known slugs, or spellings of the places' names
+  (hyphens, spaces, Ko/Koh, "Island", accents and brackets ignored: `koh-phangan` for
+  Koh Pha-ngan), and the slug is then learned for the place. 12Go words its 404 its
+  own way ("Destination 'koh pha ngan' not found" for Koh-Pha-ngan), so names are
+  compared by letters and digits only and the next spelling is tried; before this, a
+  leg to Koh Pha-ngan stopped at the first 404 and never asked for Koh-Phangan.
 - **Learned names** (`data/12go-names-learned.json`): a slug the server confirms while
   running (from a leg's route link or a lookup, with the same checks) is written there
   with `"source": "runtime"` and its date, read back at start and merged over
@@ -182,7 +207,10 @@ The rules are in `src/lib/legs.ts`.
   requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup
   reaches our pages, and only https links on 12go.asia / 12go.com are kept. A page
   whose routes are not the leg asked for (12Go answered Hue → Hoi An with Hue → Da
-  Nang) counts as no timetable. While it loads, the card says "Checking 12Go…". When
+  Nang) counts as no timetable. While it loads, the card says "Checking 12Go…". Without a
+  timetable, the card says "No typical times for this leg: check 12Go for options."
+  only when both places have 12Go slugs; otherwise "We haven't matched Koh Pha-ngan
+  to 12Go yet: search this leg below.", above the 12Go search form button. When
   there is one, the card shows one summary line per kind of transport, each with its
   own price (US$) and duration ranges, and a "Typical timetable" expander, and its
   route link replaces the search link. Each

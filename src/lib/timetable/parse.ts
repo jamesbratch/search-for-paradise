@@ -182,29 +182,38 @@ const routePath = (link: string | null) =>
 
 /**
  * The routes in a Timetable Service page, or null when nothing could be read. With
- * `wanted`, the first route between one of the wanted from and to slugs goes first,
- * and a page without such a route gives null: 12Go sometimes answers with a nearby
- * route instead (Hue → Hoi An gave Hue → Da Nang), which must not stand in for the leg.
+ * `wanted`, the first route between the wanted places goes first, and a page without
+ * such a route gives null: 12Go sometimes answers with a nearby route instead (Hue →
+ * Hoi An gave Hue → Da Nang), which must not stand in for the leg. A route's slug is
+ * wanted when it is in the list or passes the test (e.g. a spelling of the place's
+ * name: "koh-phangan" for Koh Pha-ngan). Every route is checked, then five are kept.
  */
 export function parseTimetable(
   html: string,
-  wanted?: { fromSlugs: string[]; toSlugs: string[] },
+  wanted?: {
+    fromSlugs: string[];
+    toSlugs: string[];
+    fromMatches?: (slug: string) => boolean;
+    toMatches?: (slug: string) => boolean;
+  },
 ): Timetable | null {
   const body = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, "");
   const routes = body
     .split(/<div\b[^>]*class="[^"]*\bone2go-route-container\b[^"]*"[^>]*>/i)
-    .slice(1)
+    .slice(1, 400)
     .map(parseRoute)
-    .filter((r): r is TimetableRoute => r !== null)
-    .slice(0, 5);
+    .filter((r): r is TimetableRoute => r !== null);
   if (routes.length === 0) return null;
   if (wanted) {
     const index = routes.findIndex((r) => {
       const [from, to] = routePath(r.link)?.split("/") ?? [];
-      return wanted.fromSlugs.includes(from) && wanted.toSlugs.includes(to);
+      if (!from || !to) return false;
+      const fromOk = wanted.fromSlugs.includes(from) || (wanted.fromMatches?.(from) ?? false);
+      const toOk = wanted.toSlugs.includes(to) || (wanted.toMatches?.(to) ?? false);
+      return fromOk && toOk;
     });
     if (index === -1) return null;
     if (index > 0) routes.unshift(...routes.splice(index, 1));
   }
-  return { routes };
+  return { routes: routes.slice(0, 5) };
 }
