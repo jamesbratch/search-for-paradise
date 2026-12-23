@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
+import { FLIGHT_NOTE, flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
 import {
   formatDurationRange,
   formatPriceRange,
@@ -50,15 +50,13 @@ export function LegCardView({
         <span className="text-slate-600">(rough guide)</span>
       </p>
       {flight && (
-        <p className="mt-0.5">
-          <span className="font-semibold">
+        <>
+          <p className="mt-0.5 font-semibold">
             <span aria-hidden="true">✈ </span>
-            {flight.from.iata} → {flight.to.iata}
-          </span>{" "}
-          <span className="text-slate-600">
-            · {flight.from.name} to {flight.to.name}
-          </span>
-        </p>
+            {flightAirportsText(flight.from, flight.to)}
+          </p>
+          <p className="text-slate-600">{FLIGHT_NOTE}</p>
+        </>
       )}
       {checking && (
         <p role="status" className="mt-0.5 text-slate-600">

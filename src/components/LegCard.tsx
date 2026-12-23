@@ -2,38 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { buildLeg, type PlaceTransport } from "@/lib/legs";
-import type { Timetable } from "@/lib/timetable/types";
 import type { Place } from "@/lib/types";
+import { type LegInfo, loadLeg, NO_LEG_INFO } from "./leg-info";
 import { LegCardView } from "./LegCardView";
-
-type LegInfo = {
-  timetable: Timetable | null;
-  /** 12Go's slugs, when the server knows them (resolved, never guessed). */
-  slugs: { from: string | null; to: string | null };
-};
-
-const NOTHING: LegInfo = { timetable: null, slugs: { from: null, to: null } };
-
-/** One request per leg per page load, shared by every card showing that leg. */
-const requests = new Map<string, Promise<LegInfo>>();
-
-function loadLeg(fromId: string, toId: string): Promise<LegInfo> {
-  const key = `${fromId}>${toId}`;
-  let request = requests.get(key);
-  if (!request) {
-    const query = new URLSearchParams({ from: fromId, to: toId });
-    request = fetch(`/api/timetable?${query}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((body: Partial<LegInfo> | null) => ({
-        timetable: body?.timetable ?? null,
-        slugs: { from: body?.slugs?.from ?? null, to: body?.slugs?.to ?? null },
-      }))
-      .catch(() => NOTHING);
-    // A failed request may be retried on the next page load, not straight away.
-    requests.set(key, request);
-  }
-  return request;
-}
 
 /**
  * Getting from one stop to the next: a rough guide and a link to 12Go. 12Go's
@@ -58,7 +29,7 @@ export function LegCard({
   const [loaded, setLoaded] = useState<{ key: string; info: LegInfo } | null>(null);
   const [expanded, setExpanded] = useState(false);
   const key = `${from.id}>${to.id}`;
-  const info = loaded?.key === key ? loaded.info : NOTHING;
+  const info = loaded?.key === key ? loaded.info : NO_LEG_INFO;
   const { timetable } = info;
   /** Set once the card is on screen and the request has started. */
   const [requested, setRequested] = useState<string | null>(null);

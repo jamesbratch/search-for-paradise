@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "placeId": "agoda-15903",
+    "timetableName": "Boracay",
+    "slug": "boracay",
+    "verifiedAt": "2026-12-22",
+    "status": "ok",
+    "source": "runtime"
+  },
+  {
+    "placeId": "area-panglao",
+    "timetableName": "Panglao",
+    "slug": "panglao",
+    "verifiedAt": "2026-12-22",
+    "status": "ok",
+    "source": "runtime"
+  }
+]

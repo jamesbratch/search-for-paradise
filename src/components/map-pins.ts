@@ -1,7 +1,10 @@
+import { TROPICAL as p } from "@/lib/map-style";
+import { LEG_MODE_ICON, type LegMode } from "@/lib/route-arcs";
+
 /** `visibility` holds the classes that decide when the name shows. */
-function createName(name: string, visibility: string) {
+function createName(name: string, className: string, visibility: string) {
   const label = document.createElement("span");
-  label.className = `absolute top-9 left-1/2 hidden -translate-x-1/2 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-slate-900 shadow-sm ${visibility}`;
+  label.className = `absolute top-full left-1/2 hidden -translate-x-1/2 whitespace-nowrap shadow ${className} ${visibility}`;
   label.textContent = name;
   return label;
 }
@@ -18,11 +21,19 @@ export function createStopPin(name: string, number: number) {
   const pin = document.createElement("div");
   pin.setAttribute("role", "img");
   pin.setAttribute("aria-label", `Stop ${number}: ${name}`);
-  pin.className = "pointer-events-none z-10 grid size-11 place-items-center";
-  pin.append(
-    createDot(String(number), "size-7 bg-teal-700 text-sm"),
-    createName(name, "group-data-[names=true]/map:block"),
+  // A 36px pin in a 44px box, its name below.
+  pin.className = "pointer-events-none relative z-10 grid size-11 place-items-center";
+  const dot = document.createElement("span");
+  dot.className = "grid size-9 place-items-center rounded-full text-base font-bold shadow-lg";
+  Object.assign(dot.style, { background: p.pin, color: p.pinText, border: `3px solid ${p.routeCasing}` });
+  dot.textContent = String(number);
+  const label = createName(
+    name,
+    "-mt-0.5 rounded-md px-2 py-0.5 text-sm font-bold",
+    "group-data-[names=true]/map:block",
   );
+  Object.assign(label.style, { background: p.pinLabelBg, color: p.pinLabelText });
+  pin.append(dot, label);
   return pin;
 }
 
@@ -35,15 +46,36 @@ export function createAddPin(name: string, onAdd: () => void) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.setAttribute("aria-label", `Add ${name} to your trip`);
-  pin.className = 
-    "group/pin grid size-11 cursor-pointer place-items-center group-data-[zoom=far]/map:hidden hover:z-20 focus-visible:z-20";
-  pin.append(
-    createDot("+", "size-6 bg-slate-500 text-base leading-none"),
-    createName(
-      name,
-      "group-hover/pin:block group-focus-visible/pin:block group-data-[names=true]/map:group-data-[zoom=close]/map:block",
-    ),
+  pin.className =
+    "group/pin relative grid size-11 cursor-pointer place-items-center group-data-[zoom=far]/map:hidden hover:z-20 focus-visible:z-20";
+  const label = createName(
+    name,
+    "-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-slate-900",
+    "group-hover/pin:block group-focus-visible/pin:block group-data-[names=true]/map:group-data-[zoom=close]/map:block",
   );
+  pin.append(createDot("+", "size-6 bg-slate-500 text-base leading-none"), label);
   pin.addEventListener("click", onAdd);
   return pin;
+}
+
+/**
+ * The icon at a leg's middle: ✈, ⛴ or 🚐 when known (see legMode), otherwise a
+ * small plain dot that claims nothing.
+ */
+export function createModeIcon(mode: LegMode) {
+  const { icon, label } = LEG_MODE_ICON[mode];
+  const element = document.createElement("span");
+  element.setAttribute("role", "img");
+  element.setAttribute("aria-label", label);
+  element.dataset.mode = mode;
+  if (mode === "unknown") {
+    element.className = "pointer-events-none block size-3 rounded-full shadow";
+    Object.assign(element.style, { background: p.iconBorder, border: `2px solid ${p.iconBg}` });
+    return element;
+  }
+  element.className =
+    "pointer-events-none grid size-8 place-items-center rounded-full text-lg leading-none font-bold shadow";
+  Object.assign(element.style, { background: p.iconBg, border: `2px solid ${p.iconBorder}`, color: p.iconBorder });
+  element.textContent = icon;
+  return element;
 }

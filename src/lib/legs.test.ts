@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { getPlace } from "./place-index";
 import {
   buildLeg,
+  flightAirportsText,
   legGuide,
   NO_TRANSPORT,
   type PlaceTransport,
+  shortAirportName,
   twelveGoLink,
   withTravelDate,
 } from "./legs";
@@ -181,5 +183,20 @@ describe("buildLeg", () => {
     expect(result.guide).toBe("long");
     expect(result.flight).toBeNull();
     expect(result.link).toBeNull();
+  });
+});
+
+describe("flight wording", () => {
+  it("shortens airport names to the place", () => {
+    expect(shortAirportName("Bohol-Panglao International Airport")).toBe("Bohol-Panglao");
+    expect(shortAirportName("El Nido Airport")).toBe("El Nido");
+    expect(shortAirportName("Clark International Airport / Clark Air Base")).toBe("Clark");
+    expect(shortAirportName("Godofredo P. Ramos Airport")).toBe("Godofredo P. Ramos");
+  });
+
+  it("names both airports and their codes, never a route", () => {
+    const eni = { iata: "ENI", name: "El Nido Airport", distanceKm: 5 };
+    const tag = { iata: "TAG", name: "Bohol-Panglao International Airport", distanceKm: 8 };
+    expect(flightAirportsText(eni, tag)).toBe("Nearest airports: El Nido (ENI) and Bohol-Panglao (TAG)");
   });
 });
