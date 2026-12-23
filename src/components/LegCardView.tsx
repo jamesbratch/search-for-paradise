@@ -17,6 +17,14 @@ export const TIMETABLE_NOTE =
 /** Above the transport lines: they are 12Go's typical figures, never live ones. */
 export const TYPICAL_LABEL = "Typical prices from 12Go · not live";
 
+/** 12Go's timetable couldn't be had (blocked, timeout, error): never left unsaid. */
+export const TIMETABLE_UNAVAILABLE = "Typical times unavailable right now: check 12Go for live times.";
+/** 12Go has no typical timetable for the leg (or the service can't cover it). */
+export const TIMETABLE_NONE = "No typical times for this leg: check 12Go for options.";
+
+/** Why a loaded leg has no timetable. */
+export type TimetableGap = "unavailable" | "none";
+
 /**
  * A leg card's content. It sits under the previous stop, whose check-out date is
  * the travel date in its links. 12Go's timetable, once loaded, adds a summary line per
@@ -25,6 +33,7 @@ export const TYPICAL_LABEL = "Typical prices from 12Go · not live";
 export function LegCardView({
   leg,
   timetable = null,
+  gap = null,
   checking = false,
   expanded = false,
   onToggle,
@@ -32,6 +41,8 @@ export function LegCardView({
 }: {
   leg: Leg;
   timetable?: Timetable | null;
+  /** Once asked: why there is no timetable, if there isn't one. */
+  gap?: TimetableGap | null;
   /** While 12Go's timetable is being asked for. */
   checking?: boolean;
   expanded?: boolean;
@@ -62,6 +73,14 @@ export function LegCardView({
         <p role="status" className="mt-0.5 text-slate-600">
           Checking 12Go…
         </p>
+      )}
+      {!checking && !summary && gap === "unavailable" && (
+        <p role="status" className="mt-0.5 text-slate-600">
+          {TIMETABLE_UNAVAILABLE}
+        </p>
+      )}
+      {!checking && !summary && gap === "none" && link && (
+        <p className="mt-0.5 text-slate-600">{TIMETABLE_NONE}</p>
       )}
       {summary && (
         <>

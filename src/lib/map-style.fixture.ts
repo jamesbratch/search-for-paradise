@@ -18,10 +18,10 @@ export const liberty = {
     { id: "road_path_pedestrian", type: "line", source: "openmaptiles", "source-layer": "transportation", minzoom: 14 },
     { id: "highway-name-major", type: "symbol", source: "openmaptiles", "source-layer": "transportation_name", minzoom: 12.2 },
     { id: "poi_r1", type: "symbol", source: "openmaptiles", "source-layer": "poi" },
-    { id: "highway-shield-non-us", type: "symbol", source: "openmaptiles", "source-layer": "transportation_name" },
+    { id: "highway-shield-non-us", type: "symbol", source: "openmaptiles", "source-layer": "transportation_name", layout: { "text-field": ["to-string", ["get", "ref"]] } },
     { id: "label_village", type: "symbol", source: "openmaptiles", "source-layer": "place" },
-    { id: "label_city", type: "symbol", source: "openmaptiles", "source-layer": "place" },
-    { id: "water_name_point_label", type: "symbol", source: "openmaptiles", "source-layer": "water_name" },
+    { id: "label_city", type: "symbol", source: "openmaptiles", "source-layer": "place", layout: { "text-field": ["case", ["has", "name:nonlatin"], ["concat", ["get", "name:latin"], "\n", ["get", "name:nonlatin"]], ["coalesce", ["get", "name_en"], ["get", "name"]]] } },
+    { id: "water_name_point_label", type: "symbol", source: "openmaptiles", "source-layer": "water_name", layout: { "text-field": ["case", ["has", "name:nonlatin"], ["concat", ["get", "name:latin"], "\n", ["get", "name:nonlatin"]], ["coalesce", ["get", "name_en"], ["get", "name"]]] } },
   ],
 } as unknown as StyleSpecification;
 

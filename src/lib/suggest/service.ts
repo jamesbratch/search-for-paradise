@@ -17,11 +17,15 @@ const MAX_CACHE_ENTRIES = 1_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SuggestedRoute = {
+  /** The theme, e.g. "Island hopper". */
   title: string;
+  /** 0–3 theme tags. */
+  chips: string[];
+  /** One "why this fits" line. */
   summary: string;
   seasonNote: string | null;
   /** `picker` is set for a region that is never a stop: the user picks a town. */
-  stops: { place: Place; nights: number; reason: string; picker?: RegionPicker }[];
+  stops: { place: Place; nights: number; picker?: RegionPicker }[];
 };
 
 /** Regions the model might name anyway, though they are never candidates. */
@@ -35,13 +39,17 @@ export type SuggestResult =
   | { ok: true; generatedBy: string; options: SuggestedRoute[] }
   | { ok: false; error: "busy" | "failed" | "no-options" | "too-few-places" };
 
-/** A request's cache key: the same answer suits any dates in the same month. */
+/**
+ * A request's cache key: the same answer suits any dates in the same month.
+ * "Show different ideas" (refresh) is never cached: it asks for a new set.
+ */
 export const cacheKey = (r: SuggestRequest, nights: number) =>
   [r.countryCode, r.startDate.slice(0, 7), nights, r.interests.toSorted().join("+"), r.pace].join("|");
 
 /**
  * Suggestions with limits on cost: 5 a minute and 30 a day per address, and a daily
- * cap on AI calls for everyone. Answers are cached for 24 hours. All counts live in
+ * cap on AI calls for everyone. Answers are cached for 24 hours; "Show different
+ * ideas" is not cached and counts against every limit. All counts live in
  * this process's memory, so they reset on restart.
  */
 export function createSuggestionService({
@@ -66,10 +74,15 @@ export function createSuggestionService({
 
     const provider = getProvider();
     if (!provider) return { ok: false, error: "failed" };
+    // Only our own place ids go back to the model, never anything else from the client.
+    const known = new Set(candidates.map((c) => c.id));
+    const avoid = (request.avoid ?? [])
+      .map((route) => route.filter((id) => known.has(id)))
+      .filter((route) => route.length > 0);
     let raw: unknown;
     try {
       raw = await provider.suggestRoutes({
-        ...buildPrompt(request, nights, candidates, stops),
+        ...buildPrompt(request, nights, candidates, stops, avoid),
         responseSchema: responseSchema(stops),
       });
     } catch (error) {
@@ -79,6 +92,7 @@ export function createSuggestionService({
     const { options, corrections } = validateSuggestions(raw, {
       candidates,
       nights,
+      avoid,
       pickers: PICKER_REGIONS.filter((r) => getPlace(r.id)?.countryCode === request.countryCode),
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);
@@ -103,6 +117,9 @@ export function createSuggestionService({
     }
     const range = nightsBetween(request.startDate, request.endDate);
     if (!range.ok) return { ok: false, error: "failed" } as const;
+
+    // A refresh counts against the limits above and the daily cap, like any request.
+    if (request.refresh) return generate(request, range.nights);
 
     const key = cacheKey(request, range.nights);
     const cached = cache.get(key);

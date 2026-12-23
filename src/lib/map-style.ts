@@ -2,7 +2,7 @@
 // its tiles, glyphs, sprite and attribution are kept; only colours, label choices and
 // road zooms change. Plain functions, no DOM, so tests run without a browser.
 
-import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
 
 /** Roads (and their names) appear only from this zoom. */
 export const ROADS_FROM_ZOOM = 9;
@@ -73,13 +73,31 @@ const HIDDEN = [
   /^building-3d$/,
 ];
 
+/**
+ * One label per place, in English: OpenMapTiles' English name, then the Latin
+ * transliteration. Its name_en and plain name are used only when the place has no
+ * name in another script, because name_en falls back to the local name (a Khmer
+ * village would show in Khmer). A place known only in local script gets no label.
+ * Never a second line in local script (liberty shows "Bangkok" over "กรุงเทพมหานคร").
+ */
+export const ENGLISH_NAME: ExpressionSpecification = [
+  "coalesce",
+  ["get", "name:en"],
+  ["get", "name:latin"],
+  // OpenMapTiles sets name:nonlatin when the name is in another script.
+  ["case", ["has", "name:nonlatin"], "", ["coalesce", ["get", "name_en"], ["get", "name"]]],
+];
+
+/** True for a label built from a place's name (not a road shield's number). */
+const labelsName = (textField: unknown) => /"name[:_"]/.test(JSON.stringify(textField ?? null));
+
 const isRoad = (layer: LayerSpecification) =>
   "source-layer" in layer &&
   (layer["source-layer"] === "transportation" || layer["source-layer"] === "transportation_name");
 
 /**
- * A copy of liberty with the palette's colours, fewer labels and roads only from
- * zoom 9. Layers it doesn't know keep their own look, so another style still works.
+ * A copy of liberty with the palette's colours, fewer labels, English names only and
+ * roads only from zoom 9. Layers it doesn't know keep their own look, so another style still works.
  */
 export function adjustStyle(liberty: StyleSpecification, p: Palette = TROPICAL): StyleSpecification {
   const layers = liberty.layers.flatMap((original): LayerSpecification[] => {
@@ -113,6 +131,8 @@ export function adjustStyle(liberty: StyleSpecification, p: Palette = TROPICAL):
     } else if (p.road && id === "road_area_pattern") return [];
 
     if (layer.type === "symbol") {
+      const layout = (layer.layout ??= {});
+      if (labelsName(layout["text-field"])) layout["text-field"] = structuredClone(ENGLISH_NAME);
       paint["text-color"] = sourceLayer === "water_name" ? p.waterLabel : p.labelText;
       paint["text-halo-color"] = p.labelHalo;
     }

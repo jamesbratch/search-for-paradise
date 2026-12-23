@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustStyle, contrast, contrastChecks, luminance, ROADS_FROM_ZOOM, TROPICAL } from "./map-style";
+import { adjustStyle, contrast, contrastChecks, ENGLISH_NAME, luminance, ROADS_FROM_ZOOM, TROPICAL } from "./map-style";
 import { layer, liberty } from "./map-style.fixture";
 
 describe("the app's map style (Tropical)", () => {
@@ -30,6 +30,24 @@ describe("the app's map style (Tropical)", () => {
     expect(layer(style, "water")?.paint?.["fill-color"]).toBe(TROPICAL.water);
     expect(layer(style, "label_city")?.paint?.["text-color"]).toBe(TROPICAL.labelText);
     expect(layer(style, "water_name_point_label")?.paint?.["text-color"]).toBe(TROPICAL.waterLabel);
+  });
+
+  it("labels places in English only, never with a second line in local script", () => {
+    const fieldOf = (id: string) => (layer(style, id) as { layout?: Record<string, unknown> })?.layout?.["text-field"];
+    for (const id of ["label_city", "water_name_point_label"]) {
+      expect(fieldOf(id)).toEqual(ENGLISH_NAME);
+      expect(JSON.stringify(fieldOf(id))).not.toMatch(/concat|get","name:nonlatin/);
+    }
+    expect(ENGLISH_NAME.slice(1)).toEqual([
+      ["get", "name:en"],
+      ["get", "name:latin"],
+      // name_en and the plain name only for Latin-script names (name_en falls back to the local name).
+      ["case", ["has", "name:nonlatin"], "", ["coalesce", ["get", "name_en"], ["get", "name"]]],
+    ]);
+    // A label that shows a number (a road's "ref"), not a name, is left alone.
+    const refLayer = { id: "road_ref", type: "symbol", source: "openmaptiles", "source-layer": "transportation_name", layout: { "text-field": ["to-string", ["get", "ref"]] } };
+    const shields = adjustStyle({ ...liberty, layers: [refLayer] } as unknown as typeof liberty);
+    expect((shields.layers[0] as { layout?: Record<string, unknown> }).layout?.["text-field"]).toEqual(["to-string", ["get", "ref"]]);
   });
 
   it("has a softer sea than the preview's turquoise, short of its soft blue", () => {

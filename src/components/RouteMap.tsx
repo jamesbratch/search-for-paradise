@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type GeoJSONSource,
   LngLatBounds,
   type Map as MapLibreMap,
   Marker,
@@ -12,10 +11,11 @@ import { fullGuidePlaces } from "@/lib/destinations";
 import { distanceKm } from "@/lib/geo";
 import { legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
-import { arcMiddle, legMode, tripArcs } from "@/lib/route-arcs";
+import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { Place } from "@/lib/types";
 import { legKey, loadedLegInfo, noLegInfoOnServer, subscribeLegInfo } from "./leg-info";
 import { createAddPin, createModeIcon, createStopPin } from "./map-pins";
+import { addRouteArcs, setRouteArcs } from "./route-layers";
 
 const ROUTE_ID = "route-order";
 
@@ -76,28 +76,7 @@ export default function RouteMap({
     });
 
     map.on("style.load", () => {
-      map.addSource(ROUTE_ID, {
-        type: "geojson",
-        data: tripArcs(stopsRef.current),
-      });
-      map.addLayer({
-        id: `${ROUTE_ID}-casing`,
-        type: "line",
-        source: ROUTE_ID,
-        layout: { "line-cap": "round" },
-        paint: { "line-color": TROPICAL.routeCasing, "line-width": 7 },
-      });
-      map.addLayer({
-        id: ROUTE_ID,
-        type: "line",
-        source: ROUTE_ID,
-        layout: { "line-cap": "round" },
-        paint: {
-          "line-color": TROPICAL.route,
-          "line-width": 3.5,
-          "line-dasharray": [2, 1.5],
-        },
-      });
+      addRouteArcs(map, ROUTE_ID, stopsRef.current);
     });
 
     return () => {
@@ -112,7 +91,7 @@ export default function RouteMap({
 
     // Before the style has loaded there is no source yet; it starts from this ref.
     stopsRef.current = stops;
-    map.getSource<GeoJSONSource>(ROUTE_ID)?.setData(tripArcs(stops));
+    setRouteArcs(map, ROUTE_ID, stops);
 
     const addMarker = (place: Place, element: HTMLElement) =>
       new Marker({ element }).setLngLat(position(place)).addTo(map);

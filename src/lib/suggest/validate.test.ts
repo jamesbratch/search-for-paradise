@@ -11,10 +11,11 @@ const check = (raw: unknown, nights = 10, list = candidates) =>
   validateSuggestions(raw, { candidates: list, nights });
 
 const option = (stops: [string, number][], extra = {}) => ({
-  title: "Beaches and reefs",
-  summary: "Sand and snorkelling.",
+  title: "Beaches & diving",
+  chips: ["Snorkelling", "Quiet beaches"],
+  summary: "Sand and reefs for a diver who likes a slow pace.",
   seasonNote: "Dry season, calm seas.",
-  stops: stops.map(([placeId, nights]) => ({ placeId, placeName: placeId.toUpperCase(), nights, reason: "Good beaches." })),
+  stops: stops.map(([placeId, nights]) => ({ placeId, placeName: placeId.toUpperCase(), nights })),
   ...extra,
 });
 
@@ -27,7 +28,7 @@ describe("validateSuggestions", () => {
       const byId = withPickers({ options: [option([["c", 5], ["palawan", 5]])] });
       expect(byId.options[0].stops[1]).toMatchObject({ placeId: "palawan", picker: true });
       const byName = withPickers({
-        options: [{ ...option([["c", 5]]), stops: [...option([["c", 5]]).stops, { placeId: "x", placeName: "Palawan", nights: 5, reason: "" }] }],
+        options: [{ ...option([["c", 5]]), stops: [...option([["c", 5]]).stops, { placeId: "x", placeName: "Palawan", nights: 5 }] }],
       });
       expect(byName.options[0].stops[1]).toMatchObject({ placeId: "palawan", picker: true });
       expect(byName.corrections.map((c) => c.change)).toContain("stop palawan is a region: shown as a picker");
@@ -49,7 +50,7 @@ describe("validateSuggestions", () => {
     const { options, corrections } = check({ options: [option([["a", 4], ["b", 6]])] });
     const { stops, ...rest } = option([["a", 4], ["b", 6]]);
     // The name is only for recovery; routes carry the id.
-    expect(options).toEqual([{ ...rest, stops: stops.map(({ placeId, nights, reason }) => ({ placeId, nights, reason })) }]);
+    expect(options).toEqual([{ ...rest, stops: stops.map(({ placeId, nights }) => ({ placeId, nights })) }]);
     expect(corrections).toEqual([]);
   });
 
@@ -72,7 +73,7 @@ describe("validateSuggestions", () => {
       { id: "agoda-1", name: "San Jose" },
       { id: "agoda-2", name: "San José" },
     ];
-    const stop = (placeId: string, placeName: string, nights: number) => ({ placeId, placeName, nights, reason: "" });
+    const stop = (placeId: string, placeName: string, nights: number) => ({ placeId, placeName, nights });
     const raw = {
       options: [{
         title: "T", summary: "", seasonNote: null,
@@ -97,7 +98,7 @@ describe("validateSuggestions", () => {
 
   it("never recovers by a name that only partly matches", () => {
     const raw = { options: [option([["a", 5], ["b", 5]])] };
-    raw.options[0].stops[1] = { placeId: "x", placeName: "B Island", nights: 5, reason: "" };
+    raw.options[0].stops[1] = { placeId: "x", placeName: "B Island", nights: 5 };
     expect(check(raw).options).toEqual([]);
   });
 
@@ -157,21 +158,21 @@ describe("validateSuggestions", () => {
       title: "Islands from $30 a night",
       summary: "Rooms around 1,500 THB.",
       seasonNote: "Ferries take 2 hours in rough seas.",
+      chips: ["Under $50", "Diving"],
     });
-    raw.stops[0].reason = "Just 45 min by boat from the pier.";
     const { options, corrections } = check({ options: [raw] });
     expect(options[0]).toMatchObject({
       title: "Route option 1",
+      chips: ["Diving"],
       summary: "",
       seasonNote: null,
-      stops: [{ reason: "" }, { reason: "Good beaches." }],
     });
-    expect(corrections.map((c) => c.change)).toContain("reason 1 removed: price or travel time");
+    expect(corrections.map((c) => c.change)).toContain("chip 1 removed: price or travel time");
   });
 
   it("shortens text that is too long", () => {
     const { options } = check({ options: [option([["a", 5], ["b", 5]], { title: "word ".repeat(30) })] });
-    expect(options[0].title.length).toBeLessThanOrEqual(60);
+    expect(options[0].title.length).toBeLessThanOrEqual(30);
     expect(options[0].title.endsWith("…")).toBe(true);
   });
 
@@ -184,11 +185,42 @@ describe("validateSuggestions", () => {
     expect(check(raw).options).toEqual([]);
   });
 
-  it("keeps at most three options", () => {
+  it("keeps up to four options, and no more", () => {
     const routes: [string, number][][] = [
-      [["a", 5], ["b", 5]], [["b", 5], ["c", 5]], [["c", 5], ["d", 5]], [["d", 5], ["a", 5]],
+      [["a", 5], ["b", 5]], [["b", 5], ["c", 5]], [["c", 5], ["d", 5]], [["d", 5], ["a", 5]], [["a", 5], ["c", 5]],
     ];
-    expect(check({ options: routes.map((r) => option(r)) }).options).toHaveLength(3);
+    const { options, corrections } = check({ options: routes.map((r) => option(r)) });
+    expect(options).toHaveLength(4);
+    expect(corrections.map((c) => c.change)).toContain("kept the first 4 of 5 options");
+  });
+
+  it("keeps a theme name and 2–3 chips, clipped, without repeats", () => {
+    const { options } = check({
+      options: [
+        option([["a", 5], ["b", 5]], { title: "Island hopper", chips: ["Snorkelling", "snorkelling", "Sunsets", "Food", "Night markets"] }),
+      ],
+    });
+    expect(options[0].title).toBe("Island hopper");
+    expect(options[0].chips).toEqual(["Snorkelling", "Sunsets", "Food"]);
+    const long = check({ options: [option([["a", 5], ["b", 5]], { chips: ["A very long theme tag indeed", "Reefs"] })] });
+    expect(long.options[0].chips[0].length).toBeLessThanOrEqual(20);
+    const none = check({ options: [option([["a", 5], ["b", 5]], { chips: "nope" })] });
+    expect(none.options[0].chips).toEqual([]);
+  });
+
+  it("drops an option with the same places as another, in any order", () => {
+    const { options, corrections } = check({ options: [option([["a", 5], ["b", 5]]), option([["b", 4], ["a", 6]])] });
+    expect(options).toHaveLength(1);
+    expect(corrections.map((c) => c.change)).toContain("dropped option: same places as another");
+  });
+
+  it("drops an option the traveller has already seen (Show different ideas)", () => {
+    const { options, corrections } = validateSuggestions(
+      { options: [option([["b", 5], ["a", 5]]), option([["c", 5], ["d", 5]])] },
+      { candidates, nights: 10, avoid: [["a", "b"]] },
+    );
+    expect(options.map((o) => o.stops.map((s) => s.placeId))).toEqual([["c", "d"]]);
+    expect(corrections.map((c) => c.change)).toContain("dropped option: same places as one already shown");
   });
 });
 

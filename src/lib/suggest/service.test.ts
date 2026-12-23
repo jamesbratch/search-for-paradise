@@ -18,9 +18,9 @@ const GOOD = {
       summary: "Beaches and reefs.",
       seasonNote: null,
       stops: [
-        { placeId: "phuket", nights: 7, reason: "Easy start." },
-        { placeId: "koh-phi-phi", nights: 7, reason: "Reefs." },
-        { placeId: "koh-lanta", nights: 7, reason: "Quiet beaches." },
+        { placeId: "phuket", nights: 7 },
+        { placeId: "koh-phi-phi", nights: 7 },
+        { placeId: "koh-lanta", nights: 7 },
       ],
     },
   ],
@@ -55,8 +55,8 @@ describe("suggestion service", () => {
           summary: "",
           seasonNote: null,
           stops: [
-            { placeId: "area-panglao", placeName: "Panglao", nights: 10, reason: "" },
-            { placeId: "agoda-16185", placeName: "Palawan", nights: 11, reason: "" },
+            { placeId: "area-panglao", placeName: "Panglao", nights: 10 },
+            { placeId: "agoda-16185", placeName: "Palawan", nights: 11 },
           ],
         },
       ],
@@ -166,6 +166,49 @@ describe("suggestion service", () => {
 
   it("fails without a configured provider", async () => {
     expect(await service(200, null)(REQUEST, "ip")).toEqual({ ok: false, error: "failed" });
+  });
+
+  describe("Show different ideas (refresh)", () => {
+    const SHOWN = [["phuket", "koh-phi-phi", "koh-lanta"]];
+    const REFRESH: SuggestRequest = { ...REQUEST, refresh: 1, avoid: SHOWN };
+    const NEW = {
+      options: [
+        { ...GOOD.options[0], title: "Slow and easy", stops: [{ placeId: "koh-lanta", nights: 11 }, { placeId: "koh-lipe", nights: 10 }] },
+      ],
+    };
+
+    it("asks the AI again, past the cache, sending the routes already shown", async () => {
+      const suggest = service();
+      await suggest(REQUEST, "ip");
+      suggestRoutes.mockResolvedValue(NEW);
+      const result = await suggest(REFRESH, "ip");
+      expect(suggestRoutes).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(suggestRoutes.mock.calls[1][0].prompt).avoidRoutes).toEqual(SHOWN);
+      expect(result.ok && result.options.map((o) => o.title)).toEqual(["Slow and easy"]);
+      // The first answer is still cached for everyone else.
+      await suggest(REQUEST, "other");
+      expect(suggestRoutes).toHaveBeenCalledTimes(2);
+    });
+
+    it("drops a repeat of a route already shown, and sends only known place ids", async () => {
+      const suggest = service();
+      suggestRoutes.mockResolvedValue({ options: [GOOD.options[0], NEW.options[0]] });
+      const result = await suggest({ ...REFRESH, avoid: [[...SHOWN[0], "not-a-place"], ["also-unknown"]] }, "ip");
+      expect(JSON.parse(suggestRoutes.mock.calls[0][0].prompt).avoidRoutes).toEqual(SHOWN);
+      expect(result.ok && result.options.map((o) => o.title)).toEqual(["Slow and easy"]);
+    });
+
+    it("counts against the per-minute limit and the daily cap like any request", async () => {
+      const now = Date.parse("2027-01-01T00:00:00Z");
+      const suggest = service();
+      for (let i = 0; i < 5; i++) await suggest({ ...REFRESH, refresh: 1 }, "ip", now);
+      expect(await suggest(REFRESH, "ip", now)).toEqual({ ok: false, error: "busy" });
+      expect(suggestRoutes).toHaveBeenCalledTimes(5);
+
+      const capped = service(1);
+      expect((await capped(REQUEST, "a", now)).ok).toBe(true);
+      expect(await capped(REFRESH, "b", now)).toEqual({ ok: false, error: "busy" });
+    });
   });
 
   it("builds one cache key per country, month, nights, interests and pace", () => {

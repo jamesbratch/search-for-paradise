@@ -16,17 +16,29 @@ function createDot(text: string, className: string) {
   return dot;
 }
 
-/** A numbered stop. Ignores taps so it never blocks an "add" pin beside it. */
-export function createStopPin(name: string, number: number) {
+/**
+ * A numbered stop. Ignores taps so it never blocks an "add" pin beside it.
+ * `compact` (the small maps on route ideas) is a 28px pin with no name.
+ */
+export function createStopPin(name: string, number: number, { compact = false } = {}) {
   const pin = document.createElement("div");
   pin.setAttribute("role", "img");
   pin.setAttribute("aria-label", `Stop ${number}: ${name}`);
   // A 36px pin in a 44px box, its name below.
   pin.className = "pointer-events-none relative z-10 grid size-11 place-items-center";
   const dot = document.createElement("span");
-  dot.className = "grid size-9 place-items-center rounded-full text-base font-bold shadow-lg";
-  Object.assign(dot.style, { background: p.pin, color: p.pinText, border: `3px solid ${p.routeCasing}` });
+  dot.className = `grid place-items-center rounded-full font-bold shadow-lg ${compact ? "size-7 text-sm" : "size-9 text-base"}`;
+  Object.assign(dot.style, {
+    background: p.pin,
+    color: p.pinText,
+    border: `${compact ? 2 : 3}px solid ${p.routeCasing}`,
+  });
   dot.textContent = String(number);
+  if (compact) {
+    pin.className = "pointer-events-none relative grid size-7 place-items-center";
+    pin.append(dot);
+    return pin;
+  }
   const label = createName(
     name,
     "-mt-0.5 rounded-md px-2 py-0.5 text-sm font-bold",

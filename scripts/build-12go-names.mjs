@@ -3,6 +3,8 @@
 //
 //   npm run build:12go-names               every place
 //   npm run build:12go-names -- --first=150  full guides, areas and the 150 biggest Agoda places
+//   npm run build:12go-names -- --traveller  only the traveller places (full guides, areas
+//                                            and src/data/traveller-places.json), never-tried first
 //   npm run build:12go-names -- --seeds-only adds the known seeds to the file, no requests
 //
 // Gentle: one request at a time with a 30-second pause between them, at most 3 names
@@ -22,6 +24,7 @@ export const MAX_ERRORS_IN_A_ROW = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const OUT = fileURLToPath(new URL("../data/12go-names.json", import.meta.url));
+const LEARNED = fileURLToPath(new URL("../data/12go-names-learned.json", import.meta.url));
 
 const readJson = async (relative) =>
   JSON.parse(await readFile(new URL(relative, import.meta.url), "utf8"));
@@ -46,6 +49,32 @@ export function placesToResolve({ destinations, areas, agodaPlaces }, first = In
     ...areas.map((a) => ({ id: a.id, name: a.name, countryCode: a.countryCode })),
     ...agoda.map((p) => ({ id: p.id, name: displayName(p.name, p.countryCode), countryCode: p.countryCode })),
   ];
+}
+
+/**
+ * The traveller places: full guides, areas and every id in traveller-places.json,
+ * once each. Places 12Go was never asked about come first, then the rest (old
+ * entries to check again); each group biggest first, by hotel count. Ids found in no
+ * place file are returned as `unknown`, never guessed.
+ */
+export function travellerPlacesToResolve({ traveller, destinations, areas, agodaPlaces }, tried) {
+  const hotelsByCity = new Map(agodaPlaces.map((p) => [p.agodaCityId, p.hotelCount]));
+  const byId = new Map([
+    ...agodaPlaces.map((p) => [p.id, { id: p.id, name: displayName(p.name, p.countryCode), countryCode: p.countryCode, hotels: p.hotelCount }]),
+    ...areas.map((a) => [a.id, { id: a.id, name: a.name, countryCode: a.countryCode, hotels: a.hotelCount ?? 0 }]),
+    ...destinations.map((d) => [d.id, { id: d.id, name: d.name, countryCode: d.countryCode, hotels: hotelsByCity.get(d.agodaCityId) ?? 0 }]),
+  ]);
+  const ids = [...new Set([
+    ...destinations.map((d) => d.id),
+    ...areas.map((a) => a.id),
+    ...Object.values(traveller).filter(Array.isArray).flat(),
+  ])];
+  const unknown = ids.filter((id) => !byId.has(id));
+  const known = ids.flatMap((id) => (byId.has(id) ? [byId.get(id)] : []));
+  const ordered = known.toSorted(
+    (a, b) => Number(tried.has(a.id)) - Number(tried.has(b.id)) || b.hotels - a.hotels,
+  );
+  return { places: ordered.map(({ id, name, countryCode }) => ({ id, name, countryCode })), unknown };
 }
 
 /** Reviewed entries were checked by hand and are never looked up again. */
@@ -145,16 +174,29 @@ export async function resolveAll({
 async function main() {
   const args = process.argv.slice(2);
   const first = Number(args.map((a) => /^--first=(\d+)$/.exec(a)?.[1]).find(Boolean) ?? Infinity);
-  const places = placesToResolve(
-    {
-      destinations: await readJson("../src/data/destinations.json"),
-      areas: await readJson("../src/data/areas.json"),
-      agodaPlaces: await readJson("../src/data/places.json"),
-    },
-    first,
-  );
+  const data = {
+    destinations: await readJson("../src/data/destinations.json"),
+    areas: await readJson("../src/data/areas.json"),
+    agodaPlaces: await readJson("../src/data/places.json"),
+  };
   const existing = await readFile(OUT, "utf8").then(JSON.parse, () => []);
   const byId = withSeeds(existing, new Date().toISOString().slice(0, 10));
+  // Slugs the app confirmed while running count as checked, so they aren't asked again.
+  const learned = await readFile(LEARNED, "utf8").then(JSON.parse, () => []);
+  const learnedFresh = new Set(learned.filter((e) => isFresh(e, Date.now())).map((e) => e.placeId));
+
+  let places = placesToResolve(data, first);
+  if (args.includes("--traveller")) {
+    const tried = new Set([...byId.keys(), ...learned.map((e) => e.placeId)]);
+    const result = travellerPlacesToResolve(
+      { ...data, traveller: await readJson("../src/data/traveller-places.json") },
+      tried,
+    );
+    if (result.unknown.length) console.log(`Skipped, in no place file: ${result.unknown.join(", ")}`);
+    places = result.places.filter((p) => !learnedFresh.has(p.id));
+    const neverTried = places.filter((p) => !tried.has(p.id)).length;
+    console.log(`Traveller places: ${places.length} (${neverTried} never tried, asked first).`);
+  }
   await save(byId);
   if (args.includes("--seeds-only")) {
     console.log(`Saved ${byId.size} entries (seeds added where missing).`);

@@ -24,7 +24,7 @@ const clientIp = (request: NextRequest) =>
 const earliestStart = (now: number) =>
   new Date(now - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** POST /api/suggest returns 2–3 checked route options for a country. */
+/** POST /api/suggest returns 3–4 checked route options for a country (fewer if some fail checks). */
 export async function POST(request: NextRequest) {
   const body: unknown = await request.json().catch(() => null);
   const parsed = suggestRequestSchema.safeParse(body);

@@ -16,6 +16,7 @@ import {
   INTERESTS,
   type Interest,
   MAX_INTERESTS,
+  MAX_REFRESHES,
   MAX_TRIP_NIGHTS,
   MIN_SUGGEST_NIGHTS,
   PACES,
@@ -30,10 +31,10 @@ import { CoverageLabel } from "./CoverageLabel";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
 import { RegionChoices } from "./RegionChoices";
 
-// MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
-const RouteMap = dynamic(() => import("./RouteMap"), {
+// MapLibre needs the browser (WebGL, workers), so the maps are never server-rendered.
+const MiniRouteMap = dynamic(() => import("./MiniRouteMap"), {
   ssr: false,
-  loading: () => <p className="p-4 text-slate-600">Loading map…</p>,
+  loading: () => <p className="p-3 text-sm text-slate-600">Loading map…</p>,
 });
 
 type Values = { arrive: string; leave: string; adults: number; currency: Currency };
@@ -66,6 +67,27 @@ type Results = {
   generatedBy: string;
   options: SuggestedRoute[];
   values: Values;
+};
+
+/** The request body sent for "Show different ideas", or null once the visit's refreshes are used. */
+export function refreshRequest(
+  request: object,
+  refreshesUsed: number,
+  shown: SuggestedRoute[][],
+): (Record<string, unknown> & { refresh: number; avoid: string[][] }) | null {
+  if (refreshesUsed >= MAX_REFRESHES) return null;
+  return {
+    ...request,
+    refresh: refreshesUsed + 1,
+    avoid: shown.flat().map((option) => option.stops.map((s) => s.place.id)),
+  };
+}
+
+const REFRESH_ERRORS: Record<ErrorKind, string> = {
+  busy: "Suggestions are busy right now. Try again shortly.",
+  failed: "Couldn’t get new ideas right now. Try again shortly.",
+  "no-options": "No new ideas this time. Try again, or change your answers.",
+  "too-few-places": ERRORS["too-few-places"],
 };
 
 /** What stops a request; null when the choices are complete. */
@@ -109,6 +131,9 @@ export function SuggestScreen({
     canSuggest ? null : "too-few-places",
   );
   const [results, setResults] = useState<Results | null>(null);
+  /** "Show different ideas" so far in this visit, and every set shown, to avoid repeats. */
+  const [refreshesUsed, setRefreshesUsed] = useState(0);
+  const [shownSets, setShownSets] = useState<SuggestedRoute[][]>([]);
   /** True when this page added the routes entry to history, so Back returns to the form. */
   const [pushedRoutes, setPushedRoutes] = useState(false);
 
@@ -151,6 +176,7 @@ export function SuggestScreen({
         }
         const { generatedBy, options } = await response.json();
         setResults({ key: requestKey!, generatedBy, options, values });
+        setShownSets([options]);
       } catch {
         if (controller.signal.aborted) return;
         setError("failed");
@@ -211,9 +237,35 @@ export function SuggestScreen({
     }
   }
 
+  async function showDifferentIdeas(): Promise<ErrorKind | null> {
+    const body = request && shown ? refreshRequest(request, refreshesUsed, shownSets) : null;
+    if (!body || !shown) return null;
+    try {
+      const response = await fetch("/api/suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) return ERROR_BY_STATUS[response.status] ?? "failed";
+      const { generatedBy, options } = await response.json();
+      setRefreshesUsed(body.refresh);
+      setShownSets((sets) => [...sets, options]);
+      setResults({ ...shown, generatedBy, options });
+      return null;
+    } catch {
+      return "failed";
+    }
+  }
+
   if (shown) {
     return (
-      <SuggestResults countryName={countryName} results={shown} onBack={backToForm} />
+      <SuggestResults
+        countryName={countryName}
+        results={shown}
+        onBack={backToForm}
+        refreshesLeft={MAX_REFRESHES - refreshesUsed}
+        onRefresh={showDifferentIdeas}
+      />
     );
   }
 
@@ -334,22 +386,36 @@ export function SuggestScreen({
   );
 }
 
-function SuggestResults({
+export function SuggestResults({
   countryName,
   results,
   onBack,
+  refreshesLeft,
+  onRefresh,
 }: {
   countryName: string;
   results: Results;
   onBack: () => void;
+  refreshesLeft: number;
+  /** Resolves with an error, or null once the new ideas are shown. */
+  onRefresh: () => Promise<ErrorKind | null>;
 }) {
-  const [selected, setSelected] = useState(0);
   const { values, options, generatedBy } = results;
   const nights = options[0].stops.reduce((sum, s) => sum + s.nights, 0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<ErrorKind | null>(null);
+
+  async function refresh() {
+    setRefreshing(true);
+    setRefreshError(null);
+    const error = await onRefresh();
+    setRefreshError(error);
+    setRefreshing(false);
+  }
 
   return (
-    <main className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_14rem_minmax(0,1fr)] md:grid-cols-[440px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]">
-      <header className="border-b border-slate-200 px-4 pb-3 md:border-r">
+    <main className="mx-auto min-h-dvh max-w-5xl px-4 pb-6">
+      <header className="pt-2 pb-3">
         <button
           type="button"
           onClick={onBack}
@@ -357,7 +423,7 @@ function SuggestResults({
         >
           <span aria-hidden="true">‹&nbsp;</span>Change answers
         </button>
-        <h1 className="text-lg leading-tight font-semibold">
+        <h1 className="text-lg leading-tight font-semibold md:text-2xl">
           Route ideas for {countryName}
         </h1>
         <p className="text-sm text-slate-600">
@@ -369,125 +435,135 @@ function SuggestResults({
         </p>
       </header>
 
-      <div className="relative isolate min-h-0 bg-slate-100 md:col-start-2 md:row-span-2 md:row-start-1">
-        <RouteMap
-          stops={options[selected].stops.map((s) => s.place)}
-          coveredHeight={0}
-          showNames
-        />
-      </div>
-
       <ol
         aria-label="Route options"
-        className="min-h-0 space-y-3 overflow-y-auto border-t border-slate-200 p-4 md:col-start-1 md:row-start-2 md:border-t-0 md:border-r"
+        aria-busy={refreshing}
+        className="grid grid-cols-1 gap-3 md:grid-cols-2"
       >
-        {options.map((option, index) => (
+        {options.map((option) => (
           <OptionCard
-            key={index}
-            number={index + 1}
+            key={`${results.key}:${option.stops.map((s) => s.place.id).join(",")}`}
             option={option}
-            selected={index === selected}
-            onSelect={() => setSelected(index)}
             values={values}
           />
         ))}
       </ol>
+
+      <div className="mt-4 flex flex-col items-center gap-1 text-center">
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing || refreshesLeft <= 0}
+          className="h-11 w-full cursor-pointer rounded-lg border border-teal-700 px-4 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-500 md:w-auto"
+        >
+          {refreshing ? "Finding different ideas…" : "Show different ideas"}
+        </button>
+        <p aria-live="polite" className="text-xs text-slate-600">
+          {refreshError
+            ? REFRESH_ERRORS[refreshError]
+            : refreshesLeft > 0
+              ? `${refreshesLeft} more ${refreshesLeft === 1 ? "set" : "sets"} of ideas this visit`
+              : "That’s all the new ideas for this visit."}
+        </p>
+      </div>
     </main>
   );
 }
 
-function OptionCard({
-  number,
-  option,
-  selected,
-  onSelect,
-  values,
-}: {
-  number: number;
-  option: SuggestedRoute;
-  selected: boolean;
-  onSelect: () => void;
-  values: Values;
-}) {
+/** "3 stops · 14 nights" */
+export const routeFacts = (option: SuggestedRoute) =>
+  `${option.stops.length} stops · ${formatNights(option.stops.reduce((sum, s) => sum + s.nights, 0))}`;
+
+export function OptionCard({ option, values }: { option: SuggestedRoute; values: Values }) {
   /** Towns picked for stops the AI gave as a region ("Palawan"), by region id. */
   const [picked, setPicked] = useState<Record<string, Place>>({});
   const stops = option.stops.map((stop) => ({ ...stop, place: picked[stop.place.id] ?? stop.place }));
+  const placeKey = stops.map((s) => s.place.id).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the places change only with their ids
+  const places = useMemo(() => stops.map((s) => s.place), [placeKey]);
   // A region left unpicked still opens: the trip screen asks again.
   const tripHref = routeTripPath(
     stops.map((s) => ({ placeId: s.place.id, nights: s.nights })),
     values,
   );
   return (
-    // Tapping anywhere on the card previews it; the button does the same for keyboards.
-    <li
-      onClick={onSelect}
-      aria-current={selected}
-      className="cursor-pointer rounded-lg border border-slate-300 p-3 aria-current:border-teal-700 aria-current:ring-2 aria-current:ring-teal-700"
-    >
-      <p className="text-xs font-medium text-slate-600">Option {number}</p>
-      <h2 className="font-semibold">{option.title}</h2>
-      {option.summary && <p className="mt-0.5 text-sm text-slate-700">{option.summary}</p>}
-
-      <ol className="mt-2 space-y-2">
-        {stops.map((stop, i) => (
-          <li key={option.stops[i].place.id} className="flex gap-2">
-            <span
-              aria-hidden="true"
-              className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-teal-700 text-xs font-semibold text-white"
-            >
-              {i + 1}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2">
-                <span className="font-medium">{stop.place.name}</span>
-                <span className="text-sm text-slate-600">{formatNights(stop.nights)}</span>
-                <CoverageLabel place={stop.place} />
-              </div>
-              {stop.reason && <p className="text-sm text-slate-700">{stop.reason}</p>}
-              {stop.picker && !picked[stop.picker.place.id] && (
-                <div className="mt-1">
-                  <RegionChoices
-                    picker={stop.picker}
-                    heading={pickerQuestion(stop.picker.place.name, stop.picker.kind)}
-                    chosenIds={stops.map((s) => s.place.id)}
-                    offerAll={false}
-                    onChoose={(place) =>
-                      setPicked((all) => ({ ...all, [stop.picker!.place.id]: place }))
-                    }
-                  />
-                </div>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      {option.seasonNote && (
-        <div className="mt-2 rounded bg-sky-50 px-2 py-1.5 text-sm text-sky-950">
-          <p className="text-xs font-semibold">
-            AI suggestion: check the weather for your dates
-          </p>
-          <p>{option.seasonNote}</p>
+    <li className="flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white">
+      <div className="relative h-40 bg-[#a7dde3]">
+        <MiniRouteMap stops={places} />
+      </div>
+      <div className="flex flex-1 flex-col p-3">
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="text-lg leading-snug font-semibold">{option.title}</h2>
+          <span className="mt-0.5 shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-950">
+            AI suggestion
+          </span>
         </div>
-      )}
+        <p className="text-sm text-slate-600">{routeFacts(option)}</p>
+        {option.chips.length > 0 && (
+          <ul aria-label="Themes" className="mt-1.5 flex flex-wrap gap-1.5">
+            {option.chips.map((chip) => (
+              <li key={chip} className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-950 ring-1 ring-amber-200">
+                {chip}
+              </li>
+            ))}
+          </ul>
+        )}
+        {option.summary && (
+          <p className="mt-2 text-sm text-slate-800">
+            <span className="font-semibold">Why this fits: </span>
+            {option.summary}
+          </p>
+        )}
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          aria-pressed={selected}
-          onClick={onSelect}
-          className="h-11 cursor-pointer rounded-lg border border-teal-700 text-sm font-semibold text-teal-800 hover:bg-teal-50 aria-pressed:bg-teal-50"
-        >
-          {selected ? "Shown on map" : "Show on map"}
-        </button>
-        <Link
-          href={tripHref}
-          prefetch={false}
-          onClick={(event) => event.stopPropagation()}
-          className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
-        >
-          Use this route
-        </Link>
+        <ol aria-label="Stops" className="mt-2 space-y-1">
+          {stops.map((stop, i) => (
+            <li key={option.stops[i].place.id} className="flex gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#c2410c] text-[11px] font-bold text-white"
+              >
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <span className="font-medium">{stop.place.name}</span>{" "}
+                <span className="text-slate-600">{formatNights(stop.nights)}</span>{" "}
+                <CoverageLabel place={stop.place} />
+                {stop.picker && !picked[stop.picker.place.id] && (
+                  <div className="mt-1">
+                    <RegionChoices
+                      picker={stop.picker}
+                      heading={pickerQuestion(stop.picker.place.name, stop.picker.kind)}
+                      chosenIds={stops.map((s) => s.place.id)}
+                      offerAll={false}
+                      onChoose={(place) =>
+                        setPicked((all) => ({ ...all, [stop.picker!.place.id]: place }))
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {option.seasonNote && (
+          <div className="mt-2 rounded bg-sky-50 px-2 py-1.5 text-sm text-sky-950">
+            <p className="text-xs font-semibold">
+              AI suggestion: check the weather for your dates
+            </p>
+            <p>{option.seasonNote}</p>
+          </div>
+        )}
+
+        <div className="mt-auto pt-3">
+          <Link
+            href={tripHref}
+            prefetch={false}
+            className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
+          >
+            Use this route
+          </Link>
+        </div>
       </div>
     </li>
   );

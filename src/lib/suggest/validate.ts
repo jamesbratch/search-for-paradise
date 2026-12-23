@@ -3,12 +3,11 @@ import { normalizeWords } from "../place-search";
 import { splitNightsByWeight } from "../trip-logic";
 import type { Candidate } from "./candidates";
 import { MAX_SUGGEST_STOPS } from "./options";
-import { TEXT_LIMITS } from "./prompt";
+import { MAX_CHIPS, MAX_OPTIONS, TEXT_LIMITS } from "./prompt";
 
 export type ValidStop = {
   placeId: string;
   nights: number;
-  reason: string;
   /** A region that is never a stop: the user is asked where in it they will stay. */
   picker?: true;
 };
@@ -16,7 +15,11 @@ export type ValidStop = {
 /** A region the model may name though it is not a candidate, e.g. Palawan. */
 export type PickerRegion = { id: string; name: string; optionIds: string[] };
 export type ValidOption = {
+  /** The option's theme, e.g. "Island hopper". */
   title: string;
+  /** 0–3 short theme tags. */
+  chips: string[];
+  /** One "why this fits" line. */
   summary: string;
   stops: ValidStop[];
   seasonNote: string | null;
@@ -25,8 +28,10 @@ export type ValidOption = {
 /** What was changed or removed, for the server log. Holds no model text. */
 export type Correction = { option: number; change: string };
 
-const MAX_OPTIONS = 3;
 const MIN_STOPS = 2;
+
+/** A route's places, in any order: the same places reordered are the same idea. */
+const placesKey = (placeIds: string[]) => placeIds.toSorted().join(",");
 
 // Currency symbols and codes, and travel times. Codes are matched case-sensitively.
 const CURRENCY = /[$£€฿₱₫¥₹]|\b(?:Rp|VND|THB|PHP|IDR|USD|MYR|SGD|KHR|LAK|MMK|EUR|GBP|AUD|BND)\b/;
@@ -52,6 +57,7 @@ function clip(text: string, max: number): string {
 
 const looseOption = z.object({
   title: z.string().catch(""),
+  chips: z.array(z.string().catch("")).catch([]),
   summary: z.string().catch(""),
   seasonNote: z.string().nullish().catch(null),
   stops: z
@@ -60,8 +66,7 @@ const looseOption = z.object({
         placeId: z.string().catch(""),
         placeName: z.string().catch(""),
         nights: z.number().catch(1),
-        reason: z.string().catch(""),
-      }).catch({ placeId: "", placeName: "", nights: 1, reason: "" }),
+      }).catch({ placeId: "", placeName: "", nights: 1 }),
     )
     .catch([]),
 });
@@ -80,11 +85,14 @@ export function validateSuggestions(
     candidates,
     nights,
     pickers = [],
+    avoid = [],
   }: {
     candidates: Pick<Candidate, "id" | "name" | "parentId">[];
     nights: number;
     /** Regions that become "where will you stay?" instead of a stop. */
     pickers?: PickerRegion[];
+    /** Routes already shown (place ids): an option repeating one is dropped. */
+    avoid?: string[][];
   },
 ): { options: ValidOption[]; corrections: Correction[] } {
   const placeIds = new Set(candidates.map((c) => c.id));
@@ -106,6 +114,7 @@ export function validateSuggestions(
 
   const options: ValidOption[] = [];
   const seenRoutes = new Set<string>();
+  const avoided = new Set(avoid.map(placesKey));
 
   rawOptions.data.options.forEach((value, index) => {
     const number = index + 1;
@@ -182,8 +191,9 @@ export function validateSuggestions(
       note(`nights rescaled from [${given.join(",")}] to [${finalNights.join(",")}]`);
     }
 
-    const routeKey = stops.map((s) => s.placeId).join(",");
-    if (seenRoutes.has(routeKey)) return note("dropped option: same route as another");
+    const routeKey = placesKey(stops.map((s) => s.placeId));
+    if (seenRoutes.has(routeKey)) return note("dropped option: same places as another");
+    if (avoided.has(routeKey)) return note("dropped option: same places as one already shown");
     seenRoutes.add(routeKey);
 
     /** Clipped text, or the fallback if it mentions a price or travel time. */
@@ -197,8 +207,16 @@ export function validateSuggestions(
       return clipped || fallback;
     }
 
+    const chips: string[] = [];
+    option.chips.forEach((chip, i) => {
+      const clean = safe(chip, TEXT_LIMITS.chip, `chip ${i + 1}`, "");
+      if (clean && !chips.some((c) => c.toLowerCase() === clean.toLowerCase())) chips.push(clean);
+    });
+    if (chips.length > MAX_CHIPS) note(`kept the first ${MAX_CHIPS} of ${chips.length} chips`);
+
     options.push({
       title: safe(option.title, TEXT_LIMITS.title, "title", `Route option ${options.length + 1}`),
+      chips: chips.slice(0, MAX_CHIPS),
       summary: safe(option.summary, TEXT_LIMITS.summary, "summary", ""),
       seasonNote: option.seasonNote
         ? safe(option.seasonNote, TEXT_LIMITS.seasonNote, "seasonNote", null)
@@ -206,7 +224,6 @@ export function validateSuggestions(
       stops: stops.map((stop, i) => ({
         placeId: stop.placeId,
         nights: finalNights[i],
-        reason: safe(stop.reason, TEXT_LIMITS.reason, `reason ${i + 1}`, ""),
         ...("picker" in stop && stop.picker ? { picker: true as const } : {}),
       })),
     });

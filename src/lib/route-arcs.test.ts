@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPlace } from "./place-index";
-import { ARC_BEND, arc, arcMiddle, LEG_MODE_ICON, legMode, tripArcs } from "./route-arcs";
+import { ARC_BEND, arc, arcMiddle, LEG_MODE_ICON, legMode, miniMapPadding, tripArcs } from "./route-arcs";
 import type { Timetable, TransportType } from "./timetable/types";
 
 /** How far each point is from the straight line a→b, as a share of its length. */
@@ -40,6 +40,12 @@ describe("route arcs", () => {
     expect(lowest).toBeGreaterThan(dumaguete.lat + 0.15);
     // Barely below Panglao itself: no swing out across the sea.
     expect(lowest).toBeGreaterThan(panglao.lat - 0.05);
+  });
+
+  it("leave room around a mini map's stops: 15% of each side, at least 24px, and clear of the credit", () => {
+    expect(miniMapPadding(343, 160)).toEqual({ top: 24, bottom: 48, left: 51, right: 51 });
+    expect(miniMapPadding(488, 400)).toEqual({ top: 60, bottom: 60, left: 73, right: 73 });
+    expect(miniMapPadding(100, 100)).toEqual({ top: 24, bottom: 48, left: 24, right: 24 });
   });
 
   it("make one line per leg", () => {

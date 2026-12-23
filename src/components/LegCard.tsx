@@ -75,6 +75,7 @@ export function LegCard({
       <LegCardView
         leg={leg}
         timetable={timetable}
+        gap={loaded?.key === key && info.status !== "ok" ? info.status : null}
         checking={checking}
         expanded={expanded}
         onToggle={() => setExpanded((value) => !value)}
