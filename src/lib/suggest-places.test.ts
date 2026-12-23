@@ -5,7 +5,6 @@ import travellerPlaces from "../data/traveller-places.json";
 import { getPlace, isKnownPlace, placeEntries } from "./place-index";
 import type { SearchEntry } from "./place-search";
 import {
-  MAX_POPULAR,
   nearbyPlaces,
   popularPlaces,
   suggestPlaces,
@@ -102,38 +101,38 @@ describe("near your places", () => {
 });
 
 describe("popular in Southeast Asia", () => {
-  it("is 8 traveller places, at most 2 per country, from at least 4 countries", () => {
+  const FEATURED = [
+    "Phuket",
+    "Koh Phi Phi",
+    "Ubud",
+    "Gili Trawangan",
+    "El Nido",
+    "Siargao Island",
+    "Langkawi",
+    "Hoi An",
+  ];
+
+  it("is the hand-picked list, in its order, every id known", () => {
+    expect(travellerPlaces.featured.filter((id) => !isKnownPlace(id))).toEqual([]);
     const popular = popularPlaces(placeEntries);
-    expect(popular).toHaveLength(MAX_POPULAR);
-    expect(popular.every((s) => TRAVELLER_PLACE_IDS.has(s.place.id) && s.km === null)).toBe(true);
-    const perCountry = new Map<string, number>();
-    for (const { place } of popular) perCountry.set(place.countryCode, (perCountry.get(place.countryCode) ?? 0) + 1);
-    expect([...perCountry.values()].every((n) => n <= 2)).toBe(true);
-    expect(perCountry.size).toBeGreaterThanOrEqual(4);
+    expect(popular.map((s) => s.place.name)).toEqual(FEATURED);
+    expect(ids(popular)).toEqual(travellerPlaces.featured);
+    expect(popular.every((s) => s.km === null)).toBe(true);
   });
 
-  it("offers only full guides for Thailand, and no whole regions", () => {
-    const popular = popularPlaces(placeEntries);
-    const thai = popular.filter((s) => s.place.countryCode === "TH");
-    expect(thai.length).toBeGreaterThan(0);
-    expect(thai.every((s) => s.place.kind === "curated")).toBe(true);
-    expect(ids(popular)).not.toContain("agoda-17193"); // all of Bali
-    expect(ids(popular)).not.toContain("agoda-9395"); // Bangkok: not a full guide
+  it("ignores hotel counts: the list's order wins", () => {
+    const entries = [at("small", 100, 5), at("big", 101, 5000)];
+    expect(ids(popularPlaces(entries, ["small", "big"]))).toEqual(["small", "big"]);
   });
 
-  it("swaps in new countries when the biggest places are in too few", () => {
-    const entries = [
-      ...["a", "b", "c"].flatMap((c, i) => [at(`t-${c}1`, 100, 900 - i * 10, c.toUpperCase()), at(`t-${c}2`, 100, 800 - i * 10, c.toUpperCase())]),
-      at("t-d1", 100, 5, "D"),
-      at("t-e1", 100, 4, "E"),
-    ];
-    const popular = popularPlaces(entries, travellers(entries));
-    expect(new Set(popular.map((s) => s.place.countryCode)).size).toBeGreaterThanOrEqual(4);
-    expect(ids(popular)).toContain("t-d1");
+  it("skips an id it doesn't know, and never puts another place in its place", () => {
+    const entries = [at("a", 100, 50), at("b", 101, 50), at("c", 102, 50)];
+    expect(ids(popularPlaces(entries, ["a", "gone", "b"]))).toEqual(["a", "b"]);
   });
 
   it("is what an empty list shows; anything chosen shows places near it", () => {
-    expect(suggestPlaces(placeEntries, []).heading).toBe("Popular in Southeast Asia");
+    expect(suggestPlaces(placeEntries, [])).toMatchObject({ heading: "Popular in Southeast Asia" });
+    expect(ids(suggestPlaces(placeEntries, []).places)).toEqual(travellerPlaces.featured);
     expect(suggestPlaces(placeEntries, real("area-ubud")).heading).toBe("Near your places");
   });
 });

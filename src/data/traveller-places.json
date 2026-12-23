@@ -1,5 +1,15 @@
 {
-  "about": "Places travellers stay, for the chips under 'Your places': the full guides, every area (src/data/areas.json), and the popular places looked up for Klook (Task 7). Ids only; names, positions and hotel counts come from the place data.",
+  "about": "Places travellers stay, for the chips under 'Your places': the full guides, every area (src/data/areas.json), and the popular places looked up for Klook (Task 7). \"featured\" is the hand-picked list an empty trip shows, in order (Phuket, Koh Phi Phi, Ubud, Gili Trawangan, El Nido, Siargao Island, Langkawi, Hoi An). Ids only; names, positions and hotel counts come from the place data.",
+  "featured": [
+    "phuket",
+    "koh-phi-phi",
+    "area-ubud",
+    "area-gili-trawangan",
+    "area-el-nido",
+    "agoda-18041",
+    "agoda-16928",
+    "agoda-16552"
+  ],
   "fullGuides": [
     "phuket",
     "krabi-ao-nang",
