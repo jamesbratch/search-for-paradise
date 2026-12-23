@@ -4,7 +4,7 @@
 import travellerPlaces from "../data/traveller-places.json";
 import { distanceKm } from "./geo";
 import type { SearchEntry } from "./place-search";
-import { isPickerOnly, REGIONS, regionOf } from "./regions";
+import { isPickerOnly, REGIONS } from "./regions";
 import type { Place } from "./types";
 
 /** Where travellers stay: the full guides, every area and the popular places (Task 7's list). */
@@ -20,9 +20,6 @@ export const MAX_NEARBY = 6;
 export const MIN_NEARBY = 3;
 /** Other places, outside the traveller set, need this many hotels to be offered. */
 export const MIN_HOTELS_OTHER = 30;
-export const MAX_POPULAR = 8;
-export const MAX_POPULAR_PER_COUNTRY = 2;
-export const MIN_POPULAR_COUNTRIES = 4;
 
 export type Suggestion = { place: Place; km: number | null };
 export type Suggestions = {
@@ -85,39 +82,18 @@ export function nearbyPlaces(
 }
 
 /**
- * For an empty trip, from the traveller places: at most 8, at most 2 per country,
- * from at least 4 countries, the most hotels first. Thailand's are the full guides.
- * Whole regions (all of Bali) are left out: they're a question, not a stop.
+ * For an empty trip: the hand-picked list in traveller-places.json ("featured"), in
+ * its order. An id we don't know is skipped, never replaced by another place.
  */
 export function popularPlaces(
   entries: SearchEntry[],
-  travellerIds: ReadonlySet<string> = TRAVELLER_PLACE_IDS,
+  featuredIds: readonly string[] = travellerPlaces.featured,
 ): Suggestion[] {
-  const pool = entries
-    .filter(({ place }) => travellerIds.has(place.id) && !regionOf(place.id))
-    .filter(({ place }) => place.countryCode !== "TH" || place.kind === "curated")
-    .sort((a, b) => b.hotelCount - a.hotelCount);
-
-  const picked: SearchEntry[] = [];
-  const inCountry = (code: string) => picked.filter((e) => e.place.countryCode === code).length;
-  for (const entry of pool) {
-    if (picked.length >= MAX_POPULAR) break;
-    if (inCountry(entry.place.countryCode) < MAX_POPULAR_PER_COUNTRY) picked.push(entry);
-  }
-
-  // Too few countries: swap the last second-of-a-country for the best of a new one.
-  const countries = () => new Set(picked.map((e) => e.place.countryCode));
-  for (const entry of pool) {
-    if (countries().size >= MIN_POPULAR_COUNTRIES) break;
-    if (countries().has(entry.place.countryCode)) continue;
-    const second = picked.findLastIndex((e) => inCountry(e.place.countryCode) > 1);
-    if (second === -1) break;
-    picked.splice(second, 1);
-    picked.push(entry);
-  }
-  return picked
-    .sort((a, b) => b.hotelCount - a.hotelCount)
-    .map(({ place }) => ({ place, km: null }));
+  const byId = new Map(entries.map((entry) => [entry.place.id, entry.place]));
+  return featuredIds.flatMap((id) => {
+    const place = byId.get(id);
+    return place ? [{ place, km: null }] : [];
+  });
 }
 
 export function suggestPlaces(entries: SearchEntry[], chosen: Place[]): Suggestions {
