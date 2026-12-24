@@ -256,29 +256,59 @@ function networkDetail(error) {
 
 /**
  * @typedef {{ status: "ok"; html: string }
- *   | { status: "not_found" }
+ *   | { status: "not_found"; name: string | null; end: "from" | "to" | null }
  *   | { status: "error"; reason: "timeout" | "http" | "network"; httpStatus: number | null; detail?: string }
- *   | { status: "blocked"; reason: string }} PlacePageResult
+ *   | { status: "blocked"; reason: string }} PageResult
  */
 
+/** A single route's timetable (small: 12Go answers in seconds). */
+export const ROUTE_LOOKUP_TIMEOUT_MS = 60_000;
+
 /**
- * One request for the Timetable Service's page of all routes from a place. Anything
- * that looks like a block (403, 429, a WAF action, a captcha) comes back as
- * "blocked", for the caller to stop at.
- * @param {object} options
- * @param {string} options.countryCode
- * @param {string} options.name the Timetable Service name, e.g. "Koh-Samui"
- * @param {typeof fetch} [options.fetchFn]
- * @param {number} [options.timeoutMs]
- * @returns {Promise<PlacePageResult>}
+ * The Timetable Service's page for one route.
+ * @param {string} countryCode
+ * @param {string} from
+ * @param {string} to
  */
-export async function fetchPlacePage({ countryCode, name, fetchFn = fetch, timeoutMs = PLACE_LOOKUP_TIMEOUT_MS }) {
+export const routeTimetableUrl = (countryCode, from, to) =>
+  `https://12go.asia/en/timetable/${countryCode}/${encodeURIComponent(from)}/${encodeURIComponent(to)}` +
+  `?embedded&css=yes&z=${TWELVE_GO_AFFILIATE_ID}&lang=en&currency=USD`;
+
+/**
+ * The name in 12Go's 404 and which end it is: "Destination 'koh pha ngan' not found"
+ * → the "to" end; "Origin '…'" → "from"; "Province '…'" → either.
+ * @param {string} text
+ * @returns {{ name: string | null; end: "from" | "to" | null }}
+ */
+export function notFound(text) {
+  const match = /(?:\b(origin|destination|province)\s+)?'([^']{1,80})' not found/i.exec(text);
+  if (!match) return { name: null, end: null };
+  const word = match[1]?.toLowerCase();
+  return { name: match[2], end: word === "origin" ? "from" : word === "destination" ? "to" : null };
+}
+
+/**
+ * "Koh-Pha-ngan", "koh pha ngan" → "kohphangan": how 12Go's 404 names are compared.
+ * @param {string} name
+ */
+export const looseName = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * One request to the Timetable Service. Anything that looks like a block (403, 429, a
+ * WAF action, a captcha) comes back as "blocked", for the caller to stop at; a 404
+ * "… not found" says which name 12Go did not know.
+ * @param {string} url
+ * @param {typeof fetch} fetchFn
+ * @param {number} timeoutMs
+ * @returns {Promise<PageResult>}
+ */
+export async function fetchTimetablePage(url, fetchFn, timeoutMs) {
   let response;
   let text;
   try {
     ({ response, text } = await fetchTextWithin(
       fetchFn,
-      placeTimetableUrl(countryCode, name),
+      url,
       { headers: { Accept: "text/html", "Accept-Language": "en" }, cache: "no-store" },
       timeoutMs,
     ));
@@ -293,11 +323,105 @@ export async function fetchPlacePage({ countryCode, name, fetchFn = fetch, timeo
   if (response.status === 403 || response.status === 429 || challenge || /captcha/i.test(text)) {
     return { status: "blocked", reason: `HTTP ${response.status}${challenge ? `, waf ${challenge}` : ""}` };
   }
-  if (response.status === 404 && /not found/i.test(text)) return { status: "not_found" };
+  if (response.status === 404 && /not found/i.test(text)) return { status: "not_found", ...notFound(text) };
   if (!response.ok || response.status !== 200) {
     return { status: "error", reason: "http", httpStatus: response.status };
   }
   return { status: "ok", html: text };
+}
+
+/**
+ * One request for the Timetable Service's page of all routes from a place.
+ * @param {object} options
+ * @param {string} options.countryCode
+ * @param {string} options.name the Timetable Service name, e.g. "Koh-Samui"
+ * @param {typeof fetch} [options.fetchFn]
+ * @param {number} [options.timeoutMs]
+ */
+export const fetchPlacePage = ({ countryCode, name, fetchFn = fetch, timeoutMs = PLACE_LOOKUP_TIMEOUT_MS }) =>
+  fetchTimetablePage(placeTimetableUrl(countryCode, name), fetchFn, timeoutMs);
+
+/** The most neighbours a pair lookup asks from. */
+export const MAX_NEIGHBOURS = 3;
+/** The most requests a pair lookup makes for one place. */
+export const MAX_PAIR_REQUESTS = 6;
+
+/**
+ * @typedef {{ status: "ok"; timetableName: string; slug: string; via: string }
+ *   | { status: "not_found" }
+ *   | { status: "no_route" }
+ *   | { status: "error"; reason: "timeout" | "http" | "network"; httpStatus: number | null; detail?: string }
+ *   | { status: "blocked"; reason: string }} PairResult
+ */
+
+/**
+ * Works out a place's 12Go name and slug from single-route timetables (small pages,
+ * quick to answer), instead of the place's own page of all routes (which 12Go often
+ * cannot serve for big places): from each of the nearest places that already have a
+ * confirmed slug, to each of the place's candidate names. The slug is taken only
+ * from a route link that starts at the neighbour and whose destination is the place's
+ * own name or a spelling of it (isOwnSlug).
+ *
+ * A 404 naming the candidate moves on to the next name; one naming the neighbour skips
+ * that neighbour. "not_found": 12Go knows none of the names. "no_route": it knows a
+ * name, but no neighbour has a route there (nothing is stored; the place stays to try).
+ * @param {object} options
+ * @param {{ name: string }} options.place
+ * @param {{ id: string; countryCode: string; timetableName: string; slug: string }[]} options.neighbours nearest first
+ * @param {string[]} options.candidates from nameCandidates
+ * @param {typeof fetch} [options.fetchFn]
+ * @param {number} [options.timeoutMs]
+ * @param {() => Promise<void>} [options.beforeRequest] e.g. a pause between requests
+ * @returns {Promise<PairResult>}
+ */
+export async function lookUpByPair({
+  place,
+  neighbours,
+  candidates,
+  fetchFn = fetch,
+  timeoutMs = ROUTE_LOOKUP_TIMEOUT_MS,
+  beforeRequest = async () => {},
+}) {
+  const near = neighbours.slice(0, MAX_NEIGHBOURS);
+  const brokenNeighbour = new Set();
+  let requests = 0;
+  let unknownNames = 0;
+  const names = candidates.slice(0, MAX_CANDIDATES);
+  for (const name of names) {
+    let nameKnown = false;
+    for (const neighbour of near) {
+      if (brokenNeighbour.has(neighbour.id)) continue;
+      if (requests === MAX_PAIR_REQUESTS) return { status: "no_route" };
+      await beforeRequest();
+      requests++;
+      const page = await fetchTimetablePage(
+        routeTimetableUrl(neighbour.countryCode, neighbour.timetableName, name),
+        fetchFn,
+        timeoutMs,
+      );
+      if (page.status === "blocked" || page.status === "error") return page;
+      if (page.status === "not_found") {
+        const said = page.name === null ? null : looseName(page.name);
+        if (page.end !== "from" && said === looseName(name)) {
+          unknownNames++;
+          break; // 12Go does not know this name: the next one
+        }
+        if (page.end !== "to" && said === looseName(neighbour.timetableName)) {
+          brokenNeighbour.add(neighbour.id);
+          continue;
+        }
+        continue; // not understood: no route from this neighbour, by that name
+      }
+      nameKnown = true;
+      const route = routeDestinations(page.html).find(
+        (r) => r.from === neighbour.slug && isOwnSlug(place.name, r.slug),
+      );
+      if (route) return { status: "ok", timetableName: name, slug: route.slug, via: neighbour.id };
+    }
+    // 12Go knows the name but no neighbour goes there: other spellings won't help.
+    if (nameKnown) return { status: "no_route" };
+  }
+  return unknownNames === names.length && names.length > 0 ? { status: "not_found" } : { status: "no_route" };
 }
 
 /**

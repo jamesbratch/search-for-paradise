@@ -136,7 +136,14 @@ The rules are in `src/lib/legs.ts`.
   `npm run build:12go-names -- --traveller` asks only about the traveller places
   (full guides, areas and every id in `src/data/traveller-places.json`), those never
   tried first, biggest first, with the same pauses and stops; slugs the app already
-  learned while running count as checked.
+  learned while running count as checked. It uses **pair lookups**: 12Go's pages of
+  all routes from a big place time out (504) after minutes, so it asks instead for a
+  single route to the place from its nearest 1–3 places with a confirmed slug in the
+  same country, within 300 km (Bangkok → Hua Hin, Dumaguete → Cebu City), trying the
+  place's name candidates. The slug is stored only when the route link from that
+  neighbour confirms it and it passes the name rule; a 404 naming the place moves on
+  to its next name. A place with no such neighbour falls back to its page of all
+  routes. `--all-routes` forces the old method; `--pair` uses pairs for a full run.
   Entries marked `"source": "reviewed"` were checked by hand and are never looked up
   or changed again: Jakarta, Ha Long, Tagaytay, Shah Alam, Canggu, Uluwatu, Palawan,
   Bohol and the Gili Islands have no slug, because 12Go's page for them pointed at
@@ -145,7 +152,7 @@ The rules are in `src/lib/legs.ts`.
   `--first=150` does the full guides, areas and 150 biggest Agoda places;
   `--seeds-only` writes the 12 seeds known from earlier tasks.
   `npm run build:12go-names -- --harvest` reads, once each, the page of all routes
-  from every place with a confirmed slug (hubs first: Bangkok, Phuket, Krabi/Ao Nang,
+  from every place with a confirmed slug (hubs: Bangkok, Phuket, Krabi/Ao Nang,
   Koh Samui, Surat Thani, Chiang Mai, Hanoi, Ho Chi Minh City, Da Nang, Bali, Lombok,
   Manila, Cebu City, Puerto Princesa, El Nido, Coron, Kuala Lumpur, Penang,
   Singapore, Phnom Penh, Siem Reap; a hub with no confirmed slug yet is skipped) and
@@ -156,7 +163,10 @@ The rules are in `src/lib/legs.ts`.
   exactly so wins over one that matches only without its bracket. It never replaces a
   reviewed entry or a fresh confirmed slug. Same gentle rules: 30 s between requests
   (240 s timeout per page), stops at a block and after 3 errors in a row, saves after
-  every page. `--harvest --dry-run --cache=DIR` does the same from pages saved in DIR
+  every page. Smaller places go first and the hubs last, smallest first. A page that
+  times out or answers 504 is too big: it is skipped for 7 days
+  (`data/12go-harvest-skips.json`), the script waits 60 s and carries on; this does
+  not count as an error, but 5 such pages in a row stop the run. `--harvest --dry-run --cache=DIR` does the same from pages saved in DIR
   only, with no requests and nothing saved (`--cache=DIR` on a real harvest saves
   each page there for later dry runs).
   The server also looks up places missing from the file, in the background (at most

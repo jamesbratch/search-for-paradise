@@ -1,9 +1,25 @@
 [
   {
+    "placeId": "agoda-102326",
+    "timetableName": "Siquijor",
+    "slug": "siquijor",
+    "verifiedAt": "2026-12-23",
+    "status": "ok",
+    "source": "runtime"
+  },
+  {
     "placeId": "agoda-15903",
     "timetableName": "Boracay",
     "slug": "boracay",
     "verifiedAt": "2026-12-22",
+    "status": "ok",
+    "source": "runtime"
+  },
+  {
+    "placeId": "agoda-18871",
+    "timetableName": "Dumaguete",
+    "slug": "dumaguete",
+    "verifiedAt": "2026-12-23",
     "status": "ok",
     "source": "runtime"
   },
