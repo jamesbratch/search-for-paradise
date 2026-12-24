@@ -41,7 +41,7 @@ export class SharedState extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + DAY_MS);
   }
 
-  /** Secrets and settings, which are not declared in cloudflare.config.ts. */
+  /** Keys and settings, which cloudflare.config.ts declares only for local runs. */
   private get settings() {
     return this.env as unknown as Record<string, string | undefined>;
   }

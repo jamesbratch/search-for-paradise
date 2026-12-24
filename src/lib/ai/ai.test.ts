@@ -84,8 +84,8 @@ describe("Gemini provider", () => {
   });
 
   it.each([
-    [400, "failed"],
-    [403, "failed"],
+    [400, "rejected"],
+    [403, "rejected"],
     [429, "busy"],
   ])("does not retry a %s", async (status, kind) => {
     generateContent.mockRejectedValue(apiError(status));

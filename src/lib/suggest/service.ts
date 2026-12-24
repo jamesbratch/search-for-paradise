@@ -35,9 +35,10 @@ const PICKER_REGIONS = REGIONS.filter((r) => !r.addable).map((r) => ({
   optionIds: r.optionIds,
 }));
 
+/** "failed" may work next time; "unavailable" won't until we fix something, e.g. a missing key. */
 export type SuggestResult =
   | { ok: true; generatedBy: string; options: SuggestedRoute[] }
-  | { ok: false; error: "busy" | "failed" | "no-options" | "too-few-places" };
+  | { ok: false; error: "busy" | "failed" | "unavailable" | "no-options" | "too-few-places" };
 
 /**
  * A request's cache key: the same answer suits any dates in the same month.
@@ -82,7 +83,7 @@ export function createSuggestionService({
     if (!everyone("all")) return { ok: false, error: "busy" };
 
     const provider = getProvider();
-    if (!provider) return { ok: false, error: "failed" };
+    if (!provider) return { ok: false, error: "unavailable" };
     // Only our own place ids go back to the model, never anything else from the client.
     const known = new Set(candidates.map((c) => c.id));
     const avoid = (request.avoid ?? [])
@@ -95,7 +96,8 @@ export function createSuggestionService({
         responseSchema: responseSchema(stops),
       });
     } catch (error) {
-      return { ok: false, error: error instanceof AiError && error.kind === "busy" ? "busy" : "failed" };
+      const kind = error instanceof AiError ? error.kind : "failed";
+      return { ok: false, error: kind === "rejected" ? "unavailable" : kind };
     }
 
     const { options, corrections } = validateSuggestions(raw, {

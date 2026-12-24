@@ -46,18 +46,21 @@ const DATE_ERRORS = {
   "too-long": `Trips can be up to ${MAX_TRIP_NIGHTS} nights.`,
 };
 
-type ErrorKind = "busy" | "failed" | "no-options" | "too-few-places";
+type ErrorKind = "busy" | "failed" | "unavailable" | "no-options" | "too-few-places";
 
 const BUSY = "Suggestions are busy right now. Try again shortly, or pick places yourself.";
-const ERRORS: Record<ErrorKind, string> = {
+/** "Try again" only where that can help. */
+export const ERRORS: Record<ErrorKind, string> = {
   busy: BUSY,
   failed: "Suggestions aren’t working right now. Try again, or pick places yourself.",
+  unavailable: "Suggestions aren’t available at the moment. Pick places yourself.",
   "no-options":
     "We couldn’t put together routes for these choices. Try other interests, or pick places yourself.",
   "too-few-places": "We don’t know enough places here to suggest routes yet. Pick places yourself.",
 };
-const ERROR_BY_STATUS: Record<number, ErrorKind> = {
+export const ERROR_BY_STATUS: Record<number, ErrorKind> = {
   429: "busy",
+  501: "unavailable",
   502: "no-options",
   422: "too-few-places",
 };
@@ -86,6 +89,7 @@ export function refreshRequest(
 const REFRESH_ERRORS: Record<ErrorKind, string> = {
   busy: "Suggestions are busy right now. Try again shortly.",
   failed: "Couldn’t get new ideas right now. Try again shortly.",
+  unavailable: "New ideas aren’t available at the moment.",
   "no-options": "No new ideas this time. Try again, or change your answers.",
   "too-few-places": ERRORS["too-few-places"],
 };

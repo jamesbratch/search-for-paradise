@@ -4,7 +4,7 @@ import { MIN_SUGGEST_NIGHTS, suggestRequestSchema } from "@/lib/suggest/options"
 import { nightsBetween } from "@/lib/trip-logic";
 import { visitorOf } from "@/lib/visitor";
 
-const STATUS = { busy: 429, failed: 503, "no-options": 502, "too-few-places": 422 } as const;
+const STATUS = { busy: 429, failed: 503, unavailable: 501, "no-options": 502, "too-few-places": 422 } as const;
 
 /** Yesterday in UTC, so that a traveller whose day starts earlier is never refused. */
 const earliestStart = (now: number) =>

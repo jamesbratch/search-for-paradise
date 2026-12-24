@@ -155,8 +155,10 @@ describe("suggestion service", () => {
     expect(suggestRoutes).not.toHaveBeenCalled();
   });
 
-  it("fails without a configured provider", async () => {
-    expect(await service(200, null)(REQUEST, "ip")).toEqual({ ok: false, error: "failed" });
+  it("is unavailable without a configured provider, or when the AI rejects our key", async () => {
+    expect(await service(200, null)(REQUEST, "ip")).toEqual({ ok: false, error: "unavailable" });
+    suggestRoutes.mockRejectedValue(new AiError("rejected", "403"));
+    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "unavailable" });
   });
 
   describe("Show different ideas (refresh)", () => {

@@ -186,6 +186,8 @@ Store these as Worker secrets: `AGODA_SITE_ID`, `AGODA_API_KEY`, `GEMINI_API_KEY
 - Plain settings: `AI_PROVIDER`, `GEMINI_MODEL`, `SUGGEST_DAILY_CAP`.
 - `NEXT_PUBLIC_MAP_STYLE_URL` is fixed at build time, so set it where the build runs.
 - The code can keep reading `process.env`: Workers fills it from secrets [18].
+- Locally, `npm run dev:cloudflare` passes on values from `.env.local` only for names declared in
+  `cloudflare.config.ts`. A build doesn't declare them, so check each keyed feature after deploying.
 - You enter the values in the dashboard. They never go in the repo, a chat or a config file.
 
 ## 7. Outbound requests
