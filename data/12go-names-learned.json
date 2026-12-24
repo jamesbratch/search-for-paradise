@@ -24,10 +24,26 @@
     "source": "runtime"
   },
   {
+    "placeId": "area-cebu-city",
+    "timetableName": "Cebu",
+    "slug": "cebu",
+    "verifiedAt": "2026-12-24",
+    "status": "ok",
+    "source": "runtime"
+  },
+  {
     "placeId": "area-panglao",
     "timetableName": "Panglao",
     "slug": "panglao",
     "verifiedAt": "2026-12-22",
+    "status": "ok",
+    "source": "runtime"
+  },
+  {
+    "placeId": "area-puerto-princesa",
+    "timetableName": "Puerto-Princesa",
+    "slug": "puerto-princesa",
+    "verifiedAt": "2026-12-24",
     "status": "ok",
     "source": "runtime"
   }

@@ -1,0 +1,13 @@
+
+> trip-planner@0.1.0 build:12go-names
+> node scripts/build-12go-names.mjs --traveller
+
+Traveller places: 106 (52 never tried, asked first).
+106 places; 83 already in the file.
+1/106 agoda-17019 (Hua Hin / Cha-am): error (timeout, no HTTP status) after 180s
+2/106 area-cebu-city (Cebu City): error (timeout, no HTTP status) after 210s
+3/106 area-mactan-lapu-lapu (Mactan (Lapu-Lapu)): error (timeout, no HTTP status) after 210s
+3 errors in a row. Stopping: 12Go is struggling, try again later.
+
+Resolved 0, not found 0, errors 3, already fresh 0; 6 requests to 12Go.
+Stopped after 3 errors in a row. Run again later to carry on.
