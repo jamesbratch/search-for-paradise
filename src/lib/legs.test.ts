@@ -111,8 +111,12 @@ describe("transportFor", () => {
     }
   });
 
-  it("has no slug for Koh Pha-ngan, Hua Hin or Haiphong until a lookup works", () => {
-    for (const id of ["agoda-17402", "agoda-17019", "agoda-17161"]) {
+  it("has Koh Pha-ngan's slug from the harvest, as a spelling of its own name", () => {
+    expect(transportFor("agoda-17402").twelveGoSlug).toBe("koh-phangan");
+  });
+
+  it("has no slug for Hua Hin or Haiphong until a lookup works", () => {
+    for (const id of ["agoda-17019", "agoda-17161"]) {
       expect(fileNames.has(id)).toBe(false);
       expect(transportFor(id).twelveGoSlug).toBeNull();
     }

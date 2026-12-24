@@ -6,7 +6,17 @@ import { createRateLimiter } from "../rate-limit";
 import type { Place } from "../types";
 import { type BlockGate, createBlockGate, isBlockResponse } from "./block-gate";
 import type { NameStore } from "./name-store";
-import { fetchTextWithin, isOwnSlug, nameCandidates, toSlug, TWELVE_GO_AFFILIATE_ID } from "./names.mjs";
+import {
+  fetchTextWithin,
+  isOwnSlug,
+  looseName,
+  nameCandidates,
+  notFound,
+  routeTimetableUrl,
+  toSlug,
+} from "./names.mjs";
+
+export { notFound };
 import { parseTimetable } from "./parse";
 import type { Timetable } from "./types";
 
@@ -32,9 +42,7 @@ export type TimetableOutcome =
   | { status: "none"; reason: "cross-border" | "not-found" | "no-routes" }
   | { status: "error"; reason: "timeout" | "http" | "network" | "too-large" | "busy" | "blocked" };
 
-export const timetableUrl = (countryCode: string, from: string, to: string) =>
-  `https://12go.asia/en/timetable/${countryCode}/${encodeURIComponent(from)}/${encodeURIComponent(to)}` +
-  `?embedded&css=yes&z=${TWELVE_GO_AFFILIATE_ID}&lang=en&currency=USD`;
+export const timetableUrl = routeTimetableUrl;
 
 type Cached<T> = { value: T; expires: number };
 
@@ -193,20 +201,6 @@ export function createTimetableService({
   }
 
   return { getTimetable };
-}
-
-/** "Koh-Pha-ngan", "koh pha ngan" → "kohphangan": letters and digits only. */
-const looseName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/**
- * The name in 12Go's 404 and which end it is: "Destination 'koh pha ngan' not found"
- * → the "to" end; "Origin '…'" → "from"; "Province '…'" → either.
- */
-export function notFound(text: string): { name: string | null; end: "from" | "to" | null } {
-  const match = /(?:\b(origin|destination|province)\s+)?'([^']{1,80})' not found/i.exec(text);
-  if (!match) return { name: null, end: null };
-  const word = match[1]?.toLowerCase();
-  return { name: match[2], end: word === "origin" ? "from" : word === "destination" ? "to" : null };
 }
 
 /** "/en/travel/{from}/{to}" in a checked 12Go link → [from, to]. */

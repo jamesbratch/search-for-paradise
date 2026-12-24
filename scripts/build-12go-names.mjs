@@ -4,11 +4,19 @@
 //   npm run build:12go-names               every place
 //   npm run build:12go-names -- --first=150  full guides, areas and the 150 biggest Agoda places
 //   npm run build:12go-names -- --traveller  only the traveller places (full guides, areas
-//                                            and src/data/traveller-places.json), never-tried first
+//                                            and src/data/traveller-places.json), never-tried first,
+//                                            by pair lookups: single-route timetables from the
+//                                            nearest 1–3 places with a confirmed slug (same
+//                                            country, within 300 km); a place with no such
+//                                            neighbour falls back to its page of all routes
+//   --pair / --all-routes                    choose the lookup method for any run
 //   npm run build:12go-names -- --seeds-only adds the known seeds to the file, no requests
-//   npm run build:12go-names -- --harvest    for each place with a confirmed slug (hubs
-//                                            first), reads its page of all routes once and
-//                                            learns the destinations that are our places
+//   npm run build:12go-names -- --harvest    for each place with a confirmed slug (smaller
+//                                            first, hubs last), reads its page of all routes
+//                                            once and learns the destinations that are our
+//                                            places. A 504 or timeout ("page too big") skips
+//                                            that place for 7 days (data/12go-harvest-skips.json)
+//                                            and waits 60 s; 5 in a row stop the run
 //   npm run build:12go-names -- --harvest --dry-run --cache=DIR
 //                                            the same from pages saved in DIR only
 //                                            ({CC}-{Name}.html), no requests, nothing saved
@@ -28,7 +36,9 @@ import {
   HARVEST_HUBS,
   harvestMatches,
   isOwnSlug,
+  lookUpByPair,
   lookUpPlace,
+  MAX_NEIGHBOURS,
   nameCandidates,
   sameName,
   SEEDS,
@@ -41,6 +51,10 @@ export const MAX_ERRORS_IN_A_ROW = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const OUT = fileURLToPath(new URL("../data/12go-names.json", import.meta.url));
+const SKIPS = fileURLToPath(new URL("../data/12go-harvest-skips.json", import.meta.url));
+
+/** A pair lookup asks only neighbours this close (same country). */
+export const NEIGHBOUR_KM = 300;
 const LEARNED = fileURLToPath(new URL("../data/12go-names-learned.json", import.meta.url));
 
 const readJson = async (relative) =>
@@ -125,40 +139,103 @@ async function save(byId) {
 }
 
 /**
+ * Where each place is and how big (hotels): for neighbours and harvest order.
+ * @returns {Map<string, { countryCode: string; lat: number; lng: number; hotels: number }>}
+ */
+export function placeFacts({ destinations, areas, agodaPlaces }) {
+  const hotelsByCity = new Map(agodaPlaces.map((p) => [p.agodaCityId, p.hotelCount]));
+  const facts = new Map();
+  for (const p of agodaPlaces) facts.set(p.id, { countryCode: p.countryCode, lat: p.lat, lng: p.lng, hotels: p.hotelCount ?? 0 });
+  for (const a of areas) facts.set(a.id, { countryCode: a.countryCode, lat: a.lat, lng: a.lng, hotels: a.hotelCount ?? 0 });
+  for (const d of destinations) {
+    facts.set(d.id, { countryCode: d.countryCode, lat: d.lat, lng: d.lng, hotels: hotelsByCity.get(d.agodaCityId) ?? 0 });
+  }
+  return facts;
+}
+
+/** Great-circle distance in km. */
+export function distanceKm(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * The nearest 1–3 places with a confirmed slug and Timetable Service name, in the same
+ * country and within 300 km, nearest first, one per slug. `entries` are looked at in
+ * order (the file's, then slugs the app learned while running).
+ */
+export function nearestNeighbours(placeId, entries, facts, { maxKm = NEIGHBOUR_KM, count = MAX_NEIGHBOURS } = {}) {
+  const here = facts.get(placeId);
+  if (!here || !Number.isFinite(here.lat)) return [];
+  const bySlug = new Map();
+  for (const entry of entries) {
+    if (entry.placeId === placeId || entry.status !== "ok" || !entry.slug || !entry.timetableName) continue;
+    const there = facts.get(entry.placeId);
+    if (!there || there.countryCode !== here.countryCode || !Number.isFinite(there.lat)) continue;
+    const km = distanceKm(here, there);
+    if (km > maxKm) continue;
+    const current = bySlug.get(entry.slug);
+    if (!current || km < current.km) {
+      bySlug.set(entry.slug, {
+        id: entry.placeId,
+        countryCode: there.countryCode,
+        timetableName: entry.timetableName,
+        slug: entry.slug,
+        km,
+      });
+    }
+  }
+  return [...bySlug.values()].toSorted((a, b) => a.km - b.km).slice(0, count);
+}
+
+/**
  * Resolves each place that has no fresh entry. Returns counts and why it stopped
  * early, if it did: `blocked` (12Go's reason) or `tooManyErrors`.
+ *
+ * method "pair" (the default for --traveller): single-route timetables from the
+ * nearest places with a confirmed slug (lookUpByPair), falling back to the place's own
+ * page of all routes only when no such place is within 300 km. "all-routes": the
+ * place's own page of all routes, always.
  */
 export async function resolveAll({
   places,
   byId,
+  method = "all-routes",
+  facts = new Map(),
+  learned = [],
   now = Date.now,
   fetchFn = fetch,
   pause = (ms) => new Promise((r) => setTimeout(r, ms)),
   onSave = async () => {},
   log = console.log,
 }) {
-  const counts = { ok: 0, not_found: 0, error: 0, skipped: 0, requests: 0 };
+  const counts = { ok: 0, not_found: 0, no_route: 0, error: 0, skipped: 0, requests: 0 };
   let first = true;
   let errorsInARow = 0;
+  const beforeRequest = async () => {
+    if (!first) await pause(PAUSE_MS);
+    first = false;
+    counts.requests++;
+  };
   for (const [index, place] of places.entries()) {
     if (isFresh(byId.get(place.id), now())) {
       counts.skipped++;
       continue;
     }
     const started = now();
-    const result = await lookUpPlace({
-      countryCode: place.countryCode,
-      placeName: place.name,
-      candidates: nameCandidates(place),
-      fetchFn,
-      beforeRequest: async () => {
-        if (!first) await pause(PAUSE_MS);
-        first = false;
-        counts.requests++;
-      },
-    });
+    const neighbours =
+      method === "pair" ? nearestNeighbours(place.id, [...byId.values(), ...learned], facts) : [];
+    const candidates = nameCandidates(place);
+    const result =
+      neighbours.length > 0
+        ? await lookUpByPair({ place, neighbours, candidates, fetchFn, beforeRequest })
+        : await lookUpPlace({ countryCode: place.countryCode, placeName: place.name, candidates, fetchFn, beforeRequest });
     const seconds = Math.round((now() - started) / 1000);
-    const label = `${index + 1}/${places.length} ${place.id} (${place.name})`;
+    const how = neighbours.length > 0 ? `pair from ${neighbours.map((n) => n.timetableName).join("/")}` : "all routes";
+    const label = `${index + 1}/${places.length} ${place.id} (${place.name}, ${how})`;
     if (result.status === "blocked") {
       log(`${label}: BLOCKED (${result.reason}). Stopping.`);
       return { counts, blocked: result.reason, tooManyErrors: false };
@@ -175,6 +252,11 @@ export async function resolveAll({
     }
     errorsInARow = 0;
     counts[result.status]++;
+    if (result.status === "no_route") {
+      // 12Go knows the name but no neighbour goes there: nothing to store; try again later.
+      log(`${label}: no route from its neighbours (${seconds}s)`);
+      continue;
+    }
     byId.set(place.id, {
       placeId: place.id,
       timetableName: result.status === "ok" ? result.timetableName : null,
@@ -193,21 +275,37 @@ const ignorePage = async () => {};
 
 /** A hub's page of routes is bigger than most: allow it longer than a lookup. */
 export const HARVEST_TIMEOUT_MS = 240_000;
+/** A page 12Go can't serve (504 or timeout) is not asked for again for this long. */
+export const HEAVY_SKIP_DAYS = 7;
+/** The wait after such a page, instead of the usual 30 s. */
+export const HEAVY_PAUSE_MS = 60_000;
+/** Heavy pages in a row that stop the run. */
+export const MAX_HEAVY_IN_A_ROW = 5;
+
+/** A 504 or a timeout: 12Go could not build the page in time ("page too big"). */
+export const isHeavyPage = (page) =>
+  page.status === "error" && (page.reason === "timeout" || page.httpStatus === 504);
+
+/** The key a skipped page is kept under: "TH/Bangkok". */
+export const skipKey = (source) => `${source.countryCode}/${source.timetableName}`;
+
+const addDays = (isoDate, days) => new Date(Date.parse(isoDate) + days * DAY_MS).toISOString().slice(0, 10);
 
 /**
  * The places to harvest from: every place with a confirmed slug and Timetable Service
- * name, the hubs first (in HARVEST_HUBS order), then the rest by id; each page once.
+ * name, each page once. Smaller places first (by hotels: their pages are small enough
+ * for 12Go to serve), the hubs last, as their pages are the biggest.
  */
-export function harvestSources(byId, places) {
+export function harvestSources(byId, places, facts = new Map()) {
   const placeById = new Map(places.map((p) => [p.id, p]));
   const confirmed = [...byId.values()]
     .filter((e) => e.status === "ok" && e.slug && e.timetableName && placeById.has(e.placeId))
     .map((e) => ({ ...placeById.get(e.placeId), slug: e.slug, timetableName: e.timetableName }));
-  const hubRank = (source) => {
-    const index = HARVEST_HUBS.findIndex((hub) => sameName(hub, source.name) || isOwnSlug(hub, source.slug));
-    return index === -1 ? HARVEST_HUBS.length : index;
-  };
-  const ordered = confirmed.toSorted((a, b) => hubRank(a) - hubRank(b) || a.id.localeCompare(b.id));
+  const isHub = (source) => HARVEST_HUBS.some((hub) => sameName(hub, source.name) || isOwnSlug(hub, source.slug));
+  const hotels = (source) => facts.get(source.id)?.hotels ?? 0;
+  const ordered = confirmed.toSorted(
+    (a, b) => Number(isHub(a)) - Number(isHub(b)) || hotels(a) - hotels(b) || a.id.localeCompare(b.id),
+  );
   const seen = new Set();
   return ordered
     .filter((source) => {
@@ -216,7 +314,7 @@ export function harvestSources(byId, places) {
       seen.add(key);
       return true;
     })
-    .map((source) => ({ ...source, hub: hubRank(source) < HARVEST_HUBS.length }));
+    .map((source) => ({ ...source, hub: isHub(source) }));
 }
 
 /** The cached page's file name: "TH-Koh-Samui.html". */
@@ -226,25 +324,36 @@ export const cacheFile = (dir, source) => path.join(dir, `${source.countryCode}-
  * Reads each source's page of routes (fetched, or from `readCached` in a dry run) and
  * learns the destinations that are our places: only when the route link's slug is the
  * place's own (see harvestMatches). Never replaces a reviewed entry or a fresh
- * confirmed slug. Gentle: 30 s between requests, stops at the first block and after 3
- * errors in a row; `onSave` after every page.
+ * confirmed slug.
+ *
+ * Gentle: 30 s between requests; stops at the first block. A 504 or timeout means the
+ * page is too big for 12Go to serve: that place is skipped for 7 days (`skips`, saved
+ * with `onSkips`), the next request waits 60 s, and it does not count toward the stop
+ * after 3 other errors in a row; 5 such pages in a row stop the run. `onSave` after
+ * every page.
  */
 export async function harvestAll({
   sources,
   byId,
   places,
+  skips = new Map(),
   now = Date.now,
   fetchFn = fetch,
   pause = (ms) => new Promise((r) => setTimeout(r, ms)),
   readCached = /** @type {null | ((source: { countryCode: string; timetableName: string }) => Promise<string | null>)} */ (null),
   onPage = ignorePage,
   onSave = async () => {},
+  onSkips = async () => {},
   log = console.log,
 }) {
   const today = new Date(now()).toISOString().slice(0, 10);
   const perHub = [];
+  const heavy = [];
   let requests = 0;
   let errorsInARow = 0;
+  let heavyInARow = 0;
+  let nextPause = PAUSE_MS;
+  const stop = (extra) => ({ perHub, heavy, requests, blocked: null, tooManyErrors: false, tooManyHeavy: false, ...extra });
   for (const [index, source] of sources.entries()) {
     const label = `${index + 1}/${sources.length} ${source.name} (${source.countryCode}/${source.timetableName})`;
     let html;
@@ -255,7 +364,13 @@ export async function harvestAll({
         continue;
       }
     } else {
-      if (requests > 0) await pause(PAUSE_MS);
+      const skippedUntil = skips.get(skipKey(source));
+      if (skippedUntil && skippedUntil > today) {
+        log(`${label}: page too big for 12Go last time; skipped until ${skippedUntil}`);
+        continue;
+      }
+      if (requests > 0) await pause(nextPause);
+      nextPause = PAUSE_MS;
       requests++;
       const started = now();
       const page = await fetchPlacePage({
@@ -267,16 +382,30 @@ export async function harvestAll({
       const seconds = Math.round((now() - started) / 1000);
       if (page.status === "blocked") {
         log(`${label}: BLOCKED (${page.reason}). Stopping.`);
-        return { perHub, requests, blocked: page.reason, tooManyErrors: false };
+        return stop({ blocked: page.reason });
       }
-      if (page.status !== "ok") {
-        errorsInARow++;
-        log(`${label}: ${page.status === "error" ? `error (${describeError(page)})` : "not found"} after ${seconds}s`);
-        if (page.status === "error" && errorsInARow >= MAX_ERRORS_IN_A_ROW) {
-          log(`${errorsInARow} errors in a row. Stopping: 12Go is struggling, try again later.`);
-          return { perHub, requests, blocked: null, tooManyErrors: true };
+      if (isHeavyPage(page)) {
+        heavyInARow++;
+        heavy.push(source);
+        skips.set(skipKey(source), addDays(today, HEAVY_SKIP_DAYS));
+        await onSkips(skips);
+        nextPause = HEAVY_PAUSE_MS;
+        log(`${label}: page too big for 12Go (${describeError(page)}) after ${seconds}s; skipped for ${HEAVY_SKIP_DAYS} days`);
+        if (heavyInARow >= MAX_HEAVY_IN_A_ROW) {
+          log(`${heavyInARow} pages too big in a row. Stopping: try again later.`);
+          return stop({ tooManyHeavy: true });
         }
-        if (page.status !== "error") errorsInARow = 0;
+        continue;
+      }
+      heavyInARow = 0;
+      if (page.status !== "ok") {
+        if (page.status === "error") errorsInARow++;
+        else errorsInARow = 0;
+        log(`${label}: ${page.status === "error" ? `error (${describeError(page)})` : "not found"} after ${seconds}s`);
+        if (errorsInARow >= MAX_ERRORS_IN_A_ROW) {
+          log(`${errorsInARow} errors in a row. Stopping: 12Go is struggling, try again later.`);
+          return stop({ tooManyErrors: true });
+        }
         continue;
       }
       errorsInARow = 0;
@@ -301,7 +430,7 @@ export async function harvestAll({
       learned.push(match);
     }
     perHub.push({ source, routes, learned, known, ambiguous });
-    if (learned.length) await onSave(byId);
+    await onSave(byId);
     log(
       `${label}: ${routes} routes; learned ${learned.length}` +
         (learned.length ? ` (${learned.map((m) => `${m.placeId}→${m.slug}`).join(", ")})` : "") +
@@ -309,7 +438,19 @@ export async function harvestAll({
         (ambiguous.length ? `; skipped, two places of that name: ${ambiguous.join(", ")}` : ""),
     );
   }
-  return { perHub, requests, blocked: null, tooManyErrors: false };
+  return stop({});
+}
+
+async function readSkips() {
+  const raw = await readFile(SKIPS, "utf8").then(JSON.parse, () => ({}));
+  return new Map(Object.entries(raw).filter(([, until]) => typeof until === "string"));
+}
+
+async function saveSkips(skips) {
+  const today = new Date().toISOString().slice(0, 10);
+  const live = Object.fromEntries([...skips].filter(([, until]) => until > today).toSorted());
+  await writeFile(`${SKIPS}.tmp`, `${JSON.stringify(live, null, 2)}\n`);
+  await rename(`${SKIPS}.tmp`, SKIPS);
 }
 
 async function harvest(args, data, byId, learned) {
@@ -324,15 +465,20 @@ async function harvest(args, data, byId, learned) {
   // Slugs the app confirmed while running are sources too (not written back here).
   const sourcesById = new Map(byId);
   for (const entry of learned) if (!sourcesById.get(entry.placeId)?.slug) sourcesById.set(entry.placeId, entry);
-  const sources = harvestSources(sourcesById, places);
+  const sources = harvestSources(sourcesById, places, placeFacts(data));
+  const skips = await readSkips();
   const hubs = sources.filter((s) => s.hub).length;
   const missingHubs = HARVEST_HUBS.filter((hub) => !sources.some((s) => s.hub && (sameName(hub, s.name) || isOwnSlug(hub, s.slug))));
-  console.log(`${sources.length} places with a confirmed slug (${hubs} hubs first)${dryRun ? ", dry run from saved pages" : ""}.`);
+  console.log(
+    `${sources.length} places with a confirmed slug, smaller first, ${hubs} hubs last` +
+      `${dryRun ? "; dry run from saved pages" : ""}.`,
+  );
   if (missingHubs.length) console.log(`Hubs with no confirmed slug yet, so not harvested: ${missingHubs.join(", ")}`);
   const result = await harvestAll({
     sources,
     byId,
     places,
+    skips,
     readCached: dryRun ? (source) => readFile(cacheFile(cacheDir, source), "utf8").catch(() => null) : null,
     onPage: cacheDir && !dryRun
       ? async (source, html) => {
@@ -341,15 +487,22 @@ async function harvest(args, data, byId, learned) {
         }
       : async () => {},
     onSave: dryRun ? async () => {} : save,
+    onSkips: dryRun ? async () => {} : saveSkips,
   });
   const total = result.perHub.reduce((n, h) => n + h.learned.length, 0);
-  console.log(`\nLearned ${total} names from ${result.perHub.length} pages; ${result.requests} requests to 12Go.`);
+  console.log(
+    `\nLearned ${total} names from ${result.perHub.length} pages; ` +
+      `${result.heavy.length} pages too big (skipped for ${HEAVY_SKIP_DAYS} days); ${result.requests} requests to 12Go.`,
+  );
   if (result.blocked) {
     console.log(`Stopped: 12Go blocked the requests (${result.blocked}). Run again later to carry on.`);
     process.exitCode = 2;
   } else if (result.tooManyErrors) {
     console.log(`Stopped after ${MAX_ERRORS_IN_A_ROW} errors in a row. Run again later to carry on.`);
     process.exitCode = 3;
+  } else if (result.tooManyHeavy) {
+    console.log(`Stopped after ${MAX_HEAVY_IN_A_ROW} pages too big in a row. Run again later to carry on.`);
+    process.exitCode = 4;
   }
 }
 
@@ -390,11 +543,25 @@ async function main() {
     return;
   }
 
-  console.log(`${places.length} places; ${byId.size} already in the file.`);
-  const { counts, blocked, tooManyErrors } = await resolveAll({ places, byId, onSave: save });
+  // Pair lookups (single-route timetables from nearby known places) by default for
+  // --traveller or with --pair; --all-routes forces each place's own page of all routes.
+  const method = args.includes("--all-routes")
+    ? "all-routes"
+    : args.includes("--traveller") || args.includes("--pair")
+      ? "pair"
+      : "all-routes";
+  console.log(`${places.length} places; ${byId.size} already in the file; method ${method}.`);
+  const { counts, blocked, tooManyErrors } = await resolveAll({
+    places,
+    byId,
+    method,
+    facts: placeFacts(data),
+    learned: learned.filter((e) => isFresh(e, Date.now())),
+    onSave: save,
+  });
   console.log(
-    `\nResolved ${counts.ok}, not found ${counts.not_found}, errors ${counts.error}, ` +
-      `already fresh ${counts.skipped}; ${counts.requests} requests to 12Go.`,
+    `\nResolved ${counts.ok}, not found ${counts.not_found}, no route from neighbours ${counts.no_route}, ` +
+      `errors ${counts.error}, already fresh ${counts.skipped}; ${counts.requests} requests to 12Go.`,
   );
   if (blocked) {
     console.log(`Stopped: 12Go blocked the requests (${blocked}). Run again later to carry on.`);

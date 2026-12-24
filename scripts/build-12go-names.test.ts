@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   describeError,
+  distanceKm,
   harvestAll,
   harvestSources,
+  HEAVY_PAUSE_MS,
+  isHeavyPage,
+  MAX_HEAVY_IN_A_ROW,
+  nearestNeighbours,
   isFresh,
   PAUSE_MS,
   placesToResolve,
@@ -235,6 +240,11 @@ describe("--harvest", () => {
     status: "ok",
     ...extra,
   });
+  const SIZES = new Map([
+    ["lanta", { countryCode: "TH", lat: 0, lng: 0, hotels: 700 }],
+    ["samui", { countryCode: "TH", lat: 0, lng: 0, hotels: 1500 }],
+    ["bangkok", { countryCode: "TH", lat: 0, lng: 0, hotels: 9000 }],
+  ]);
   const SAMUI_PAGE = routesPage(["koh-samui", "Koh Samui"], [
     ["koh-phangan", "Koh Phangan"],
     ["koh-tao", "Koh Tao"],
@@ -244,17 +254,17 @@ describe("--harvest", () => {
     ["nowhere", "Nowhere"],
   ]);
 
-  it("orders hubs first, then the rest, each page once", () => {
+  it("orders smaller places first and the hubs last, each page once", () => {
     const byId = new Map([
       ["lanta", entry("lanta", "Koh-Lanta", "koh-lanta")],
       ["samui", entry("samui", "Koh-Samui", "koh-samui")],
       ["bangkok", entry("bangkok", "Bangkok", "bangkok")],
       ["tao", entry("tao", null, null, { status: "not_found" })],
     ]);
-    expect(harvestSources(byId, places).map((s) => [s.id, s.hub])).toEqual([
-      ["bangkok", true],
-      ["samui", true],
+    expect(harvestSources(byId, places, SIZES).map((s) => [s.id, s.hub])).toEqual([
       ["lanta", false],
+      ["samui", true],
+      ["bangkok", true],
     ]);
   });
 
@@ -297,22 +307,94 @@ describe("--harvest", () => {
     expect(pause).not.toHaveBeenCalled();
   });
 
-  it("pauses 30 s between pages, stops at a block and saves nothing more", async () => {
+  it("pauses 30 s between pages, stops at a block and asks nothing more", async () => {
     const byId = new Map<string, Entry>([
-      ["bangkok", entry("bangkok", "Bangkok", "bangkok")],
       ["samui", entry("samui", "Koh-Samui", "koh-samui")],
+      ["bangkok", entry("bangkok", "Bangkok", "bangkok")],
       ["lanta", entry("lanta", "Koh-Lanta", "koh-lanta")],
     ]);
     const { fetchFn, urls } = fakeService({
-      Bangkok: () => new Response(routesPage(["bangkok", "Bangkok"], [["koh-samui", "Koh Samui"]])),
+      "Koh-Lanta": () => new Response(routesPage(["koh-lanta", "Koh Lanta"], [["koh-samui", "Koh Samui"]])),
       "Koh-Samui": () => new Response("Forbidden", { status: 403 }),
     });
     const pause = vi.fn(async () => {});
-    const result = await harvestAll({ sources: harvestSources(byId, places), byId, places, fetchFn, pause, now: () => TODAY, log: quiet });
+    const result = await harvestAll({ sources: harvestSources(byId, places, SIZES), byId, places, fetchFn, pause, now: () => TODAY, log: quiet });
     expect(result.blocked).toBe("HTTP 403");
-    expect(urls).toHaveLength(2);
+    expect(urls.map((u) => /TH\/([^?]+)/.exec(u)![1])).toEqual(["Koh-Lanta", "Koh-Samui"]); // never Bangkok
     expect(pause).toHaveBeenCalledWith(PAUSE_MS);
     expect(PAUSE_MS).toBe(30_000);
+  });
+
+  it("skips a page too big for 12Go (504 or timeout) for 7 days, waits 60 s and carries on", async () => {
+    const byId = new Map<string, Entry>([
+      ["lanta", entry("lanta", "Koh-Lanta", "koh-lanta")],
+      ["samui", entry("samui", "Koh-Samui", "koh-samui")],
+      ["bangkok", entry("bangkok", "Bangkok", "bangkok")],
+    ]);
+    const { fetchFn, urls } = fakeService({
+      "Koh-Lanta": () => new Response("Gateway Timeout", { status: 504 }),
+      "Koh-Samui": () => new Response(SAMUI_PAGE),
+      Bangkok: () => new Response("Gateway Timeout", { status: 504 }),
+    });
+    const pause = vi.fn(async (ms: number) => void ms);
+    const skips = new Map<string, string>([["TH/Old", "2026-12-01"]]);
+    const onSkips = vi.fn(async () => {});
+    const onSave = vi.fn(async () => {});
+    const result = await harvestAll({
+      sources: harvestSources(byId, places, SIZES),
+      byId,
+      places,
+      skips,
+      fetchFn,
+      pause,
+      onSkips,
+      onSave,
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(urls).toHaveLength(3);
+    expect(result.heavy.map((s: { id: string }) => s.id)).toEqual(["lanta", "bangkok"]); // Lanta, Samui, then Bangkok
+    expect(skips.get("TH/Koh-Lanta")).toBe("2026-12-28");
+    expect(skips.get("TH/Bangkok")).toBe("2026-12-28");
+    expect(onSkips).toHaveBeenCalledTimes(2);
+    // 60 s after the heavy page, 30 s after the good one.
+    expect(pause.mock.calls.map(([ms]) => ms)).toEqual([HEAVY_PAUSE_MS, PAUSE_MS]);
+    expect(HEAVY_PAUSE_MS).toBe(60_000);
+    expect(result).toMatchObject({ blocked: null, tooManyErrors: false, tooManyHeavy: false });
+    expect(onSave).toHaveBeenCalledTimes(1); // after Koh Samui's page
+
+    // The next run does not ask for the skipped pages again.
+    const again = fakeService({ "Koh-Samui": () => new Response(SAMUI_PAGE) });
+    await harvestAll({ sources: harvestSources(byId, places, SIZES), byId, places, skips, fetchFn: again.fetchFn, pause, now: () => TODAY, log: quiet });
+    const asked = again.urls.map((u) => /TH\/([^?]+)/.exec(u)![1]);
+    expect(asked).toContain("Koh-Samui");
+    expect(asked).not.toContain("Koh-Lanta");
+    expect(asked).not.toContain("Bangkok");
+  });
+
+  it("does not count heavy pages toward the 3-errors stop, but stops after 5 in a row", async () => {
+    const names = ["A", "B", "C", "D", "E", "F", "G"];
+    const many = names.map((n) => ({ id: n, name: n, countryCode: "TH" }));
+    const byId = new Map<string, Entry>(names.map((n) => [n, entry(n, n, n.toLowerCase())]));
+    const { fetchFn, urls } = fakeService(Object.fromEntries(names.map((n) => [n, () => new Response("", { status: 504 })])));
+    const result = await harvestAll({
+      sources: harvestSources(byId, many),
+      byId,
+      places: many,
+      fetchFn,
+      pause: async () => {},
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(urls).toHaveLength(MAX_HEAVY_IN_A_ROW);
+    expect(MAX_HEAVY_IN_A_ROW).toBe(5);
+    expect(result).toMatchObject({ tooManyHeavy: true, tooManyErrors: false });
+  });
+
+  it("treats a timeout as a page too big", () => {
+    expect(isHeavyPage({ status: "error", reason: "timeout", httpStatus: null })).toBe(true);
+    expect(isHeavyPage({ status: "error", reason: "http", httpStatus: 504 })).toBe(true);
+    expect(isHeavyPage({ status: "error", reason: "http", httpStatus: 500 })).toBe(false);
   });
 
   it("dry run: reads saved pages only, no requests", async () => {
@@ -344,5 +426,113 @@ describe("--harvest", () => {
     });
     expect(result.perHub).toEqual([]);
     expect(byId.has("phangan")).toBe(false);
+  });
+});
+
+describe("pair lookups (--traveller)", () => {
+  // In a straight line, Hua Hin is 145 km from Bangkok, 167 km from Kanchanaburi and
+  // over 500 km from Phuket.
+  const facts = new Map([
+    ["huahin", { countryCode: "TH", lat: 12.5684, lng: 99.9577, hotels: 900 }],
+    ["bangkok", { countryCode: "TH", lat: 13.7563, lng: 100.5018, hotels: 9000 }],
+    ["kanchanaburi", { countryCode: "TH", lat: 14.0228, lng: 99.5328, hotels: 300 }],
+    ["phuket", { countryCode: "TH", lat: 7.8881, lng: 98.3975, hotels: 5000 }],
+    ["siemreap", { countryCode: "KH", lat: 13.3633, lng: 103.856, hotels: 800 }],
+    ["lonely", { countryCode: "TH", lat: 20.4, lng: 104.9, hotels: 10 }],
+  ]);
+  const ok = (placeId: string, timetableName: string, slug: string) => ({
+    placeId,
+    timetableName,
+    slug,
+    verifiedAt: "2026-12-21",
+    status: "ok" as const,
+  });
+  const known = [ok("bangkok", "Bangkok", "bangkok"), ok("phuket", "Phuket", "phuket"), ok("siemreap", "Siem-Reap", "siem-reap")];
+  const HUA_HIN = { id: "huahin", name: "Hua Hin / Cha-am", countryCode: "TH" };
+
+  it("finds the nearest places with a confirmed slug, same country, within 300 km", () => {
+    expect(Math.round(distanceKm(facts.get("huahin")!, facts.get("bangkok")!))).toBe(145);
+    expect(nearestNeighbours("huahin", known, facts).map((n) => n.id)).toEqual(["bangkok"]);
+    const withKanchanaburi = [...known, ok("kanchanaburi", "Kanchanaburi", "kanchanaburi")];
+    expect(nearestNeighbours("huahin", withKanchanaburi, facts).map((n) => n.id)).toEqual(["bangkok", "kanchanaburi"]);
+    expect(nearestNeighbours("lonely", known, facts)).toEqual([]);
+  });
+
+  it("asks single routes from a neighbour, moves past an unknown name and stores the slug the route link confirms", async () => {
+    const { fetchFn, urls } = fakeService({
+      "Bangkok/Hua-Hin-Cha-am": () => new Response("Destination 'hua hin cha am' not found", { status: 404 }),
+      "Bangkok/Hua-Hin": () => new Response(routesPage(["bangkok", "Bangkok"], [["hua-hin", "Hua Hin"]])),
+    });
+    const byId = new Map<string, ReturnType<typeof ok> | { placeId: string; timetableName: null; slug: null; verifiedAt: string; status: "not_found" }>(
+      known.map((e) => [e.placeId, e]),
+    );
+    const pause = vi.fn(async () => {});
+    const onSave = vi.fn(async () => {});
+    const result = await resolveAll({ places: [HUA_HIN], byId, method: "pair", facts, fetchFn, pause, onSave, now: () => TODAY, log: quiet });
+    expect(urls.map((u) => /TH\/([^?]+)/.exec(u)![1])).toEqual(["Bangkok/Hua-Hin-Cha-am", "Bangkok/Hua-Hin"]);
+    expect(pause).toHaveBeenCalledWith(PAUSE_MS);
+    expect(byId.get("huahin")).toMatchObject({ timetableName: "Hua-Hin", slug: "hua-hin", status: "ok" });
+    expect(result.counts).toMatchObject({ ok: 1, requests: 2 });
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("never stores a route to another place", async () => {
+    const { fetchFn } = fakeService({
+      "Bangkok/Hua-Hin-Cha-am": () => new Response(routesPage(["bangkok", "Bangkok"], [["pranburi", "Pranburi"]])),
+    });
+    const byId = new Map(known.map((e) => [e.placeId, e]));
+    const result = await resolveAll({ places: [HUA_HIN], byId, method: "pair", facts, fetchFn, pause: async () => {}, now: () => TODAY, log: quiet });
+    expect(byId.has("huahin")).toBe(false);
+    expect(result.counts.no_route).toBe(1);
+  });
+
+  it("falls back to the place's page of all routes when no neighbour is within 300 km", async () => {
+    const { fetchFn, urls } = fakeService({ Lonely: () => new Response(page("lonely")) });
+    const byId = new Map(known.map((e) => [e.placeId, e]));
+    await resolveAll({
+      places: [{ id: "lonely", name: "Lonely", countryCode: "TH" }],
+      byId,
+      method: "pair",
+      facts,
+      fetchFn,
+      pause: async () => {},
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(urls.map((u) => /TH\/([^?]+)/.exec(u)![1])).toEqual(["Lonely"]);
+    expect(byId.get("lonely")).toMatchObject({ slug: "lonely" });
+  });
+
+  it("stops everything at a block", async () => {
+    const { fetchFn, urls } = fakeService({ "Bangkok/Hua-Hin-Cha-am": () => new Response("no", { status: 429 }) });
+    const byId = new Map(known.map((e) => [e.placeId, e]));
+    const result = await resolveAll({
+      places: [HUA_HIN, { id: "lonely", name: "Lonely", countryCode: "TH" }],
+      byId,
+      method: "pair",
+      facts,
+      fetchFn,
+      pause: async () => {},
+      now: () => TODAY,
+      log: quiet,
+    });
+    expect(result.blocked).toBe("HTTP 429");
+    expect(urls).toHaveLength(1);
+  });
+
+  it("says not found only when 12Go knows none of the names", async () => {
+    // As 12Go words it: the destination's name in lower case, spaces for hyphens.
+    const urls: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      urls.push(String(input));
+      const to = decodeURIComponent(/\/TH\/[^/]+\/([^?]+)/.exec(String(input))![1]);
+      return new Response(`Destination '${to.toLowerCase().replaceAll("-", " ")}' not found`, { status: 404 });
+    }) as typeof fetch;
+    const byId = new Map<string, unknown>(known.map((e) => [e.placeId, e]));
+    const result = await resolveAll({ places: [HUA_HIN], byId, method: "pair", facts, fetchFn, pause: async () => {}, now: () => TODAY, log: quiet });
+    // Each name once, from the one neighbour: Hua-Hin-Cha-am, then Hua-Hin.
+    expect(urls).toHaveLength(2);
+    expect(result.counts.not_found).toBe(1);
+    expect(byId.get("huahin")).toMatchObject({ status: "not_found", slug: null });
   });
 });
