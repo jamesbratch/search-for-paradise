@@ -174,6 +174,7 @@ export function ItineraryPanel({
                       toTransport={transport[places[index].id] ?? NO_TRANSPORT}
                       date={dates[index - 1].checkOut}
                       today={today}
+                      adults={trip.adults}
                     />
                   )
                 }
@@ -230,8 +231,8 @@ export function ItineraryPanel({
         </Link>
         {trip.stops.length > 1 && (
           <p className="mt-1 text-center text-[11px] leading-4 text-slate-600">
-            Transport links go to 12Go. Affiliate links: we may earn a commission
-            at no extra cost to you.
+            Transport links go to 12Go, and flight links to Aviasales. Affiliate
+            links: we may earn a commission at no extra cost to you.
           </p>
         )}
       </footer>

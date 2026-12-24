@@ -1,6 +1,18 @@
 import { useId } from "react";
 import { TwelveGoSearch } from "./TwelveGoSearch";
-import { FLIGHT_NOTE, flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
+import {
+  FLIGHT_BUTTON,
+  FLIGHT_CHECKING,
+  FLIGHT_NO_DATA,
+  FLIGHT_NO_DATA_SEARCH,
+  FLIGHT_SOURCE_NOTE,
+  FLIGHT_UNAVAILABLE,
+  FLIGHT_UNAVAILABLE_SEARCH,
+  type FlightPreview,
+  flightPreviewText,
+} from "@/lib/flights/preview";
+import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
+import { flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
 import {
   formatDurationRange,
   formatPriceRange,
@@ -43,6 +55,8 @@ export function LegCardView({
   expanded = false,
   onToggle,
   today = null,
+  flights = null,
+  flightsChecking = false,
 }: {
   leg: Leg;
   timetable?: Timetable | null;
@@ -53,43 +67,45 @@ export function LegCardView({
   expanded?: boolean;
   onToggle?: () => void;
   today?: string | null;
+  /** Recent flight prices from Aviasales, once loaded (flight legs only). */
+  flights?: FlightPreview | null;
+  /** While they are being asked for. */
+  flightsChecking?: boolean;
 }) {
   const panelId = useId();
   const { from, to, flight, link } = leg;
   const route = `${from.name} to ${to.name}`;
   const lines = timetable ? timetableSummary(timetable) : [];
   const summary = lines.length > 0;
+  // On flight legs flights lead: 12Go's status lines and search button give way to
+  // one quieter line, and its route link shows only with a typical timetable.
+  const isFlight = flight !== null;
+  const showLink = link !== null && (!isFlight || summary);
   return (
     <>
       <p>
         {kmFormat.format(leg.km)} km · {LEG_GUIDE_TEXT[leg.guide]}{" "}
         <span className="text-slate-600">(rough guide)</span>
       </p>
-      {flight && (
-        <>
-          <p className="mt-0.5 font-semibold">
-            <span aria-hidden="true">✈ </span>
-            {flightAirportsText(flight.from, flight.to)}
-          </p>
-          <p className="text-slate-600">{FLIGHT_NOTE}</p>
-        </>
-      )}
-      {checking && (
+      {flight && <FlightLines leg={leg} flights={flights} checking={flightsChecking} />}
+      {checking && !isFlight && (
         <p role="status" className="mt-0.5 text-slate-600">
           Checking 12Go…
         </p>
       )}
-      {!checking && !summary && gap === "unavailable" && (
+      {!isFlight && !checking && !summary && gap === "unavailable" && (
         <p role="status" className="mt-0.5 text-slate-600">
           {TIMETABLE_UNAVAILABLE}
         </p>
       )}
-      {!checking && !summary && gap === "none" && (
+      {!isFlight && !checking && !summary && gap === "none" && (
         <p className="mt-0.5 text-slate-600">
           {leg.unmatched.length === 0 ? TIMETABLE_NONE : notMatchedText(leg.unmatched)}
         </p>
       )}
-      {!checking && !summary && gap !== null && <TwelveGoSearch from={from.name} to={to.name} date={leg.date} />}
+      {!isFlight && !checking && !summary && gap !== null && (
+        <TwelveGoSearch from={from.name} to={to.name} date={leg.date} />
+      )}
       {summary && (
         <>
           <p className="mt-1 text-[11px] leading-4 text-slate-600">{TYPICAL_LABEL}</p>
@@ -100,10 +116,10 @@ export function LegCardView({
           </ul>
         </>
       )}
-      {!link && !summary && <div className="h-1.5" />}
-      {(link || summary) && (
+      {!showLink && !summary && !isFlight && <div className="h-1.5" />}
+      {(showLink || summary) && (
       <div className="-mx-3 flex flex-wrap items-center justify-between">
-        {link ? (
+        {showLink && link ? (
           <a
             href={link.href}
             target="_blank"
@@ -132,6 +148,7 @@ export function LegCardView({
         )}
       </div>
       )}
+      {isFlight && !summary && <TwelveGoSearch from={from.name} to={to.name} date={leg.date} quiet />}
       {summary && timetable && expanded && (
         <div id={panelId} className="border-t border-slate-200 pt-2 pb-1">
           <p className="rounded bg-amber-50 px-2 py-1 text-amber-950">{TIMETABLE_NOTE}</p>
@@ -179,6 +196,82 @@ export function LegCardView({
             </div>
           ))}
         </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * A flight leg's lines: what recent Aviasales searches found (never live, and never
+ * "no flights exist"), the nearest airports, and a partner link to the live search.
+ * Before any answer, the airports; when the prices can't be had, the airports and
+ * a line saying so.
+ */
+function FlightLines({
+  leg,
+  flights,
+  checking,
+}: {
+  leg: Leg;
+  flights: FlightPreview | null;
+  checking: boolean;
+}) {
+  const flight = leg.flight!;
+  const airports = flightAirportsText(flight.from, flight.to);
+  const text = flights ? flightPreviewText(flights) : null;
+  const liveUrl = flights?.liveUrl ?? null;
+  const route = `${leg.from.name} to ${leg.to.name}`;
+  return (
+    <>
+      {checking && (
+        <p role="status" className="mt-0.5 font-semibold">
+          <span aria-hidden="true">✈ </span>
+          {FLIGHT_CHECKING}
+        </p>
+      )}
+      {!checking && text && (
+        <>
+          <p className="mt-0.5 font-semibold">
+            <span aria-hidden="true">✈ </span>
+            {text}
+          </p>
+          <p className="text-[11px] leading-4 text-slate-600">{FLIGHT_SOURCE_NOTE}</p>
+        </>
+      )}
+      {!checking && !text && flights?.status === "none" && (
+        <p className="mt-0.5 font-semibold">
+          <span aria-hidden="true">✈ </span>
+          {liveUrl ? FLIGHT_NO_DATA_SEARCH : FLIGHT_NO_DATA}
+        </p>
+      )}
+      {!checking && !text && flights?.status !== "none" ? (
+        <>
+          <p className="mt-0.5 font-semibold">
+            <span aria-hidden="true">✈ </span>
+            {airports}
+          </p>
+          {flights?.status === "unavailable" && (
+            <p className="text-slate-600">{liveUrl ? FLIGHT_UNAVAILABLE_SEARCH : FLIGHT_UNAVAILABLE}</p>
+          )}
+        </>
+      ) : (
+        <p className="text-slate-600">{airports}</p>
+      )}
+      {liveUrl && !checking && (
+        <>
+          <a
+            href={liveUrl}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            data-link-source="aviasales"
+            className="-mx-3 flex h-11 items-center px-3 text-sm font-semibold text-teal-800 hover:underline"
+          >
+            {FLIGHT_BUTTON}
+            <span aria-hidden="true">&nbsp;↗</span>
+            <span className="sr-only">: {route} on Aviasales (opens in a new tab)</span>
+          </a>
+          <p className="-mt-1.5 mb-1 text-[11px] leading-4 text-slate-600">{AFFILIATE_DISCLOSURE}</p>
+        </>
       )}
     </>
   );

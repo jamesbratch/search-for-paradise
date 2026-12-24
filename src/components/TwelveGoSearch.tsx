@@ -14,14 +14,26 @@ const MAX_HEIGHT = 1200;
 
 export const travelDayNote = (date: string) => `Set the date to ${formatTravelDay(date)}, your travel day.`;
 
+/** On flight legs, where flights lead: one quieter line for the ground options. */
+export const QUIET_SEARCH_PROMPT = "Ferry or bus instead?";
+export const QUIET_SEARCH_ACTION = "Search on 12Go";
+
 /**
  * "Search this leg on 12Go": on tap, 12Go's own search form, prefilled with both
- * places, in a sandboxed frame. Nothing from 12Go loads until the tap.
+ * places, in a sandboxed frame. Nothing from 12Go loads until the tap. `quiet`
+ * (flight legs): "Ferry or bus instead? Search on 12Go", opening the same form.
  */
-export function TwelveGoSearch({ from, to, date }: { from: string; to: string; date: string }) {
+export function TwelveGoSearch({ from, to, date, quiet = false }: { from: string; to: string; date: string; quiet?: boolean }) {
   const [open, setOpen] = useState(false);
-  return open ? (
-    <TwelveGoForm from={from} to={to} date={date} subId={LEG_SUB_ID} />
+  if (open) return <TwelveGoForm from={from} to={to} date={date} subId={LEG_SUB_ID} />;
+  return quiet ? (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      className="-mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center px-3 text-left text-slate-600"
+    >
+      {QUIET_SEARCH_PROMPT}&nbsp;<span className="font-semibold text-teal-800 hover:underline">{QUIET_SEARCH_ACTION}</span>
+    </button>
   ) : (
     <button
       type="button"
