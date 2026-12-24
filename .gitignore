@@ -45,3 +45,7 @@ next-env.d.ts
 
 # local screenshots (never committed)
 /screenshots/
+
+# script output (kept locally)
+*.log
+/data/12go-harvest-skips.json
