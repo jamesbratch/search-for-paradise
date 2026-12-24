@@ -82,13 +82,25 @@ const spanning = (ranges: Range[]): Range | null =>
     ? { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) }
     : null;
 
+const ROAD: TransportType[] = ["bus", "van", "taxi"];
+
+/**
+ * A route's rows in the order to show them: boats first when it has both boats and
+ * road transport, otherwise 12Go's own order. Sorted when shown, not when parsed, so
+ * timetables already in the cache get it too.
+ */
+export function boatsFirst(rows: TimetableRow[]): TimetableRow[] {
+  if (!rows.some((r) => ROAD.includes(r.type))) return rows;
+  return [...rows.filter((r) => r.type === "ferry"), ...rows.filter((r) => r.type !== "ferry")];
+}
+
 /**
  * The leg card's summary, one line per kind of transport on the route asked for,
  * each with its own price and duration ranges, e.g.
  * "⛴ Ferry · US$13–57 · 50 min–4 h 15" and "🚐 Van · US$20–47 · 2 h 45–4 h 30".
  */
 export function timetableSummary(timetable: Timetable): string[] {
-  const rows = timetable.routes[0]?.rows ?? [];
+  const rows = boatsFirst(timetable.routes[0]?.rows ?? []);
   const types = [...new Set(rows.map((r) => r.type))];
   return types.map((type) => {
     const ofType = rows.filter((r) => r.type === type);

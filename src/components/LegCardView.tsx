@@ -14,6 +14,7 @@ import {
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
 import { flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
 import {
+  boatsFirst,
   formatDurationRange,
   formatPriceRange,
   type Timetable,
@@ -29,6 +30,9 @@ export const TIMETABLE_NOTE =
 
 /** Above the transport lines: they are 12Go's typical figures, never live ones. */
 export const TYPICAL_LABEL = "Typical prices from 12Go · not live";
+
+/** Under the transport lines: 12Go's service takes no travel date, so seasonal boats may be missing. */
+export const SEASONAL_BOATS_NOTE = "Seasonal boats may not appear here: check your date on 12Go.";
 
 /** 12Go's timetable couldn't be had (blocked, timeout, error): never left unsaid. */
 export const TIMETABLE_UNAVAILABLE = "Typical times unavailable right now: check 12Go for live times.";
@@ -114,6 +118,7 @@ export function LegCardView({
               <li key={line}>{line}</li>
             ))}
           </ul>
+          <p className="text-[11px] leading-4 text-slate-600">{SEASONAL_BOATS_NOTE}</p>
         </>
       )}
       {!showLink && !summary && !isFlight && <div className="h-1.5" />}
@@ -156,7 +161,7 @@ export function LegCardView({
             <div key={r.name} className="mt-2">
               <h3 className="font-semibold text-slate-900">{r.name}</h3>
               <ul className="mt-1 space-y-1.5">
-                {r.rows.map((row, i) => (
+                {boatsFirst(r.rows).map((row, i) => (
                   <li key={i}>
                     <p className="font-medium text-slate-900">
                       <span aria-hidden="true">{TRANSPORT_ICON[row.type]} </span>

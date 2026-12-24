@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseDuration, parsePrice, parseTimetable, plainText, safeTwelveGoLink } from "./parse";
-import { formatDurationRange, formatMinutes, formatPriceRange, timetableSummary } from "./types";
+import { boatsFirst, formatDurationRange, formatMinutes, formatPriceRange, timetableSummary, type TransportType } from "./types";
 
 const SAMPLE = readFileSync(new URL("./fixtures/timetable-sample.html", import.meta.url), "utf8");
 
@@ -171,6 +171,29 @@ describe("formatting", () => {
     expect(timetableSummary(timetable)).toEqual([
       "⛴ Ferry · US$10–30 · 1 h 40–5 h",
       "🚌 Bus · US$5–8 · 50 min–1 h 20",
+    ]);
+  });
+
+  it("lists boats first when a route has boats and road transport", () => {
+    const row = (type: TransportType, min = 10) => ({
+      type,
+      priceUsd: { min, max: min },
+      durationMinutes: null,
+      classes: [],
+    });
+    const types = (...order: TransportType[]) => boatsFirst(order.map((t) => row(t))).map((r) => r.type);
+    expect(types("taxi", "van", "ferry")).toEqual(["ferry", "taxi", "van"]);
+    expect(types("flight", "bus", "ferry", "train")).toEqual(["ferry", "flight", "bus", "train"]);
+    // Without both, 12Go's own order stays.
+    expect(types("taxi", "van")).toEqual(["taxi", "van"]);
+    expect(types("flight", "ferry")).toEqual(["flight", "ferry"]);
+    // Several boat rows keep their order, and the timetable itself is not changed.
+    const rows = [row("van"), row("ferry", 30), row("ferry", 20)];
+    expect(boatsFirst(rows).map((r) => r.priceUsd?.min)).toEqual([30, 20, 10]);
+    expect(rows[0].type).toBe("van");
+    expect(timetableSummary({ routes: [{ name: "A - B", link: null, rows }] })).toEqual([
+      "⛴ Ferry · US$20–30",
+      "🚐 Van · US$10",
     ]);
   });
 });
