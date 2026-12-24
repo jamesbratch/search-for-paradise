@@ -33,7 +33,9 @@ describe("learned 12Go names", () => {
     const lombok = getPlace("agoda-16842")!;
     const gili = getPlace("area-gili-trawangan")!;
     const fetchFn = vi.fn(async () => new Response(timetablePage("lombok", "gili-trawangan")));
-    const names = createNameStore({ entries: fileNames, log: silent, persist: (e) => saveLearnedName(e, file) });
+    // Gili Trawangan is in 12go-names.json now; leave it out so the leg has to learn it.
+    const onFile = new Map([...fileNames].filter(([id]) => id !== "area-gili-trawangan"));
+    const names = createNameStore({ entries: onFile, log: silent, persist: (e) => saveLearnedName(e, file) });
     const service = createTimetableService({ fetchFn: fetchFn as unknown as typeof fetch, log: silent, names });
     expect((await service.getTimetable(lombok, gili)).status).toBe("ok");
 
@@ -44,7 +46,7 @@ describe("learned 12Go names", () => {
     expect(saved[0].verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     // A new server: the file is read at start and merged with 12go-names.json.
-    const restarted = createNameStore({ entries: mergeLearnedNames(fileNames, readLearnedNames(nameOf, file, silent)), log: silent });
+    const restarted = createNameStore({ entries: mergeLearnedNames(onFile, readLearnedNames(nameOf, file, silent)), log: silent });
     expect(restarted.slugOf("area-gili-trawangan")).toBe("gili-trawangan");
     expect(restarted.slugOf("agoda-16842")).toBe("lombok");
   });

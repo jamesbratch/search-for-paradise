@@ -115,11 +115,10 @@ describe("transportFor", () => {
     expect(transportFor("agoda-17402").twelveGoSlug).toBe("koh-phangan");
   });
 
-  it("has no slug for Hua Hin or Haiphong until a lookup works", () => {
-    for (const id of ["agoda-17019", "agoda-17161"]) {
-      expect(fileNames.has(id)).toBe(false);
-      expect(transportFor(id).twelveGoSlug).toBeNull();
-    }
+  it("has Hua Hin's slug from the traveller run, but none for Haiphong until a lookup works", () => {
+    expect(transportFor("agoda-17019").twelveGoSlug).toBe("hua-hin");
+    expect(fileNames.has("agoda-17161")).toBe(false);
+    expect(transportFor("agoda-17161").twelveGoSlug).toBeNull();
   });
 
   it("leaves out places with neither an airport nor a slug", () => {

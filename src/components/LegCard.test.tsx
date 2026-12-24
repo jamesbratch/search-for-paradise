@@ -274,9 +274,8 @@ describe("LegCardView: Kuta (Lombok) to Gili Trawangan", () => {
       today: "2026-12-21",
     });
 
-  it("has no 12Go slug for either place on file, so shows the rough guide only", () => {
+  it("has no 12Go slug for Kuta (Lombok), and with none for either place shows the rough guide only", () => {
     expect(transportFor("area-kuta-lombok").twelveGoSlug).toBeNull();
-    expect(transportFor("area-gili-trawangan").twelveGoSlug).toBeNull();
     const html = renderToStaticMarkup(<LegCardView leg={kutaGili(null)} checking />);
     expect(html).toContain("(rough guide)");
     expect(html).toContain("Checking 12Go…");
