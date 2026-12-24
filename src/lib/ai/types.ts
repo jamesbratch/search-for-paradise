@@ -15,10 +15,13 @@ export interface AiProvider {
   suggestRoutes(input: RouteSuggestionInput): Promise<unknown>;
 }
 
-/** "busy" for rate limits and quotas; "failed" for everything else. */
+/**
+ * "busy" for rate limits and quotas; "rejected" when asking again can't help (a wrong key
+ * or model, say); "failed" for everything else, which may work next time.
+ */
 export class AiError extends Error {
   constructor(
-    readonly kind: "busy" | "failed",
+    readonly kind: "busy" | "rejected" | "failed",
     /** HTTP status or a short code, safe to log. */
     readonly code: string,
   ) {

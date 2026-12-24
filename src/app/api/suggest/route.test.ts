@@ -110,6 +110,11 @@ describe("POST /api/suggest", () => {
     expect(await post(BODY)).toMatchObject({ status: 503, json: { error: "failed" } });
   });
 
+  it("tells a lasting failure (a rejected key) from one worth trying again", async () => {
+    suggestRoutes.mockRejectedValue(new AiError("rejected", "403"));
+    expect(await post(BODY)).toMatchObject({ status: 501, json: { error: "unavailable" } });
+  });
+
   it("allows at most 3 refreshes, each with the routes to avoid", async () => {
     const avoid = [["koh-lanta", "koh-lipe"]];
     expect((await post({ ...BODY, refresh: 3, avoid })).status).toBe(200);

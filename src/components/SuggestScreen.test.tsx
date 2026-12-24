@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getPlace } from "@/lib/place-index";
 import type { SuggestedRoute } from "@/lib/suggest/service";
-import { OptionCard, refreshRequest, routeFacts, SuggestResults } from "./SuggestScreen";
+import { ERROR_BY_STATUS, ERRORS, OptionCard, refreshRequest, routeFacts, SuggestResults } from "./SuggestScreen";
 
 const route = (title: string, ids: [string, number][]): SuggestedRoute => ({
   title,
@@ -15,6 +15,13 @@ const HOPPER = route("Island hopper", [["phuket", 4], ["koh-phi-phi", 5], ["koh-
 const EASY = route("Slow and easy", [["koh-lanta", 7], ["koh-lipe", 7]]);
 const values = { arrive: "2027-02-01", leave: "2027-02-15", adults: 2, currency: "USD" as const };
 const REQUEST = { countryCode: "TH", startDate: "2027-02-01", endDate: "2027-02-15", interests: ["diving"], pace: "relaxed" };
+
+describe("error messages", () => {
+  it('say "try again" only for failures that may pass', () => {
+    const saysTryAgain = (status: number) => /try again/i.test(ERRORS[ERROR_BY_STATUS[status] ?? "failed"]);
+    expect([429, 503, 501, 422].map(saysTryAgain)).toEqual([true, true, false, false]);
+  });
+});
 
 describe("route option card", () => {
   const html = renderToStaticMarkup(<OptionCard option={HOPPER} values={values} />);

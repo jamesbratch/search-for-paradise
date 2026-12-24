@@ -12,6 +12,10 @@ import { AiError, type AiProvider, type RouteSuggestionInput } from "./types";
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 15_000;
 
+/** Other 4xx answers are about the request itself: the key, the model or the region. */
+const kindOf = (status: number) =>
+  status === 429 ? "busy" : status >= 400 && status < 500 && status !== 408 ? "rejected" : "failed";
+
 /** Logs status codes only: never the prompt, the reply or the key. */
 const logFailure = (details: Record<string, unknown>) =>
   console.error("Gemini request failed", details);
@@ -74,7 +78,7 @@ export function createGeminiProvider({
           if (error instanceof ApiError) {
             logFailure({ status: error.status, attempt: tries });
             if (error.status >= 500 && tries === 1) continue;
-            throw new AiError(error.status === 429 ? "busy" : "failed", String(error.status));
+            throw new AiError(kindOf(error.status), String(error.status));
           }
           const name = error instanceof Error ? error.name : "unknown";
           logFailure({ reason: name });
