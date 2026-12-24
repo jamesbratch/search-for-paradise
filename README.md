@@ -229,8 +229,11 @@ The rules are in `src/lib/legs.ts`.
   requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup
   reaches our pages, and only https links on 12go.asia / 12go.com are kept. A page
   whose routes are not the leg asked for (12Go answered Hue → Hoi An with Hue → Da
-  Nang) counts as no timetable. While it loads, the card says "Checking 12Go…". Without a
-  timetable, the card says "No typical times for this leg: check 12Go for options."
+  Nang) counts as no timetable. When a route has both boats and road transport, the
+  card lists boats first. Under every typical timetable it says "Seasonal boats may not
+  appear here: check your date on 12Go.", as 12Go's service takes no travel date, so
+  high-season boats may be missing. While it loads, the card says "Checking 12Go…".
+  Without a timetable, the card says "No typical times for this leg: check 12Go for options."
   only when both places have 12Go slugs; otherwise "We haven't matched Koh Pha-ngan
   to 12Go yet: search this leg below.", above the 12Go search form button. When
   there is one, the card shows one summary line per kind of transport, each with its

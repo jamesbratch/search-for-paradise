@@ -14,7 +14,7 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { LegCardView, notMatchedText, TIMETABLE_NONE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
+import { LegCardView, notMatchedText, SEASONAL_BOATS_NOTE, TIMETABLE_NONE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
   new URL("../lib/timetable/fixtures/timetable-sample.html", import.meta.url),
@@ -221,6 +221,34 @@ describe("LegCardView", () => {
     expect(html).toContain('data-link-source="search"');
     expect(html).toContain('href="https://12go.asia/en/?z=17995494&amp;sub_id=sfp-deeplink"');
     expect(html).not.toContain("/travel/");
+  });
+
+  it("lists boats before road transport, in the summary and in the open timetable", () => {
+    const row = (type: "taxi" | "ferry") => ({ type, priceUsd: { min: 10, max: 10 }, durationMinutes: null, classes: [] });
+    const both = { routes: [{ name: "A - B", link: null, rows: [row("taxi"), row("ferry")] }] };
+    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={both} expanded />);
+    const order = [...html.matchAll(/(Ferry|Taxi) · US\$10/g)].map((m) => m[1]);
+    expect(order).toEqual(["Ferry", "Taxi", "Ferry", "Taxi"]);
+  });
+
+  it("says once, under every typical timetable, that seasonal boats may be missing", () => {
+    expect(SEASONAL_BOATS_NOTE).toBe("Seasonal boats may not appear here: check your date on 12Go.");
+    const view = (from: string, to: string, props: Partial<Parameters<typeof LegCardView>[0]>) =>
+      renderToStaticMarkup(<LegCardView leg={leg(from, to)} {...props} />);
+    const roadOnly = parseTimetable(SAMPLE)!; // a van only
+    for (const html of [
+      view("phuket", "koh-phi-phi", { timetable }),
+      view("phuket", "koh-phi-phi", { timetable, expanded: true }),
+      view("krabi-ao-nang", "koh-lanta", { timetable: roadOnly }),
+      view("agoda-1622", "area-el-nido", { timetable }), // a flight leg
+    ]) {
+      expect(html.split(SEASONAL_BOATS_NOTE)).toHaveLength(2);
+      expect(html.indexOf(SEASONAL_BOATS_NOTE)).toBeGreaterThan(html.indexOf("Typical on 12Go"));
+    }
+    // Without a timetable there is nothing for it to qualify.
+    for (const props of [{}, { checking: true }, { gap: "none" }, { gap: "unavailable" }] as const) {
+      expect(view("krabi-ao-nang", "koh-lanta", props)).not.toContain(SEASONAL_BOATS_NOTE);
+    }
   });
 
   it("adds a summary and a collapsed 'Typical timetable' expander", () => {
