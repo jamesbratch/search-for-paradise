@@ -1,0 +1,71 @@
+import { DurableObject } from "cloudflare:workers";
+import learnedNames from "../data/12go-names-learned.json";
+import { getAiProvider } from "../src/lib/ai";
+import { createFlightService, type FlightQuery } from "../src/lib/flights/service";
+import { getPlace, placeEntries } from "../src/lib/place-index";
+import type { SuggestRequest } from "../src/lib/suggest/options";
+import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/service";
+import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
+import { fileNames } from "../src/lib/timetable/name-store";
+import { createTwelveGo } from "../src/lib/timetable/twelve-go";
+import { createSqlStore } from "./sql-store";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One object per outside service, so a slow one never holds up the others. */
+export type SharedStateName = "12go" | "flights" | "suggest";
+
+/**
+ * The services whose caches, caps and 12Go block must be the same for every visitor.
+ * There is one copy of each object in the world, so the services run inside it: their
+ * finished answers go to its database, and visitors asking for the same thing at once
+ * share one request, which Workers allows only inside a Durable Object. An unfinished
+ * request (a background 12Go name lookup) keeps the object alive for up to 15 minutes.
+ */
+export class SharedState extends DurableObject<Env> {
+  private store = createSqlStore(this.ctx.storage.sql);
+  private twelveGo?: ReturnType<typeof createTwelveGo>;
+  private flights?: ReturnType<typeof createFlightService>;
+  private suggestions?: ReturnType<typeof createSuggestionService>;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + DAY_MS);
+    });
+  }
+
+  /** Once a day: deletes what has expired, including the addresses in daily limits. */
+  async alarm() {
+    this.store.deleteExpired(Date.now());
+    await this.ctx.storage.setAlarm(Date.now() + DAY_MS);
+  }
+
+  /** Secrets and settings, which are not declared in cloudflare.config.ts. */
+  private get settings() {
+    return this.env as unknown as Record<string, string | undefined>;
+  }
+
+  async timetable(fromId: string, toId: string) {
+    this.twelveGo ??= createTwelveGo({
+      entries: mergeLearnedNames(fileNames, checkLearnedNames(learnedNames, (id) => getPlace(id)?.name)),
+      store: this.store,
+    });
+    return this.twelveGo.timetable(getPlace(fromId)!, getPlace(toId)!);
+  }
+
+  async flightPreview(query: FlightQuery) {
+    this.flights ??= createFlightService({ env: this.settings, store: this.store });
+    return this.flights.getFlightPreview(query);
+  }
+
+  async suggest(request: SuggestRequest, visitor: string) {
+    this.suggestions ??= createSuggestionService({
+      getProvider: () => getAiProvider(this.settings),
+      entries: placeEntries,
+      dailyCap: dailyCapFrom(this.settings.SUGGEST_DAILY_CAP),
+      store: this.store,
+    });
+    return this.suggestions(request, visitor);
+  }
+}

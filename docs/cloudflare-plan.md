@@ -166,10 +166,10 @@ Beyond storage, three things that work on one Node server break or weaken on Wor
 
 1. **Sharing a request in progress.** The timetable, flight and suggestion services let a second
    visitor wait on the first visitor's request. Workers forbids using one request's network
-   activity from another [16]. Share finished results only.
+   activity from another [16]. Inside a Durable Object it is allowed, so these services now run there.
 2. **Work after the response.** `/api/timetable` starts background name lookups without waiting.
-   Workers allows about 30 seconds after the response [7], but 12Go can take over 90. These move
-   to a cron job (section 9).
+   Workers allows about 30 seconds after the response [7], but 12Go can take over 90. They now run
+   in the Durable Object, which an unfinished request keeps alive for up to 15 minutes [24].
 3. **Visitor addresses.** The rate limits trust the first `x-forwarded-for` entry. Cloudflare adds to
    that header instead of replacing it [17], so a visitor could fake an address and avoid the
    limits. Use `cf-connecting-ip`.
@@ -230,6 +230,9 @@ including new ones [21]. Switch that on first, so the app is never public by acc
 - When a sign-in expires, background requests on an open page will fail until it is reloaded.
 
 ## 9. Background 12Go lookups
+
+**Update after Phase A:** visitors' own lookups finish inside the Durable Object, so launch doesn't need
+this cron job. It remains an option for filling in names before anyone asks.
 
 Use one Cron Trigger every 10 minutes. Each run takes one place from the queue, checks the block gate,
 looks the place up and saves the result: at most 144 places a day.
@@ -294,6 +297,29 @@ month. Ten million would cost about $6.40, plus any Durable Object use above its
 
 **Expected: $0 during the preview and $5 a month at launch.** A domain, Gemini usage and tax are extra.
 
+## 12. Phase A results (24 December 2026)
+
+Built with vinext on the `cloudflare` branch and run in Cloudflare's local runtime with mocked partners.
+All routes work, and OpenNext wasn't needed. The bundle is 3.7 MB (1.0 MB compressed).
+
+CPU per request on the development Mac, including the Durable Object and local storage simulation:
+
+| Slowest five | CPU |
+| --- | --- |
+| Timetable, first request for a leg (900 KB page) | 16.4 ms |
+| AI suggestions, new request | 9.7 ms |
+| Flights, new request | 7.7 ms |
+| Hotels, Bali | 3.6 ms |
+| Trip page | 2.6 ms |
+
+- The first three do nearly all their work in the Durable Object, and only once per 12 to 24 hours.
+  Remembered answers take under 1 ms.
+- **The first page after a Worker starts takes 40 to 50 ms**, over the Free plan's 10 ms. This is the main
+  risk on Free; measure it at the first deploy. Cloudflare's machines may also be slower than this Mac.
+- Agoda prices would have failed on every request: Workers rejects the `redirect: "error"` setting.
+  Fixed.
+- Still to check by hand: drag and drop, and the app on a phone.
+
 ## Sources
 
 Read on 24 December 2026.
@@ -321,3 +347,4 @@ Read on 24 December 2026.
 21. [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
 22. [Zero Trust setup](https://developers.cloudflare.com/cloudflare-one/setup/)
 23. [R2 public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/)
+24. [Durable Object lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)

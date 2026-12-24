@@ -32,7 +32,7 @@ async function post(body: unknown, ip = "1.1.1.1") {
   const response = await POST(
     new NextRequest("http://localhost/api/prices", {
       method: "POST",
-      headers: { "x-forwarded-for": ip },
+      headers: { "cf-connecting-ip": ip },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );

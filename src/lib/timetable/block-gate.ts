@@ -2,6 +2,8 @@
 // check) nothing at all is sent to 12Go until the wait is over: no name lookups and
 // no timetables. 6 hours, doubling on each block in a row, at most 48 hours.
 
+import { createMemoryStore, FOREVER, type Store } from "../store";
+
 export const BLOCK_WAIT_MS = 6 * 60 * 60 * 1000;
 export const MAX_BLOCK_WAIT_MS = 48 * 60 * 60 * 1000;
 
@@ -14,10 +16,11 @@ export const isBlockResponse = (status: number, headers: Headers, text: string) 
 export function createBlockGate({
   now = Date.now,
   log = (line: string) => console.warn(line),
-}: { now?: () => number; log?: (line: string) => void } = {}) {
-  let until = 0;
-  /** Blocks in a row, with no answer from 12Go in between. */
-  let streak = 0;
+  store = createMemoryStore(),
+}: { now?: () => number; log?: (line: string) => void; store?: Store } = {}) {
+  /** `streak`: blocks in a row, with no answer from 12Go in between. */
+  let { until, streak } = store.get<{ until: number; streak: number }>("gate", now()) ?? { until: 0, streak: 0 };
+  const save = () => store.set("gate", { until, streak }, FOREVER);
 
   return {
     /** False while blocked: send nothing to 12Go. */
@@ -30,16 +33,16 @@ export function createBlockGate({
       streak++;
       const wait = Math.min(BLOCK_WAIT_MS * 2 ** (streak - 1), MAX_BLOCK_WAIT_MS);
       until = now() + wait;
+      save();
       log(
         `[12go] blocked (${reason}): no requests to 12Go for ${wait / 3_600_000} h, until ${new Date(until).toISOString()} (block ${streak} in a row)`,
       );
     },
     /** 12Go answered normally: the next block waits 6 hours again. */
     answered() {
+      if (streak === 0) return;
       streak = 0;
+      save();
     },
   };
 }
-
-/** The server's one gate, shared by the name store and the timetable service. */
-export const blockGate = createBlockGate();

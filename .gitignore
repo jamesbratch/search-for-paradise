@@ -20,6 +20,12 @@
 # production
 /build
 
+# cloudflare: build output, local data and the licensed hotel files
+/.cloudflare/
+/.vinext/
+/dist/
+.dev.vars*
+
 # misc
 .DS_Store
 *.pem

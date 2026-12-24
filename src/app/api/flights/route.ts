@@ -1,19 +1,11 @@
 import type { NextRequest } from "next/server";
 import { buildLeg } from "@/lib/legs";
-import { createFlightService } from "@/lib/flights/service";
 import { getPlace } from "@/lib/place-index";
-import { createRateLimiter } from "@/lib/rate-limit";
+import { platform } from "@/lib/platform";
 import { transportFor } from "@/lib/transport";
+import { visitorOf } from "@/lib/visitor";
 
-const REQUESTS_PER_MINUTE = 60;
 const MAX_ADULTS = 9;
-
-const { getFlightPreview } = createFlightService();
-const isAllowed = createRateLimiter(REQUESTS_PER_MINUTE, 60_000);
-
-/** The caller's address. Only trustworthy behind a proxy that sets this header. */
-const clientIp = (request: NextRequest) =>
-  request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
 
 /** Yesterday in UTC, so that a traveller whose day starts earlier is never refused. */
 const earliestDate = (now: number) => new Date(now - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -28,7 +20,7 @@ const isDate = (value: string) =>
  * link to Aviasales' live search. Never live prices; the token stays on the server.
  */
 export async function GET(request: NextRequest) {
-  if (!isAllowed(clientIp(request))) {
+  if (!(await platform.allow("flights", visitorOf(request)))) {
     return Response.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": "60" } });
   }
   const params = request.nextUrl.searchParams;
@@ -53,7 +45,7 @@ export async function GET(request: NextRequest) {
   });
   if (!flight) return Response.json({ error: "Not a flight leg" }, { status: 404 });
 
-  const preview = await getFlightPreview({
+  const preview = await platform.flightPreview({
     origin: flight.from.iata,
     destination: flight.to.iata,
     date,

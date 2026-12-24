@@ -3,8 +3,9 @@
 import { AiError, type AiProvider } from "../ai";
 import { getPlace, type RegionPicker, regionPicker } from "../place-index";
 import type { SearchEntry } from "../place-search";
-import { createRateLimiter } from "../rate-limit";
+import { createStoredLimiter } from "../rate-limit";
 import { REGIONS } from "../regions";
+import { createMemoryStore, type Store } from "../store";
 import { nightsBetween } from "../trip-logic";
 import type { Place } from "../types";
 import { buildCandidates } from "./candidates";
@@ -13,7 +14,6 @@ import { buildPrompt, responseSchema } from "./prompt";
 import { validateSuggestions } from "./validate";
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 1_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SuggestedRoute = {
@@ -46,25 +46,34 @@ export type SuggestResult =
 export const cacheKey = (r: SuggestRequest, nights: number) =>
   [r.countryCode, r.startDate.slice(0, 7), nights, r.interests.toSorted().join("+"), r.pace].join("|");
 
+const DEFAULT_DAILY_CAP = 200;
+/** SUGGEST_DAILY_CAP: AI calls a day for everyone. */
+export const dailyCapFrom = (setting: string | undefined) => {
+  const cap = Number(setting);
+  return cap > 0 ? cap : DEFAULT_DAILY_CAP;
+};
+
 /**
- * Suggestions with limits on cost: 5 a minute and 30 a day per address, and a daily
- * cap on AI calls for everyone. Answers are cached for 24 hours; "Show different
- * ideas" is not cached and counts against every limit. All counts live in
- * this process's memory, so they reset on restart.
+ * Suggestions with limits on cost: 30 a day per address and a daily cap on AI calls
+ * for everyone (the route also allows 5 a minute per address). Answers are cached for
+ * 24 hours; "Show different ideas" is not cached and counts against every limit.
  */
 export function createSuggestionService({
   getProvider,
   entries,
   dailyCap,
+  store = createMemoryStore(),
 }: {
   getProvider: () => AiProvider | null;
   entries: SearchEntry[];
   dailyCap: number;
+  /** Finished answers (`idea:`) and both daily counts. */
+  store?: Store;
 }) {
-  const perMinute = createRateLimiter(5, 60_000);
-  const perDay = createRateLimiter(30, DAY_MS);
-  const everyone = createRateLimiter(dailyCap, DAY_MS);
-  const cache = new Map<string, { result: Promise<SuggestResult>; expires: number }>();
+  const perDay = createStoredLimiter(store, "suggest-visitor", 30, DAY_MS);
+  const everyone = createStoredLimiter(store, "suggest-all", dailyCap, DAY_MS);
+  /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
+  const inFlight = new Map<string, Promise<SuggestResult>>();
 
   async function generate(request: SuggestRequest, nights: number): Promise<SuggestResult> {
     const candidates = buildCandidates(request.countryCode, entries);
@@ -111,27 +120,32 @@ export function createSuggestionService({
     };
   }
 
-  return async function suggest(request: SuggestRequest, clientKey: string, now = Date.now()) {
-    if (!perMinute(clientKey, now) || !perDay(clientKey, now)) {
-      return { ok: false, error: "busy" } as const;
+  return async function suggest(request: SuggestRequest, clientKey: string, now = Date.now()): Promise<SuggestResult> {
+    if (!perDay(clientKey, now)) {
+      return { ok: false, error: "busy" };
     }
     const range = nightsBetween(request.startDate, request.endDate);
-    if (!range.ok) return { ok: false, error: "failed" } as const;
+    if (!range.ok) return { ok: false, error: "failed" };
 
     // A refresh counts against the limits above and the daily cap, like any request.
     if (request.refresh) return generate(request, range.nights);
 
     const key = cacheKey(request, range.nights);
-    const cached = cache.get(key);
-    if (cached && cached.expires > now) return cached.result;
+    const cached = store.get<SuggestResult>(`idea:${key}`, now);
+    if (cached) return cached;
+    // The same request at the same time makes one AI call.
+    const pending = inFlight.get(key);
+    if (pending) return pending;
 
-    const result = generate(request, range.nights);
-    if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
-    // Kept while in flight, so the same request at once makes one AI call.
-    cache.set(key, { result, expires: now + CACHE_MS });
-    const settled = await result;
-    // Only good answers are remembered; anything else may work next time.
-    if (!settled.ok && settled.error !== "too-few-places") cache.delete(key);
-    return settled;
+    const work = generate(request, range.nights);
+    inFlight.set(key, work);
+    try {
+      const result = await work;
+      // Only good answers are remembered; anything else may work next time.
+      if (result.ok || result.error === "too-few-places") store.set(`idea:${key}`, result, now + CACHE_MS);
+      return result;
+    } finally {
+      inFlight.delete(key);
+    }
   };
 }

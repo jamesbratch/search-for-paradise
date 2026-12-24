@@ -3,6 +3,7 @@
 // 12Go's own client library does, so each leg is asked for at most once a day.
 
 import { createRateLimiter } from "../rate-limit";
+import { createMemoryStore, type Store } from "../store";
 import type { Place } from "../types";
 import { type BlockGate, createBlockGate, isBlockResponse } from "./block-gate";
 import type { NameStore } from "./name-store";
@@ -44,8 +45,6 @@ export type TimetableOutcome =
 
 export const timetableUrl = routeTimetableUrl;
 
-type Cached<T> = { value: T; expires: number };
-
 export function createTimetableService({
   fetchFn = fetch,
   now = Date.now,
@@ -54,6 +53,7 @@ export function createTimetableService({
   timeoutMs = TIMETABLE_TIMEOUT_MS,
   names,
   gate = createBlockGate({ now, log }),
+  store = createMemoryStore(),
 }: {
   fetchFn?: typeof fetch;
   now?: () => number;
@@ -64,17 +64,17 @@ export function createTimetableService({
   names?: NameStore;
   /** Shared with the name store: a block stops every request to 12Go. */
   gate?: BlockGate;
+  /**
+   * `leg:`: finished lookups. `works:`: the name that worked for each place, tried
+   * first next time. `unknown:TH/Nowhere`: names the service said it does not know.
+   */
+  store?: Store;
 } = {}) {
-  const legs = new Map<string, Cached<TimetableOutcome>>();
+  /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
   const inFlight = new Map<string, Promise<TimetableOutcome>>();
-  /** The name that worked for each place, tried first next time. */
-  const workingName = new Map<string, Cached<string>>();
-  /** "TH/Nowhere": names the service said it does not know. */
-  const unknownName = new Map<string, Cached<true>>();
   const upstreamAllowed = createRateLimiter(upstreamPerMinute, 60_000);
 
-  const fresh = <T>(entry: Cached<T> | undefined) =>
-    entry && entry.expires > now() ? entry.value : undefined;
+  const isUnknownName = (country: string, name: string) => store.get<true>(`unknown:${country}/${name}`, now()) === true;
 
   /** Names to try for a place: the resolved one when known, none when 12Go has none. */
   function candidates(place: Place): string[] {
@@ -82,9 +82,9 @@ export function createTimetableService({
     if (entry?.status === "ok" && entry.timetableName) return [entry.timetableName];
     if (entry?.status === "not_found") return [];
     const guesses = nameCandidates(place);
-    const known = fresh(workingName.get(place.id));
+    const known = store.get<string>(`works:${place.id}`, now());
     const ordered = known ? [known, ...guesses.filter((n) => n !== known)] : guesses;
-    return ordered.filter((n) => !fresh(unknownName.get(`${place.countryCode}/${n}`)));
+    return ordered.filter((n) => !isUnknownName(place.countryCode, n));
   }
 
   type Attempt =
@@ -134,7 +134,7 @@ export function createTimetableService({
       fromMatches: (slug: string) => isOwnSlug(from.name, slug),
       toMatches: (slug: string) => isOwnSlug(to.name, slug),
     };
-    const isUnknown = (name: string) => fresh(unknownName.get(`${country}/${name}`)) === true;
+    const isUnknown = (name: string) => isUnknownName(country, name);
     let requests = 0;
     let sawRoutesPage = false;
 
@@ -155,14 +155,14 @@ export function createTimetableService({
           const missing = isFrom ? fromName : isTo ? toName : null;
           // A 404 that names neither place is not understood: stop rather than guess.
           if (!missing) return { status: "none", reason: "not-found" };
-          unknownName.set(`${country}/${missing}`, { value: true, expires: now() + CACHE_MS });
+          store.set(`unknown:${country}/${missing}`, true, now() + CACHE_MS);
           continue;
         }
         sawRoutesPage = true;
         const timetable = parseTimetable(attempt.html, wanted);
         if (timetable) {
-          workingName.set(from.id, { value: fromName, expires: now() + CACHE_MS });
-          workingName.set(to.id, { value: toName, expires: now() + CACHE_MS });
+          store.set(`works:${from.id}`, fromName, now() + CACHE_MS);
+          store.set(`works:${to.id}`, toName, now() + CACHE_MS);
           const slugs = routeSlugs(timetable.routes[0].link);
           if (slugs) {
             names?.learn(from, fromName, slugs[0]);
@@ -178,7 +178,7 @@ export function createTimetableService({
   /** The typical timetable for a leg, from the cache when it is there. */
   async function getTimetable(from: Place, to: Place): Promise<TimetableOutcome> {
     const key = `${from.id}>${to.id}`;
-    const cached = fresh(legs.get(key));
+    const cached = store.get<TimetableOutcome>(`leg:${key}`, now());
     if (cached) return cached;
     const pending = inFlight.get(key);
     if (pending) return pending;
@@ -187,7 +187,7 @@ export function createTimetableService({
       // Busy and blocked are about us, not the leg: ask again once they're over.
       if (!(outcome.status === "error" && (outcome.reason === "busy" || outcome.reason === "blocked"))) {
         const ttl = outcome.status === "error" ? FAILURE_CACHE_MS : CACHE_MS;
-        legs.set(key, { value: outcome, expires: now() + ttl });
+        store.set(`leg:${key}`, outcome, now() + ttl);
       }
       log(describe(from, to, outcome));
       return outcome;
