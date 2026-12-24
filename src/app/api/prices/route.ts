@@ -1,20 +1,14 @@
 import type { NextRequest } from "next/server";
 import { createPriceFinder } from "@/lib/agoda-prices";
+import { platform } from "@/lib/platform";
 import { priceRequestSchema } from "@/lib/price-request";
-import { createRateLimiter } from "@/lib/rate-limit";
-
-const REQUESTS_PER_MINUTE = 30;
+import { visitorOf } from "@/lib/visitor";
 
 const findPrices = createPriceFinder();
-const isAllowed = createRateLimiter(REQUESTS_PER_MINUTE, 60_000);
-
-/** The caller's address. Only trustworthy behind a proxy that sets this header. */
-const clientIp = (request: NextRequest) =>
-  request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
 
 /** POST /api/prices returns a live Agoda price, or "unavailable", per hotel. */
 export async function POST(request: NextRequest) {
-  if (!isAllowed(clientIp(request))) {
+  if (!(await platform.allow("prices", visitorOf(request)))) {
     return Response.json(
       { error: "Too many requests" },
       { status: 429, headers: { "Retry-After": "60" } },

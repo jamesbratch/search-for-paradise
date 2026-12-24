@@ -16,7 +16,7 @@ let GET: typeof import("./route").GET;
 async function get(query: string, ip = "1.1.1.1") {
   const response = await GET(
     new NextRequest(`http://localhost/api/timetable?${query}`, {
-      headers: { "x-forwarded-for": ip },
+      headers: { "cf-connecting-ip": ip },
     }),
   );
   return { response, json: await response.json() };
@@ -93,5 +93,17 @@ describe("GET /api/timetable", () => {
     expect((await get("from=phuket&to=koh-phi-phi", "9.9.9.9")).response.status).toBe(429);
     expect((await get("from=phuket&to=koh-phi-phi", "8.8.8.8")).response.status).toBe(200);
     expect(twelveGo).toHaveBeenCalledTimes(1); // the rest came from the cache
+  });
+
+  it("can't be fooled by X-Forwarded-For, which visitors can fake", async () => {
+    twelveGo.mockResolvedValue(new Response(SAMPLE));
+    const from = (forwarded: string) =>
+      GET(
+        new NextRequest("http://localhost/api/timetable?from=phuket&to=koh-phi-phi", {
+          headers: { "cf-connecting-ip": "7.7.7.7", "x-forwarded-for": forwarded },
+        }),
+      );
+    for (let i = 0; i < 60; i++) expect((await from(`1.0.0.${i}`)).status).toBe(200);
+    expect((await from("1.0.0.99")).status).toBe(429);
   });
 });

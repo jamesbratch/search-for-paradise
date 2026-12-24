@@ -1,0 +1,7 @@
+{
+  // Worker code sees Cloudflare's types; the app (../tsconfig.json) sees the browser's.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "incremental": false, "allowImportingTsExtensions": true, "paths": { "@/*": ["../src/*"] } },
+  "include": ["**/*.ts", "../cloudflare.config.ts", "../.cloudflare/types/index.d.ts"],
+  "exclude": []
+}

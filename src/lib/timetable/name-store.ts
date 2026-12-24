@@ -4,6 +4,7 @@
 import { z } from "zod";
 import rawNames from "../../../data/12go-names.json";
 import { createRateLimiter } from "../rate-limit";
+import { createMemoryStore, FOREVER, type Store } from "../store";
 import type { Place } from "../types";
 import { type BlockGate, createBlockGate } from "./block-gate";
 import { isOwnSlug, lookUpPlace, nameCandidates } from "./names.mjs";
@@ -70,6 +71,7 @@ export function createNameStore({
   log = (line: string) => console.info(line),
   gate = createBlockGate({ now, log }),
   persist = () => {},
+  store = createMemoryStore(),
 }: {
   entries?: ReadonlyMap<string, NameEntry>;
   fetchFn?: typeof fetch;
@@ -80,16 +82,15 @@ export function createNameStore({
   gate?: BlockGate;
   /** Keeps a slug confirmed while running, e.g. in data/12go-names-learned.json. */
   persist?: (entry: NameEntry) => void;
+  /** Names found at runtime (`name:`) and places to leave alone for now (`failed:`). */
+  store?: Store;
 } = {}) {
-  /** Found at runtime; wins over the file. */
-  const found = new Map<string, NameEntry>();
   const inFlight = new Map<string, Promise<void>>();
-  const failedUntil = new Map<string, number>();
   const allowed = createRateLimiter(lookupsPerMinute, 60_000);
 
   /** Remembers a confirmed name and slug, here and in `persist`. */
   function confirm(entry: NameEntry) {
-    found.set(entry.placeId, entry);
+    store.set(`name:${entry.placeId}`, entry, FOREVER);
     if (entry.status !== "ok" || !entry.slug) return;
     try {
       persist(entry);
@@ -98,7 +99,11 @@ export function createNameStore({
     }
   }
 
-  const get = (placeId: string): NameEntry | undefined => found.get(placeId) ?? entries.get(placeId);
+  /** Found at runtime wins over the file, except over an entry checked by hand. */
+  const get = (placeId: string): NameEntry | undefined => {
+    const onFile = entries.get(placeId);
+    return onFile?.source === "reviewed" ? onFile : (store.get<NameEntry>(`name:${placeId}`, now()) ?? onFile);
+  };
 
   /** The place's 12Go slug, when one is known. Never a guess. */
   const slugOf = (placeId: string) => {
@@ -134,7 +139,7 @@ export function createNameStore({
     const entry = get(place.id);
     if (entry && !isStale(entry, now())) return null;
     if (inFlight.has(place.id)) return inFlight.get(place.id)!;
-    if ((failedUntil.get(place.id) ?? 0) > now()) return null;
+    if (store.get(`failed:${place.id}`, now())) return null;
     if (!gate.isOpen()) return null;
     if (inFlight.size >= MAX_CONCURRENT || !allowed("12go-names")) return null;
 
@@ -167,7 +172,7 @@ export function createNameStore({
           gate.block(result.reason);
         } else {
           const wait = result.status === "error" && result.reason === "timeout" ? TIMEOUT_RETRY_MS : FAILURE_RETRY_MS;
-          failedUntil.set(place.id, now() + wait);
+          store.set(`failed:${place.id}`, true, now() + wait);
         }
       })
       .finally(() => inFlight.delete(place.id));

@@ -1,24 +1,10 @@
 import type { NextRequest } from "next/server";
-import { getAiProvider } from "@/lib/ai";
-import { placeEntries } from "@/lib/place-index";
+import { platform } from "@/lib/platform";
 import { MIN_SUGGEST_NIGHTS, suggestRequestSchema } from "@/lib/suggest/options";
-import { createSuggestionService } from "@/lib/suggest/service";
 import { nightsBetween } from "@/lib/trip-logic";
-
-const DEFAULT_DAILY_CAP = 200;
-const dailyCap = Number(process.env.SUGGEST_DAILY_CAP) || DEFAULT_DAILY_CAP;
-
-const suggest = createSuggestionService({
-  getProvider: () => getAiProvider(),
-  entries: placeEntries,
-  dailyCap: dailyCap > 0 ? dailyCap : DEFAULT_DAILY_CAP,
-});
+import { visitorOf } from "@/lib/visitor";
 
 const STATUS = { busy: 429, failed: 503, "no-options": 502, "too-few-places": 422 } as const;
-
-/** The caller's address. Only trustworthy behind a proxy that sets this header. */
-const clientIp = (request: NextRequest) =>
-  request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
 
 /** Yesterday in UTC, so that a traveller whose day starts earlier is never refused. */
 const earliestStart = (now: number) =>
@@ -40,7 +26,10 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
 
-  const result = await suggest(parsed.data, clientIp(request));
+  const visitor = visitorOf(request);
+  const result = (await platform.allow("suggest", visitor))
+    ? await platform.suggest(parsed.data, visitor)
+    : ({ ok: false, error: "busy" } as const);
   if (!result.ok) {
     return Response.json(
       { error: result.error },

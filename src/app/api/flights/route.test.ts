@@ -9,7 +9,7 @@ const PARTNER = "https://tp.media/r?campaign_id=100&marker=11111&p=4114&sub_id=s
 
 async function get(query: string, ip = "1.1.1.1") {
   const response = await GET(
-    new NextRequest(`http://localhost/api/flights?${query}`, { headers: { "x-forwarded-for": ip } }),
+    new NextRequest(`http://localhost/api/flights?${query}`, { headers: { "cf-connecting-ip": ip } }),
   );
   return { response, json: await response.json() };
 }

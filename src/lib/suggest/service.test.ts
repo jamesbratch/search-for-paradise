@@ -119,15 +119,6 @@ describe("suggestion service", () => {
     expect((await suggest(REQUEST, "ip")).ok).toBe(true);
   });
 
-  it("allows 5 requests a minute per address", async () => {
-    const suggest = service();
-    const now = Date.parse("2027-01-01T00:00:00Z");
-    for (let i = 0; i < 5; i++) expect((await suggest(REQUEST, "ip", now)).ok).toBe(true);
-    expect(await suggest(REQUEST, "ip", now)).toEqual({ ok: false, error: "busy" });
-    expect((await suggest(REQUEST, "other", now)).ok).toBe(true);
-    expect((await suggest(REQUEST, "ip", now + 60_000)).ok).toBe(true);
-  });
-
   it("allows 30 requests a day per address", async () => {
     const suggest = service();
     const start = Date.parse("2027-01-01T00:00:00Z");
@@ -198,12 +189,12 @@ describe("suggestion service", () => {
       expect(result.ok && result.options.map((o) => o.title)).toEqual(["Slow and easy"]);
     });
 
-    it("counts against the per-minute limit and the daily cap like any request", async () => {
+    it("counts against both daily limits like any request", async () => {
       const now = Date.parse("2027-01-01T00:00:00Z");
       const suggest = service();
-      for (let i = 0; i < 5; i++) await suggest({ ...REFRESH, refresh: 1 }, "ip", now);
+      for (let i = 0; i < 30; i++) await suggest({ ...REFRESH, refresh: 1 }, "ip", now);
       expect(await suggest(REFRESH, "ip", now)).toEqual({ ok: false, error: "busy" });
-      expect(suggestRoutes).toHaveBeenCalledTimes(5);
+      expect(suggestRoutes).toHaveBeenCalledTimes(30);
 
       const capped = service(1);
       expect((await capped(REQUEST, "a", now)).ok).toBe(true);

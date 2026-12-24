@@ -1,0 +1,27 @@
+import type { FlightPreview } from "../flights/preview";
+import type { FlightQuery } from "../flights/service";
+import type { SuggestRequest } from "../suggest/options";
+import type { SuggestResult } from "../suggest/service";
+import type { LegTimetable } from "../timetable/twelve-go";
+import type { Place } from "../types";
+
+/** Requests a minute from one visitor, per API route. cloudflare.config.ts reads this too. */
+export const REQUESTS_PER_MINUTE = {
+  prices: 30,
+  flights: 60,
+  timetable: 60,
+  hotels: 60,
+  suggest: 5,
+} as const;
+export type LimitedRoute = keyof typeof REQUESTS_PER_MINUTE;
+
+/** What the API routes need from wherever the app runs. */
+export interface Platform {
+  /** False when the visitor has used up this minute's requests to the route. */
+  allow(route: LimitedRoute, visitor: string): Promise<boolean>;
+  /** The JSON answer of /api/hotels for a place; null when its data can't be found. */
+  hotels(place: Place): Promise<BodyInit | null>;
+  timetable(from: Place, to: Place): Promise<LegTimetable>;
+  flightPreview(query: FlightQuery): Promise<FlightPreview>;
+  suggest(request: SuggestRequest, visitor: string): Promise<SuggestResult>;
+}

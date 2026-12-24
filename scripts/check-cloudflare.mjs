@@ -1,0 +1,388 @@
+// Runs the built Worker (npm run build:cloudflare) in Cloudflare's local runtime and
+// checks every route, then measures CPU per route. Local only and offline: every
+// request the Worker sends out goes to the mocks below, and the secrets are made up.
+//
+//   npm run build:cloudflare && npm run build:place-hotels && npm run check:cloudflare
+//
+// --serve keeps the Worker running with the same mocks, to try it in a browser.
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as MfResponse } from "miniflare";
+import { runnerImport } from "vite";
+
+const OUTPUT = path.resolve(".cloudflare/output/v1/workers/default");
+const config = JSON.parse(await readFile(path.join(OUTPUT, "worker.config.json"), "utf8"));
+const { timetablePage } = (await runnerImport(path.resolve("src/lib/timetable/fixtures/page.ts"), { configFile: false })).module;
+
+// ---- Mocks for every outside service ----
+
+const SECRETS = {
+  AGODA_SITE_ID: "99",
+  AGODA_API_KEY: "fake-agoda-key",
+  GEMINI_API_KEY: "fake-gemini-key",
+  TRAVELPAYOUTS_TOKEN: "fake-travelpayouts-token",
+  TRAVELPAYOUTS_MARKER: "11111",
+  TRAVELPAYOUTS_TRS: "22222",
+};
+const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, gemini: 0, unexpected: [] };
+let twelveGoBlocks = false;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const slug = (name) => name.toLowerCase();
+
+async function outside(request) {
+  const url = new URL(request.url);
+  if (url.hostname === "12go.asia") {
+    sent["12go"]++;
+    await wait(50);
+    if (twelveGoBlocks) return new MfResponse("blocked", { status: 403 });
+    const [, , , , from, to] = url.pathname.split("/");
+    // 900 KB, like 12Go's largest pages: the leg's route, then many others.
+    return new MfResponse(timetablePage(slug(from), slug(to ?? "nowhere")) + timetablePage("a", "b").repeat(780));
+  }
+  if (url.hostname === "affiliateapi7643.agoda.com") {
+    sent.agoda++;
+    assert.equal(request.headers.get("authorization"), `${SECRETS.AGODA_SITE_ID}:${SECRETS.AGODA_API_KEY}`);
+    const { criteria } = await request.json();
+    return MfResponse.json({ results: criteria.hotelId.map((hotelId) => ({ hotelId, dailyRate: 50, crossedOutRate: 0, currency: "USD" })) });
+  }
+  if (url.hostname === "api.travelpayouts.com") {
+    assert.equal(request.headers.get("x-access-token"), SECRETS.TRAVELPAYOUTS_TOKEN);
+    if (url.pathname === "/links/v1/create") {
+      sent.links++;
+      const { links } = await request.json();
+      return MfResponse.json({ code: "success", result: { links: [{ url: links[0].url, code: "success", partner_url: "https://tp.media/r?x=1" }] } });
+    }
+    sent.prices++;
+    await wait(50);
+    const q = url.searchParams;
+    return MfResponse.json({
+      success: true,
+      data: Array.from({ length: 30 }, (_, i) => ({ origin_airport: q.get("origin"), destination_airport: q.get("destination"), price: 31 + i, transfers: 0, duration_to: 90 })),
+    });
+  }
+  if (url.hostname === "generativelanguage.googleapis.com") {
+    sent.gemini++;
+    await wait(50);
+    const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
+      title,
+      summary: "Beaches.",
+      seasonNote: null,
+      stops: [["phuket", "krabi-ao-nang"], ["koh-lanta", "koh-lipe"], ["phuket", "koh-lanta"], ["koh-phi-phi", "koh-lipe"]][i].map((placeId, n) => ({ placeId, nights: 10 + n })),
+    }));
+    return MfResponse.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ options }) }] } }] });
+  }
+  sent.unexpected.push(url.origin + url.pathname);
+  return new MfResponse("unexpected", { status: 599 });
+}
+
+// ---- The Worker, as built ----
+
+const bundle = path.join(OUTPUT, "bundle");
+const files = (await readdir(bundle, { recursive: true, withFileTypes: true }))
+  .filter((f) => f.isFile() && /\.m?js$/.test(f.name))
+  .map((f) => path.join(f.parentPath, f.name))
+  .sort((a, b) => (a === path.join(bundle, "index.js") ? -1 : b === path.join(bundle, "index.js") ? 1 : 0));
+const state = await mkdtemp(path.join(tmpdir(), "sfp-cloudflare-"));
+const logs = [];
+
+const start = (extra = {}) =>
+  new Miniflare(
+    convertV4MiniflareOptions({
+      name: config.name,
+      rootPath: bundle,
+      modulesRoot: bundle,
+      modules: files.map((file) => ({ type: "ESModule", path: file })),
+      compatibilityDate: config.compatibilityDate,
+      compatibilityFlags: config.compatibilityFlags,
+      bindings: SECRETS,
+      r2Buckets: { HOTELS: config.env.HOTELS.name },
+      durableObjects: { SHARED: { className: "SharedState", useSQLite: true } },
+      ratelimits: Object.fromEntries(
+        Object.entries(config.env)
+          .filter(([, b]) => b.type === "rate-limit")
+          .map(([name, b]) => [name, { namespace_id: b.namespace, simple: b.simple }]),
+      ),
+      assets: {
+        directory: path.join(OUTPUT, "assets"),
+        binding: "ASSETS",
+        // The rules in cloudflare.config.ts: "!" paths are files, the Worker answers the rest.
+        routerConfig: {
+          has_user_worker: true,
+          static_routing: {
+            user_worker: config.assets.runWorkerFirst.filter((rule) => !rule.startsWith("!")),
+            asset_worker: config.assets.runWorkerFirst.filter((rule) => rule.startsWith("!")).map((rule) => rule.slice(1)),
+          },
+        },
+        assetConfig: { html_handling: "none", not_found_handling: "none" },
+      },
+      resourcePersistencePath: state,
+      outboundService: outside,
+      cf: false,
+      log: new Log(LogLevel.ERROR),
+      handleStructuredLogs: ({ level, message }) => logs.push(`${level}: ${message}`),
+      ...extra,
+    }),
+  );
+
+let mf = start(process.argv.includes("--serve") ? { port: 8790 } : {});
+let base = await mf.ready;
+let visitor = 0;
+/** Each call is a new visitor unless given an address, so limits don't get in the way. */
+const get = (url, { ip = `10.0.${visitor >> 8}.${visitor++ & 255}`, ...init } = {}) =>
+  fetch(new URL(url, base), { redirect: "manual", ...init, headers: { ...init.headers, "cf-connecting-ip": ip } });
+const post = (url, body, init) => get(url, { ...init, method: "POST", body: JSON.stringify(body) });
+
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const TRIP = `start=${day(40)}&end=${day(54)}&stops=agoda-9395:5,koh-lanta:5,koh-lipe:4&adults=2&currency=USD`;
+const FLIGHT = `/api/flights?from=agoda-1622&to=agoda-4001&date=${day(40)}&adults=2`;
+const LEG = "/api/timetable?from=phuket&to=koh-phi-phi";
+const IDEAS = { countryCode: "TH", startDate: day(40), endDate: day(61), interests: ["beaches"], pace: "balanced" };
+const PRICES = { hotelIds: Array.from({ length: 20 }, (_, i) => i + 1), checkIn: day(40), checkOut: day(43), adults: 2, currency: "USD" };
+
+const checks = [];
+const check = (name, run) => checks.push([name, run]);
+
+check("trip page", async () => {
+  const r = await get(`/trip?${TRIP}`);
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.match(html, /Bangkok/);
+  assert.match(html, /Koh Lanta/);
+});
+check("trip page without a trip goes back to the start", async () => {
+  const r = await get("/trip");
+  const html = await r.text();
+  console.log(`    (status ${r.status}, location ${r.headers.get("location")}, refresh tag ${/http-equiv="refresh"/i.test(html)}, NEXT_REDIRECT ${html.includes("NEXT_REDIRECT")})`);
+  assert.ok(r.headers.get("location") || html.includes("NEXT_REDIRECT") || /http-equiv="refresh"/i.test(html));
+});
+check("hotels page has the affiliate id from the Worker's environment", async () => {
+  const r = await get(`/trip/hotels?${TRIP}&stop=1`);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /cid\\?":\\?"99/);
+});
+check("the page's styles and scripts load", async () => {
+  const html = await (await get(`/trip?${TRIP}`)).text();
+  const files = [...new Set(html.match(/\/_next\/static\/[\w./-]+\.(?:css|js)/g))];
+  assert.ok(files.some((f) => f.endsWith(".css")) && files.some((f) => f.endsWith(".js")), files.join());
+  for (const file of files) assert.equal((await get(file)).status, 200, file);
+});
+check("home and suggest pages", async () => {
+  for (const url of ["/", "/suggest?country=TH"]) assert.equal((await get(url)).status, 200);
+});
+check("hotels before the bucket is filled: 503, never an empty list", async () => {
+  assert.equal((await get("/api/hotels?place=agoda-17193")).status, 503);
+});
+check("fill the bucket", async () => {
+  const bucket = await mf.getR2Bucket("HOTELS");
+  for (const id of ["agoda-17193", "agoda-725478", "area-kuta"]) {
+    await bucket.put(`places/${id}.json`, await readFile(`.cloudflare/hotels/places/${id}.json`));
+  }
+});
+check("hotels: Bali and a small place, from the bucket", async () => {
+  const bali = await get("/api/hotels?place=agoda-17193");
+  assert.equal(bali.status, 200);
+  assert.equal(bali.headers.get("cache-control"), "private");
+  assert.equal((await bali.json()).hotels.length, 500);
+  assert.equal((await (await get("/api/hotels?place=agoda-725478")).json()).hotels.length, 6);
+  assert.equal((await get("/api/hotels?place=nowhere")).status, 404);
+});
+check("hotel files have no address of their own", async () => {
+  for (const url of ["/places/agoda-17193.json", "/hotels/places/agoda-17193.json", "/data/hotels/17193.json"]) {
+    assert.equal((await get(url)).status, 404, url);
+  }
+});
+check("12Go form", async () => {
+  const r = await get("/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg");
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-security-policy"), "frame-ancestors 'self'");
+  assert.equal((await get("/embed/12go-form?from=<script>")).status, 400);
+});
+check("live prices (Agoda)", async () => {
+  const { prices } = await (await post("/api/prices", PRICES)).json();
+  assert.equal(prices.length, 20);
+  assert.equal(prices[0].dailyRate, 50);
+});
+check("flights: 5 visitors at once share one lookup", async () => {
+  const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(FLIGHT)).json()));
+  for (const a of answers) assert.deepEqual([a.status, a.direct?.priceUsd, a.liveUrl], ["ok", 31, "https://tp.media/r?x=1"]);
+  assert.equal(sent.prices, 2); // non-stop and any stops
+});
+check("AI suggestions: 5 visitors at once share one call", async () => {
+  const answers = await Promise.all(Array.from({ length: 5 }, async () => (await post("/api/suggest", IDEAS)).json()));
+  for (const a of answers) assert.ok(a.options?.length > 0, JSON.stringify(a).slice(0, 200));
+  assert.equal(sent.gemini, 1);
+});
+check("timetable: 5 visitors at once share one request", async () => {
+  const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));
+  for (const a of answers) assert.deepEqual([a.status, a.slugs], ["ok", { from: "phuket", to: "koh-phi-phi" }]);
+  assert.equal(sent["12go"], 1);
+});
+check("limits: per visitor, by CF-Connecting-IP; X-Forwarded-For changes nothing", async () => {
+  const statuses = [];
+  for (let i = 0; i < 6; i++) {
+    statuses.push((await post("/api/suggest", IDEAS, { ip: "203.0.113.9", headers: { "x-forwarded-for": `198.51.100.${i}` } })).status);
+  }
+  // The minute can turn over once during the loop.
+  assert.ok(statuses.includes(429), statuses.join());
+  assert.equal((await post("/api/suggest", IDEAS, { ip: "203.0.113.10" })).status, 200);
+});
+check("a 12Go block stops every request, and outlives a restart, like the caches", async () => {
+  twelveGoBlocks = true;
+  const other = "/api/timetable?from=koh-lanta&to=koh-lipe";
+  assert.equal((await (await get(other)).json()).status, "unavailable");
+  twelveGoBlocks = false;
+  const before = { ...sent };
+  await mf.dispose();
+  mf = start();
+  base = await mf.ready;
+  assert.equal((await (await get(other)).json()).status, "unavailable");
+  assert.equal((await (await get(LEG)).json()).status, "ok");
+  assert.equal((await (await get(FLIGHT)).json()).status, "ok");
+  assert.equal((await post("/api/suggest", IDEAS)).status, 200);
+  assert.deepEqual({ ...sent }, before);
+});
+
+// ---- CPU ----
+
+/** The runtime process's CPU time so far, in ms (macOS and Linux). */
+function cpuOf(pid) {
+  const [minutes, seconds] = execFileSync("ps", ["-o", "time=", "-p", String(pid)], { encoding: "utf8" }).trim().split(":").slice(-2);
+  return (Number(minutes) * 60 + Number(seconds)) * 1000;
+}
+const runtimePid = () => {
+  const rows = execFileSync("ps", ["-axo", "pid=,ppid=,comm="], { encoding: "utf8" }).split("\n");
+  const pids = rows.map((r) => r.trim().split(/\s+/)).filter(([, ppid, comm]) => Number(ppid) === process.pid && /workerd/.test(comm ?? ""));
+  assert.equal(pids.length, 1, "one runtime process");
+  return Number(pids[0][0]);
+};
+
+async function measure() {
+  const REQUESTS = 300;
+  let n = 0;
+  const legs = ["koh-phi-phi", "koh-lanta", "krabi-ao-nang", "koh-lipe"].flatMap((a, _, all) => all.filter((b) => b !== a).map((b) => `/api/timetable?from=${a}&to=${b}`));
+  const months = Array.from({ length: 10 }, (_, i) => day(40 + i * 31));
+  const routes = {
+    "GET /": () => get("/"),
+    "GET /suggest": () => get("/suggest?country=TH"),
+    "GET /trip": () => get(`/trip?${TRIP}`),
+    "GET /trip/hotels": () => get(`/trip/hotels?${TRIP}&stop=1`),
+    "GET /embed/12go-form": () => get("/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg"),
+    "GET /api/places": () => get("/api/places?q=ubud"),
+    "GET /api/places/nearby": () => get("/api/places/nearby?near=area-ubud"),
+    "GET /api/hotels (Bali)": () => get("/api/hotels?place=agoda-17193"),
+    "GET /api/hotels (small)": () => get("/api/hotels?place=agoda-725478"),
+    "POST /api/prices (20 new hotels)": () => post("/api/prices", { ...PRICES, hotelIds: PRICES.hotelIds.map((id) => id + 100 * ++n) }),
+    "GET /api/flights (remembered)": () => get(FLIGHT),
+    "GET /api/timetable (remembered)": () => get(LEG),
+    "POST /api/suggest (remembered)": () => post("/api/suggest", IDEAS),
+  };
+  // Asked once each: these are remembered afterwards.
+  const once = {
+    "GET /api/flights (new)": months.map((date) => () => get(`/api/flights?from=agoda-1622&to=agoda-4001&date=${date}&adults=3`)),
+    "GET /api/timetable (new, 900 KB page)": legs.map((url) => () => get(url)),
+    "POST /api/suggest (new)": Array.from({ length: 10 }, (_, i) => () => post("/api/suggest", { ...IDEAS, endDate: day(55 + i), pace: "packed" })),
+  };
+
+  // A Worker that only says "ok", to subtract the cost of the local server itself.
+  const empty = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default { fetch: () => new Response("ok") }', cf: false }));
+  const appBase = base;
+  base = await empty.ready;
+  const cpuPer = async (pid, calls) => {
+    const before = cpuOf(pid);
+    for (const call of calls) {
+      const response = await call();
+      await response.arrayBuffer();
+      assert.ok(response.status < 400, `${response.url}: ${response.status}`);
+    }
+    return (cpuOf(pid) - before) / calls.length;
+  };
+  // Two runtimes are running now: find this one as the newest.
+  const newest = () =>
+    Math.max(...execFileSync("ps", ["-axo", "pid=,ppid=,comm="], { encoding: "utf8" }).split("\n").map((r) => r.trim().split(/\s+/)).filter(([, ppid, comm]) => Number(ppid) === process.pid && /workerd/.test(comm ?? "")).map(([pid]) => Number(pid)));
+  const emptyPid = newest();
+  const okCall = () => get("/");
+  await cpuPer(emptyPid, Array(REQUESTS).fill(okCall));
+  const overhead = await cpuPer(emptyPid, Array(REQUESTS * 3).fill(okCall));
+  await empty.dispose();
+  base = appBase;
+
+  const pid = runtimePid();
+  const rows = [];
+  for (const [name, calls] of Object.entries(once)) rows.push([name, await cpuPer(pid, calls), calls.length]);
+  for (const [name, call] of Object.entries(routes)) {
+    await cpuPer(pid, Array(30).fill(call)); // warm up
+    rows.push([name, await cpuPer(pid, Array(REQUESTS).fill(call)), REQUESTS]);
+  }
+  console.log(`\nCPU per request in ms, less ${overhead.toFixed(2)} ms for the local server itself`);
+  for (const [name, ms, count] of rows.sort((a, b) => b[1] - a[1])) {
+    console.log(`  ${Math.max(0, ms - overhead).toFixed(1).padStart(6)}  ${name}  (${count} requests)`);
+  }
+}
+
+/** The first page after a start also loads the code it needs. */
+async function measureStart() {
+  const times = [];
+  for (let i = 0; i < 5; i++) {
+    await mf.dispose();
+    mf = start();
+    base = await mf.ready;
+    const pid = runtimePid();
+    const before = cpuOf(pid);
+    await (await get(`/trip?${TRIP}`)).arrayBuffer();
+    times.push(cpuOf(pid) - before);
+  }
+  console.log(`\nFirst GET /trip after a start: ${times.map((t) => t.toFixed(0)).join(", ")} ms`);
+}
+
+if (process.argv.includes("--serve")) {
+  const bucket = await mf.getR2Bucket("HOTELS");
+  for (const file of await readdir(".cloudflare/hotels/places")) {
+    await bucket.put(`places/${file}`, await readFile(`.cloudflare/hotels/places/${file}`));
+  }
+  console.log(`${base}  (Ctrl+C stops it)`);
+  await new Promise((resolve) => ["SIGINT", "SIGTERM"].forEach((signal) => process.once(signal, resolve)));
+  await mf.dispose();
+  await rm(state, { recursive: true, force: true });
+  process.exit(0);
+}
+
+let failed = 0;
+try {
+  for (const [name, run] of checks) {
+    try {
+      await run();
+      console.log(`  ok    ${name}`);
+    } catch (error) {
+      failed++;
+      console.log(`  FAIL  ${name}\n        ${error.message.split("\n").slice(0, 6).join("\n        ")}`);
+    }
+  }
+  if (sent.unexpected.length) {
+    failed++;
+    console.log(`  FAIL  requests to addresses without a mock: ${[...new Set(sent.unexpected)].join(", ")}`);
+  }
+  const secret = logs.find((line) => Object.values(SECRETS).some((s) => s.startsWith("fake") && line.includes(s)));
+  if (secret) {
+    failed++;
+    console.log("  FAIL  a secret was logged");
+  }
+  if (failed || process.argv.includes("--logs")) console.log(`\nWorker log:\n${[...new Set(logs)].slice(-40).join("\n")}`);
+  if (!failed && !process.argv.includes("--no-cpu")) {
+    // A fresh start without the block, for the timetable lookups.
+    await mf.dispose();
+    await rm(path.join(state, "do"), { recursive: true, force: true });
+    mf = start();
+    base = await mf.ready;
+    await Promise.all([get(FLIGHT), get(LEG), post("/api/suggest", IDEAS)]);
+    await measure();
+    await measureStart();
+  }
+} finally {
+  await mf.dispose();
+  await rm(state, { recursive: true, force: true });
+}
+process.exitCode = failed ? 1 : 0;

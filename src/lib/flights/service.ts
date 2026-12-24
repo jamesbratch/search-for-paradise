@@ -10,7 +10,8 @@
 //        turns an Aviasales URL into a partner link; 100 a minute per marker.
 
 import { z } from "zod";
-import { createRateLimiter } from "../rate-limit";
+import { createRateLimiter, createStoredLimiter } from "../rate-limit";
+import { createMemoryStore, type Store } from "../store";
 import { aviasalesSearchUrl, FLIGHT_SUB_ID, type FlightPreview } from "./preview";
 
 const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
@@ -26,7 +27,6 @@ export const LINK_CALLS_PER_MINUTE = 60;
 /** After a 429 with no usable X-Rate-Limit-Reset. */
 export const DEFAULT_BACKOFF_MS = 60_000;
 const TIMEOUT_MS = 10_000;
-const MAX_CACHE_ENTRIES = 1000;
 /** The market asked when the origin's own market has nothing (prices are kept per market). */
 export const FALLBACK_MARKET = "us";
 
@@ -68,23 +68,7 @@ export type FlightQuery = {
   market: string;
 };
 
-type Cached<T> = { value: T; expires: number };
-
-function cacheOf<T>() {
-  const entries = new Map<string, Cached<T>>();
-  return {
-    get(key: string, now: number) {
-      const hit = entries.get(key);
-      return hit && hit.expires > now ? hit.value : undefined;
-    },
-    set(key: string, value: T, expires: number) {
-      if (entries.size >= MAX_CACHE_ENTRIES) entries.delete(entries.keys().next().value!);
-      entries.delete(key);
-      entries.set(key, { value, expires });
-    },
-  };
-}
-
+type Api = "prices" | "links";
 type Lookup = { tickets: Ticket[] } | { error: "busy" | "failed" };
 
 const median = (values: number[]) => {
@@ -134,27 +118,29 @@ export function createFlightService({
   fetchFn = fetch,
   dailyCalls = DEFAULT_DAILY_CALLS,
   now = Date.now,
+  store = createMemoryStore(),
 }: {
   env?: FlightEnv;
   fetchFn?: typeof fetch;
   dailyCalls?: number;
   now?: () => number;
+  /** `prices:` and `link:` answers, today's call count, and `pause:` after a 429. */
+  store?: Store;
 } = {}) {
-  const prices = cacheOf<Ticket[]>();
-  const links = cacheOf<string>();
+  /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
   const inFlight = new Map<string, Promise<Lookup>>();
-  const dailyCap = createRateLimiter(dailyCalls, 24 * HOUR_MS);
+  const dailyCap = createStoredLimiter(store, "flight-calls", dailyCalls, 24 * HOUR_MS);
   const linkLimit = createRateLimiter(LINK_CALLS_PER_MINUTE, 60_000);
-  /** Set by a 429 from Travelpayouts: no calls to that API until then. */
-  const pausedUntil = { prices: 0, links: 0 };
+  /** After a 429 from Travelpayouts: no calls to that API for a while. */
+  const isPaused = (api: Api) => store.get<true>(`pause:${api}`, now()) === true;
 
-  const backOff = (api: keyof typeof pausedUntil, response: Response) => {
+  const backOff = (api: Api, response: Response) => {
     const reset = Number(response.headers.get("X-Rate-Limit-Reset"));
-    pausedUntil[api] = now() + (reset > 0 && reset <= 3600 ? reset * 1000 : DEFAULT_BACKOFF_MS);
+    store.set(`pause:${api}`, true, now() + (reset > 0 && reset <= 3600 ? reset * 1000 : DEFAULT_BACKOFF_MS));
   };
 
   async function askPrices(token: string, q: FlightQuery, month: string, direct: boolean, market: string): Promise<Lookup> {
-    if (now() < pausedUntil.prices || !dailyCap("all", now())) return { error: "busy" };
+    if (isPaused("prices") || !dailyCap("all", now())) return { error: "busy" };
     const url = new URL(PRICES_URL);
     url.search = new URLSearchParams({
       origin: q.origin,
@@ -222,9 +208,9 @@ export function createFlightService({
 
   async function partnerLink(env: Required<FlightEnv>, q: FlightQuery): Promise<string | null> {
     const key = `${q.origin}|${q.destination}|${q.date}|${q.adults}`;
-    const cached = links.get(key, now());
+    const cached = store.get<string>(`link:${key}`, now());
     if (cached) return cached;
-    if (now() < pausedUntil.links || !linkLimit("all", now())) return null;
+    if (isPaused("links") || !linkLimit("all", now())) return null;
     const url = aviasalesSearchUrl(q.origin, q.destination, q.date, q.adults);
     try {
       const response = await fetchFn(LINKS_URL, {
@@ -254,7 +240,7 @@ export function createFlightService({
         console.warn("[flights] links/v1/create: no partner link");
         return null;
       }
-      links.set(key, partnerUrl, now() + LINK_CACHE_MS);
+      store.set(`link:${key}`, partnerUrl, now() + LINK_CACHE_MS);
       return partnerUrl;
     } catch {
       console.warn("[flights] links/v1/create error");
@@ -271,7 +257,7 @@ export function createFlightService({
     }
     const month = q.date.slice(0, 7);
     const key = `${q.origin}|${q.destination}|${month}`;
-    let tickets = prices.get(key, now());
+    let tickets = store.get<Ticket[]>(`prices:${key}`, now());
     let unavailable = false;
     if (!tickets) {
       let request = inFlight.get(key);
@@ -282,7 +268,7 @@ export function createFlightService({
       const result = await request;
       if ("tickets" in result) {
         tickets = result.tickets;
-        prices.set(key, tickets, now() + PRICES_CACHE_MS);
+        store.set(`prices:${key}`, tickets, now() + PRICES_CACHE_MS);
       } else {
         // Not remembered, so a later visit asks again.
         unavailable = true;

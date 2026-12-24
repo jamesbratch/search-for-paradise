@@ -72,8 +72,9 @@ async function searchBatch(
     const response = await fetch(ENDPOINT, {
       method: "POST",
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      // Never forward the key to wherever a redirect points.
-      redirect: "error",
+      // Never forward the key to wherever a redirect points: a redirect is then an
+      // answer that isn't ok. (Workers doesn't support "error".)
+      redirect: "manual",
       headers: {
         Authorization: `${siteId}:${apiKey}`,
         "Accept-Encoding": "gzip,deflate",

@@ -1,0 +1,38 @@
+// SERVER ONLY. Local files and this process's memory: `npm run dev`, `next start` and
+// tests. The Cloudflare build swaps this module for worker/platform.ts (vite.config.ts).
+
+import { getAiProvider } from "../ai";
+import { createFlightService } from "../flights/service";
+import { getHotels } from "../hotels";
+import { getPlace, placeEntries } from "../place-index";
+import { createRateLimiter } from "../rate-limit";
+import { createSuggestionService, dailyCapFrom } from "../suggest/service";
+import { mergeLearnedNames, readLearnedNames, saveLearnedName } from "../timetable/learned-names";
+import { fileNames } from "../timetable/name-store";
+import { createTwelveGo } from "../timetable/twelve-go";
+import { type LimitedRoute, type Platform, REQUESTS_PER_MINUTE } from "./types";
+
+const limiters = Object.fromEntries(
+  Object.entries(REQUESTS_PER_MINUTE).map(([route, limit]) => [route, createRateLimiter(limit, 60_000)]),
+) as Record<LimitedRoute, ReturnType<typeof createRateLimiter>>;
+
+// Slugs confirmed while running are kept in data/12go-names-learned.json and read
+// back here, on top of data/12go-names.json.
+const { timetable } = createTwelveGo({
+  entries: mergeLearnedNames(fileNames, readLearnedNames((id) => getPlace(id)?.name)),
+  persist: (entry) => saveLearnedName(entry),
+});
+const { getFlightPreview } = createFlightService();
+const suggest = createSuggestionService({
+  getProvider: () => getAiProvider(),
+  entries: placeEntries,
+  dailyCap: dailyCapFrom(process.env.SUGGEST_DAILY_CAP),
+});
+
+export const platform: Platform = {
+  allow: async (route, visitor) => limiters[route](visitor),
+  hotels: async (place) => JSON.stringify({ hotels: await getHotels(place) }),
+  timetable,
+  flightPreview: getFlightPreview,
+  suggest: (request, visitor) => suggest(request, visitor),
+};

@@ -16,6 +16,16 @@ npm run dev        # http://localhost:3000
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
+Cloudflare version (vinext; see `docs/cloudflare-plan.md`), all local:
+
+```sh
+npm run build:place-hotels -- --local   # hotel files into the local private bucket
+npm run dev:cloudflare                  # http://localhost:3001, real keys from .env.local
+npm run build:cloudflare
+npm run check:cloudflare                # every route and CPU times, offline with mocks
+npm run check:cloudflare -- --serve     # the built Worker with mocks, port 8790
+```
+
 `NEXT_PUBLIC_MAP_STYLE_URL` (optional) overrides the map style; see `.env.example`.
 
 ## Places
@@ -101,7 +111,8 @@ Before going live:
   account manager that it is supported. Over `http://` the key would travel unencrypted.
 - The 15-minute price cache and the limit of 30 requests a minute per address are held
   in memory: each server instance has its own, and a restart clears them.
-- The rate limit trusts `x-forwarded-for`, so run the app behind a proxy that sets it.
+- Rate limits are per `cf-connecting-ip`, which Cloudflare sets. Without Cloudflare,
+  everyone shares one limit.
 
 ## Getting between stops
 
