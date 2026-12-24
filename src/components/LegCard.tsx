@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { FlightPreview } from "@/lib/flights/preview";
 import { buildLeg, type PlaceTransport } from "@/lib/legs";
 import type { Place } from "@/lib/types";
+import { loadFlights } from "./flight-info";
 import { type LegInfo, loadLeg, NO_LEG_INFO } from "./leg-info";
 import { LegCardView } from "./LegCardView";
 
 /**
  * Getting from one stop to the next: a rough guide and a link to 12Go. 12Go's
- * typical timetable is asked for only once the card is on screen.
+ * typical timetable, and recent flight prices on a flight leg, are asked for only
+ * once the card is on screen.
  */
 export function LegCard({
   from,
@@ -17,6 +20,7 @@ export function LegCard({
   toTransport,
   date,
   today,
+  adults,
 }: {
   from: Place;
   to: Place;
@@ -24,6 +28,8 @@ export function LegCard({
   toTransport: PlaceTransport;
   date: string;
   today: string | null;
+  /** Travellers, for Aviasales' search. */
+  adults: number;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [loaded, setLoaded] = useState<{ key: string; info: LegInfo } | null>(null);
@@ -34,6 +40,21 @@ export function LegCard({
   /** Set once the card is on screen and the request has started. */
   const [requested, setRequested] = useState<string | null>(null);
   const checking = requested === key && loaded?.key !== key;
+
+  const leg = buildLeg({
+    from,
+    to,
+    fromTransport: { ...fromTransport, twelveGoSlug: fromTransport.twelveGoSlug ?? info.slugs.from },
+    toTransport: { ...toTransport, twelveGoSlug: toTransport.twelveGoSlug ?? info.slugs.to },
+    date,
+    today,
+  });
+  const isFlight = leg.flight !== null;
+  const flightKey = `${key}|${date}|${adults}`;
+  const [flights, setFlights] = useState<{ key: string; preview: FlightPreview } | null>(null);
+  const [flightsRequested, setFlightsRequested] = useState<string | null>(null);
+  const flightPreview = flights?.key === flightKey ? flights.preview : null;
+  const flightsChecking = flightsRequested === flightKey && !flightPreview;
 
   useEffect(() => {
     const element = ref.current;
@@ -47,6 +68,13 @@ export function LegCard({
         loadLeg(from.id, to.id).then((result) => {
           if (!cancelled) setLoaded({ key: `${from.id}>${to.id}`, info: result });
         });
+        if (isFlight) {
+          const requestKey = `${from.id}>${to.id}|${date}|${adults}`;
+          setFlightsRequested(requestKey);
+          loadFlights(from.id, to.id, date, adults).then((preview) => {
+            if (!cancelled) setFlights({ key: requestKey, preview });
+          });
+        }
       },
       { rootMargin: "100px" },
     );
@@ -55,16 +83,7 @@ export function LegCard({
       cancelled = true;
       observer.disconnect();
     };
-  }, [from.id, to.id]);
-
-  const leg = buildLeg({
-    from,
-    to,
-    fromTransport: { ...fromTransport, twelveGoSlug: fromTransport.twelveGoSlug ?? info.slugs.from },
-    toTransport: { ...toTransport, twelveGoSlug: toTransport.twelveGoSlug ?? info.slugs.to },
-    date,
-    today,
-  });
+  }, [from.id, to.id, isFlight, date, adults]);
 
   return (
     <section
@@ -77,6 +96,8 @@ export function LegCard({
         timetable={timetable}
         gap={loaded?.key === key && info.status !== "ok" ? info.status : null}
         checking={checking}
+        flights={flightPreview}
+        flightsChecking={flightsChecking}
         expanded={expanded}
         onToggle={() => setExpanded((value) => !value)}
         today={today}

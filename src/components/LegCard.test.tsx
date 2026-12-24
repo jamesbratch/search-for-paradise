@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import {
+  FLIGHT_CHECKING,
+  FLIGHT_NO_DATA,
+  FLIGHT_NO_DATA_SEARCH,
+  FLIGHT_SOURCE_NOTE,
+  FLIGHT_UNAVAILABLE,
+  FLIGHT_UNAVAILABLE_SEARCH,
+  type FlightPreview,
+} from "@/lib/flights/preview";
 import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
@@ -116,24 +125,55 @@ describe("LegCardView", () => {
     expect(html).toContain("Checking 12Go…");
   });
 
-  it("shows the flight, airports and the 12Go route link for a flight leg", () => {
+  it("shows the flight and airports on a flight leg, with 12Go as one quieter line", () => {
     const html = render("agoda-1622", "area-el-nido");
     expect(html).toContain("Usually by flight");
     expect(html).toContain("(rough guide)");
     expect(html).toContain("Nearest airports: Ninoy Aquino (MNL) and El Nido (ENI)");
-    expect(html).toContain("Direct flights may not exist; check routes on 12Go.");
-    expect(html).toContain("See times &amp; book on 12Go");
+    // Nothing about whether flights exist until recent prices are in.
+    expect(html).not.toContain("Direct flights");
+    expect(html).not.toContain("See live flights");
+    expect(html).toContain("Ferry or bus instead?\u00a0<span");
+    expect(html).toContain("Search on 12Go");
+    // Flights lead: no 12Go route button without a typical timetable.
+    expect(html).not.toContain("See times &amp; book on 12Go");
+  });
+
+  it("keeps 12Go's typical timetable and route link on a flight leg when 12Go has one", () => {
+    const html = renderToStaticMarkup(
+      <LegCardView leg={leg("agoda-1622", "area-el-nido")} timetable={parseTimetable(SAMPLE)} />,
+    );
+    expect(html).toContain(TYPICAL_LABEL);
     expect(html).toContain(
       'href="https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&amp;z=17995494&amp;sub_id=sfp-deeplink"',
     );
-    expect(html).toContain('target="_blank"');
-    expect(html).toContain('rel="sponsored noopener noreferrer"');
+    expect(html).not.toContain("Ferry or bus instead?");
+  });
+
+  it("hides 12Go's status lines and big search button on flight legs, never on ground legs", () => {
+    const flightLeg = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
+      renderToStaticMarkup(<LegCardView leg={leg("agoda-1622", "area-el-nido")} {...props} />);
+    for (const html of [
+      flightLeg({ gap: "unavailable" }),
+      flightLeg({ gap: "none" }),
+      flightLeg({ checking: true }),
+    ]) {
+      expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
+      expect(html).not.toContain(TIMETABLE_NONE);
+      expect(html).not.toContain("We haven&#x27;t matched");
+      expect(html).not.toContain("Checking 12Go…");
+      expect(html).not.toContain("Search this leg on 12Go");
+    }
+    // Ground legs are unchanged.
+    const ground = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" />);
+    expect(ground).toContain(TIMETABLE_UNAVAILABLE);
+    expect(ground).toContain("Search this leg on 12Go");
+    expect(ground).not.toContain("Ferry or bus instead?");
   });
 
   it("names the nearest airports without implying a route between them", () => {
     const html = render("area-el-nido", "area-panglao");
     expect(html).toContain("✈ </span>Nearest airports: El Nido (ENI) and Bohol-Panglao (TAG)");
-    expect(html).toMatch(/<p class="text-slate-600">Direct flights may not exist; check routes on 12Go\.<\/p>/);
     expect(html).not.toContain("→");
     expect(html).not.toContain("ENI to TAG");
     expect(html).not.toContain("Airport to");
@@ -248,5 +288,86 @@ describe("LegCardView: Kuta (Lombok) to Gili Trawangan", () => {
     expect(html).toContain("Checking 12Go…");
     expect(html).toContain("Search 12Go for trips to Gili Trawangan");
     expect(html).toContain('href="https://12go.asia/en/?z=17995494&amp;sub_id=sfp-deeplink"');
+  });
+});
+
+describe("LegCardView on a flight leg", () => {
+  const LIVE = "https://tp.media/r?campaign_id=100&marker=1&p=4114&sub_id=sfp-flight&trs=2&u=https%3A%2F%2Fwww.aviasales.com%2Fsearch%2FMNL0501ENI2";
+  const preview = (p: Partial<FlightPreview>): FlightPreview => ({
+    status: "ok",
+    direct: null,
+    withStops: null,
+    liveUrl: LIVE,
+    ...p,
+  });
+  const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
+    renderToStaticMarkup(<LegCardView leg={leg("agoda-1622", "area-el-nido")} {...props} />);
+  const AIRPORTS = "Nearest airports: Ninoy Aquino (MNL) and El Nido (ENI)";
+
+  it("says direct flights were found, with time and price, and that it is not live", () => {
+    const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 } }) });
+    expect(html).toContain("✈ </span>Direct flights found · about 1 h 30 min · from US$31");
+    expect(html).toContain(FLIGHT_SOURCE_NOTE);
+    expect(FLIGHT_SOURCE_NOTE).toBe("From recent searches on Aviasales, not live.");
+    expect(html).toContain(AIRPORTS);
+  });
+
+  it("leaves the time out when the API gave none", () => {
+    const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: null } }) });
+    expect(html).toContain("Direct flights found · from US$31");
+    expect(html).not.toContain("about");
+  });
+
+  it("says no direct flights were found in recent searches, never that none exist", () => {
+    const html = view({ flights: preview({ withStops: { priceUsd: 58.4, transfers: 1 } }) });
+    expect(html).toContain("No direct flights found in recent searches · usually 1 stop · from US$58");
+    expect(html).toContain(FLIGHT_SOURCE_NOTE);
+    expect(view({ flights: preview({ withStops: { priceUsd: 90, transfers: 2 } }) })).toContain("usually 2 stops");
+    expect(html).not.toMatch(/no direct flights exist|not exist/i);
+  });
+
+  it("says so when there is no recent data, pointing to the live search only when there is one", () => {
+    const html = view({ flights: preview({ status: "none" }) });
+    expect(html).toContain(FLIGHT_NO_DATA_SEARCH);
+    expect(FLIGHT_NO_DATA_SEARCH).toBe("No recent flight data: search live below.");
+    expect(html).toContain(AIRPORTS);
+    expect(html).not.toContain(FLIGHT_SOURCE_NOTE);
+    const noLink = view({ flights: preview({ status: "none", liveUrl: null }) });
+    expect(noLink).toContain(FLIGHT_NO_DATA);
+    expect(noLink).not.toContain("search live below");
+  });
+
+  it("says when recent prices can't be had right now", () => {
+    expect(view({ flights: preview({ status: "unavailable" }) })).toContain(FLIGHT_UNAVAILABLE_SEARCH);
+    expect(view({ flights: preview({ status: "unavailable", liveUrl: null }) })).toContain(FLIGHT_UNAVAILABLE);
+  });
+
+  it("says it is checking while the prices load", () => {
+    const html = view({ flightsChecking: true });
+    expect(html).toContain(FLIGHT_CHECKING);
+    expect(html).toContain('role="status"');
+    expect(html).not.toContain("See live flights");
+  });
+
+  it("links to the live search through the partner link, in a new tab, with the affiliate line", () => {
+    const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 } }) });
+    expect(html).toContain(`href="${LIVE.replaceAll("&", "&amp;")}"`);
+    expect(html).toContain("See live flights");
+    expect(html).toMatch(/data-link-source="aviasales"[^>]*>See live flights/);
+    expect(html).toMatch(/href="https:\/\/tp\.media[^"]*" target="_blank" rel="sponsored noopener noreferrer"/);
+    expect(html).toContain("Affiliate link: we may earn a commission at no extra cost to you.");
+  });
+
+  it("hides the button when there is no partner link, never showing a plain Aviasales link", () => {
+    const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 }, liveUrl: null }) });
+    expect(html).not.toContain("See live flights");
+    expect(html).not.toContain("aviasales.com");
+    expect(html).not.toContain("Affiliate link");
+  });
+
+  it("leaves ground legs as they were", () => {
+    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} flights={preview({ direct: { priceUsd: 31, durationMinutes: 90 } })} />);
+    expect(html).not.toContain("Direct flights");
+    expect(html).not.toContain("See live flights");
   });
 });

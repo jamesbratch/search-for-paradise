@@ -108,7 +108,8 @@ Before going live:
 Each pair of stops on `/trip` gets a leg card on the travel day: the straight-line
 distance, a rough guide (under 250 km "Usually ferry, boat, bus or van"; otherwise
 "Usually by flight" when both stops have an airport, else "Long journey: check
-options") and a link to 12Go. The app never states times, prices or schedules itself.
+options") and a link to 12Go; flight legs also get recent Aviasales prices (see
+"Flight prices" below). The app never states times, prices or schedules of its own.
 The rules are in `src/lib/legs.ts`.
 
 - **Airports** (`src/data/place-airports.json`): the nearest airport with scheduled
@@ -271,6 +272,54 @@ The rules are in `src/lib/legs.ts`.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
   links.
+
+## Flight prices (Travelpayouts / Aviasales)
+
+On a leg the card shows as a flight (an airport at each end, 250 km or more apart),
+the card asks `/api/flights` once it is on screen, and shows what recent Aviasales
+searches found for the two airports in the leg's month:
+
+- "✈ Direct flights found · about 1 h 30 min · from US$31": a non-stop ticket was
+  found; the time is the median `duration_to` of the non-stop tickets (to 5 min) and
+  left out when the API gives none; the price is the cheapest non-stop one.
+- "✈ No direct flights found in recent searches · usually 1 stop · from US$58": no
+  non-stop ticket; the most common number of `transfers` and the cheapest price.
+- Always followed by "From recent searches on Aviasales, not live." With nothing
+  found: "No recent flight data: search live below." The card never says a flight
+  does not exist. "Nearest airports: X (ABC) and Y (DEF)" stays.
+- "See live flights" opens Aviasales' search (`https://www.aviasales.com/search/MNL0402CEB2`:
+  origin, DDMM, destination, adults) as a Travelpayouts partner link with
+  `sub_id=sfp-flight`, in a new tab (`rel="sponsored noopener noreferrer"`), with the
+  affiliate line under it. If the link can't be converted the button is hidden: never
+  a plain Aviasales link.
+- Flights lead on these legs: 12Go's "Checking 12Go…", "Typical times unavailable",
+  "No typical times" and "We haven't matched…" lines are hidden, and the 12Go search
+  button and route link give way to one quieter line, "Ferry or bus instead? Search on
+  12Go", which opens the same sandboxed form. When 12Go has a typical timetable for
+  the leg it still shows, with its route link. Ground legs are unchanged.
+- A flight found by both answers (same departure, airline and flight number) counts
+  once.
+
+Setup: put `TRAVELPAYOUTS_TOKEN` (API token), `TRAVELPAYOUTS_MARKER` (partner id) and
+`TRAVELPAYOUTS_TRS` (project id) in `.env.local` (names in `.env.example`). Only the
+server reads them; the token goes in the `X-Access-Token` header, never in a URL, a
+log line or an answer to the browser, and logs carry HTTP status codes only. Without
+the token the card says recent prices are unavailable; without the marker or project
+id there is no button.
+
+Endpoints (`src/lib/flights/service.ts`):
+
+- `GET https://api.travelpayouts.com/aviasales/v3/prices_for_dates`: twice per leg
+  (`direct=true` and `direct=false`), `departure_at` = the leg's month, `one_way=true`,
+  `currency=usd`, `sorting=price`, `limit=30`, `market` = the origin's country
+  (`ph`, `th`…), then `us` if that market has nothing. Only tickets between the two
+  airports asked for count. Cached per route and month for 12 hours; at most 500
+  calls a day of our own (Travelpayouts allows 600 a minute); after a 429 nothing is
+  sent until `X-Rate-Limit-Reset` (or a minute). Errors aren't cached.
+- `POST https://api.travelpayouts.com/links/v1/create` (`trs`, `marker`,
+  `shorten: false`, one link with `sub_id: "sfp-flight"`): the partner link, cached
+  per route, date and adults for 24 hours, at most 60 calls a minute (the limit is
+  100 per marker).
 
 ## Things to do (Klook)
 

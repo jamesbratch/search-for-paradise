@@ -43,6 +43,21 @@ describe("TwelveGoSearch", () => {
     expect(host.querySelectorAll("iframe")).toHaveLength(1);
     await act(async () => root.unmount());
   });
+
+  it("on flight legs, one quieter line opens the same sandboxed form", async () => {
+    const root = createRoot(host);
+    await act(async () => root.render(<TwelveGoSearch from="Manila" to="Cebu" date="2027-02-04" quiet />));
+    expect(host.querySelector("iframe")).toBeNull();
+    const button = host.querySelector("button")!;
+    expect(button.textContent).toBe("Ferry or bus instead?\u00a0Search on 12Go");
+    expect(button.className).not.toContain("font-semibold");
+    await act(async () => button.click());
+    const frame = host.querySelector("iframe")!;
+    expect(frame.getAttribute("src")).toBe("/embed/12go-form?from=Manila&to=Cebu&sub_id=sfp-leg");
+    expect(frame.getAttribute("sandbox")).toBe(FORM_SANDBOX);
+    expect(host.textContent).toContain("Set the date to Thu 4 Feb, your travel day.");
+    await act(async () => root.unmount());
+  });
 });
 
 describe("travel day", () => {

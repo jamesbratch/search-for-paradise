@@ -1,0 +1,51 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadFlights, resetFlightInfo } from "./flight-info";
+
+const api = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  resetFlightInfo();
+  api.mockReset();
+  vi.stubGlobal("fetch", api);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("loadFlights", () => {
+  it("asks once per leg, date and party, and keeps only what the card uses", async () => {
+    api.mockResolvedValue(
+      Response.json({
+        status: "ok",
+        direct: { priceUsd: 31, durationMinutes: 90, extra: "x" },
+        withStops: null,
+        liveUrl: "https://tp.media/r?x",
+        other: true,
+      }),
+    );
+    const a = await loadFlights("agoda-1622", "agoda-4001", "2027-02-04", 2);
+    await loadFlights("agoda-1622", "agoda-4001", "2027-02-04", 2);
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(String(api.mock.calls[0][0])).toBe("/api/flights?from=agoda-1622&to=agoda-4001&date=2027-02-04&adults=2");
+    expect(a).toEqual({
+      status: "ok",
+      direct: { priceUsd: 31, durationMinutes: 90 },
+      withStops: null,
+      liveUrl: "https://tp.media/r?x",
+    });
+    api.mockResolvedValue(Response.json({ status: "none", direct: null, withStops: null, liveUrl: null }));
+    await loadFlights("agoda-1622", "agoda-4001", "2027-02-04", 3);
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops a link that isn't https", async () => {
+    api.mockResolvedValue(Response.json({ status: "none", liveUrl: "javascript:alert(1)" }));
+    expect((await loadFlights("a", "b", "2027-02-04", 2)).liveUrl).toBeNull();
+  });
+
+  it("is unavailable on errors, and asks again next time", async () => {
+    api.mockResolvedValueOnce(new Response("", { status: 500 }));
+    expect((await loadFlights("a", "b", "2027-02-04", 2)).status).toBe("unavailable");
+    api.mockRejectedValueOnce(new Error("offline"));
+    expect((await loadFlights("a", "b", "2027-02-04", 2)).status).toBe("unavailable");
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+});

@@ -52,7 +52,6 @@ export const shortAirportName = (name: string) =>
 /** The flight line's wording. We know the nearest airports, never whether a route flies. */
 export const flightAirportsText = (from: Airport, to: Airport) =>
   `Nearest airports: ${shortAirportName(from.name)} (${from.iata}) and ${shortAirportName(to.name)} (${to.iata})`;
-export const FLIGHT_NOTE = "Direct flights may not exist; check routes on 12Go.";
 
 export type LinkSource = "known-slugs" | "search";
 
