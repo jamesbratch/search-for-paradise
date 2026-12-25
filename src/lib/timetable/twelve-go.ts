@@ -3,7 +3,9 @@
 import type { Place } from "../types";
 import { createMemoryStore, type Store } from "../store";
 import { createBlockGate } from "./block-gate";
+import { coveragePlaces, fileLookups } from "./coverage";
 import { createNameStore, type NameEntry } from "./name-store";
+import { createResolver } from "./resolver";
 import { createTimetableService, type TimetableOutcome } from "./service";
 
 export type LegTimetable = {
@@ -11,6 +13,10 @@ export type LegTimetable = {
   /** 12Go's slugs for both places, when they are known. */
   slugs: { from: string | null; to: string | null };
 };
+
+/** The admin export (/api/admin/12go-names). */
+export const ADMIN_VIEWS = ["names", "lookups", "progress"] as const;
+export type AdminView = (typeof ADMIN_VIEWS)[number];
 
 export function createTwelveGo({
   entries,
@@ -24,6 +30,7 @@ export function createTwelveGo({
   const gate = createBlockGate({ store });
   const names = createNameStore({ entries, gate, persist, store });
   const { getTimetable } = createTimetableService({ names, gate, store });
+  const resolver = createResolver({ places: coveragePlaces, entries, lookups: fileLookups, names, gate, store });
 
   return {
     /**
@@ -37,6 +44,12 @@ export function createTwelveGo({
       names.ensure(from);
       names.ensure(to);
       return { outcome, slugs: { from: names.slugOf(from.id), to: names.slugOf(to.id) } };
+    },
+    resolveNext: () => resolver.runOnce(),
+    /** JSON text, laid out as the files in data/ are, so an export can replace one. */
+    adminExport(view: AdminView): string {
+      const data = view === "names" ? resolver.learnedNames() : view === "lookups" ? resolver.lookups() : resolver.progress();
+      return `${JSON.stringify(data, null, 2)}\n`;
     },
   };
 }

@@ -62,7 +62,32 @@ the right one. Don't put the password in the address (`https://me:password@…`)
 the page's own requests. Every answer also tells search engines to keep out.
 
 To change it, edit the secret. When the site opens to the public, remove the lock from
-`worker/index.ts` and put back the static-file rule noted in `cloudflare.config.ts`.
+`worker/index.ts` (`/api/admin/` checks the password itself; add a limit on wrong guesses there) and put back the static-file rule noted in `cloudflare.config.ts`.
+
+## 12Go names
+
+Every 15 minutes the site looks up one more place's 12Go name by itself (a Cron Trigger, set up by
+the deploy; the first run can take up to 15 minutes to start). To see how far it is, open this in the
+browser, with the usual password:
+
+`https://search-for-paradise.<your account>.workers.dev/api/admin/12go-names?view=progress`
+
+Each lookup is also one line in the Worker's **Logs**: search for `12go-resolver`.
+
+To review the names and keep them in the repository, from the project folder (`curl` asks for the
+password; `-f` leaves the file alone if anything is wrong):
+
+```sh
+SITE=https://search-for-paradise.<your account>.workers.dev
+curl -f -u preview "$SITE/api/admin/12go-names" -o data/12go-names-learned.json
+curl -f -u preview "$SITE/api/admin/12go-names?view=lookups" -o data/12go-lookups.json
+git diff data/          # review
+npm test && npm run audit:12go
+```
+
+Then commit both files. This replaces the first file, so commit names learned by `npm run dev` first.
+A wrong name: add the place to `data/12go-names.json` with `"source": "reviewed"` (and `"slug": null`
+for none). That always wins, on the site too, from the next deploy.
 
 ## Undoing a deploy
 

@@ -217,6 +217,23 @@ describe("createTimetableService", () => {
     expect(urls).toHaveLength(0);
   });
 
+  it("asks a leg again once both names are learned, not a day later", async () => {
+    const { fetchFn, urls } = fakeService({ "Palm/Sunny": { status: 200, body: timetablePage("palm", "sunny") } });
+    const names = createNameStore({ entries: new Map(), log: silent });
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent, names });
+    const from = place("palm", "Palm Shore");
+    const to = place("sunny", "Sunny Shore");
+    expect(await getTimetable(from, to)).toEqual({ status: "none", reason: "not-found" });
+    const before = urls.length;
+    expect(await getTimetable(from, to)).toEqual({ status: "none", reason: "not-found" });
+    expect(urls).toHaveLength(before);
+    names.record("palm", { timetableName: "Palm", slug: "palm" });
+    names.record("sunny", { timetableName: "Sunny", slug: "sunny" });
+    expect((await getTimetable(from, to)).status).toBe("ok");
+    await getTimetable(from, to);
+    expect(urls).toHaveLength(before + 1);
+  });
+
   it("does not ask for legs between countries", async () => {
     const { fetchFn, urls } = fakeService({});
     const { getTimetable } = createTimetableService({ fetchFn, log: silent });

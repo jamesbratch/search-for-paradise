@@ -42,6 +42,12 @@ function givenPassword(header: string | null): string | null {
   return login.includes(":") ? login.slice(login.indexOf(":") + 1) : "";
 }
 
+/** True when the header holds the right password. Never when no password is set. */
+export function hasPassword(authorization: string | null, password: string | undefined): boolean {
+  const given = givenPassword(authorization);
+  return Boolean(password) && given !== null && matches(given, password!);
+}
+
 const NO_INDEX = "noindex, nofollow";
 
 const refuse = (status: number, message: string, headers: Record<string, string> = {}) =>

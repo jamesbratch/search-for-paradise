@@ -33,7 +33,7 @@ describe("data/12go-names.json", () => {
   it("never gives two different places the same slug", () => {
     const bySlug = new Map<string, string[]>();
     for (const entry of fileNames.values()) {
-      // Reviewed entries have no slug, so they can never share one.
+      // A reviewed entry may share one: Cebu and Cebu City are both 12Go's "cebu".
       if (!entry.slug || entry.source === "reviewed") continue;
       bySlug.set(entry.slug, [...(bySlug.get(entry.slug) ?? []), entry.placeId]);
     }

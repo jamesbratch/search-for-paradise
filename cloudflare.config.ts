@@ -1,6 +1,6 @@
 // Deployed by Workers Builds from GitHub: see docs/cloudflare-deploy.md.
 
-import { bindings, defineConfig, defineWorker, exports } from "cf/config";
+import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/config";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { REQUESTS_PER_MINUTE } from "./src/lib/platform/types.ts";
@@ -55,6 +55,8 @@ export default defineConfig(({ mode }) => ({
       // Once it goes: ["/*", "!/_next/static/*", "!/*/_next/static/*"].
       runWorkerFirst: true,
     },
+    // One place's 12Go name at a time: src/lib/timetable/resolver.ts.
+    triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
     exports: {
       SharedState: exports.durableObject({ storage: "sqlite" }),
     },

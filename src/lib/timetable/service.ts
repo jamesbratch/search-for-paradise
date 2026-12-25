@@ -66,7 +66,8 @@ export function createTimetableService({
   gate?: BlockGate;
   /**
    * `leg:`: finished lookups. `works:`: the name that worked for each place, tried
-   * first next time. `unknown:TH/Nowhere`: names the service said it does not know.
+   * first next time. `leg-named:`: the leg was asked for by both places' confirmed
+   * names. `unknown:TH/Nowhere`: names the service said it does not know.
    */
   store?: Store;
 } = {}) {
@@ -179,7 +180,11 @@ export function createTimetableService({
   async function getTimetable(from: Place, to: Place): Promise<TimetableOutcome> {
     const key = `${from.id}>${to.id}`;
     const cached = store.get<TimetableOutcome>(`leg:${key}`, now());
-    if (cached) return cached;
+    // "Not found" from before both names were learned: ask once more, now by those names.
+    const namesKnown = Boolean(names?.slugOf(from.id) && names.slugOf(to.id));
+    const outOfDate =
+      cached?.status === "none" && cached.reason === "not-found" && namesKnown && !store.get(`leg-named:${key}`, now());
+    if (cached && !outOfDate) return cached;
     const pending = inFlight.get(key);
     if (pending) return pending;
 
@@ -188,6 +193,7 @@ export function createTimetableService({
       if (!(outcome.status === "error" && (outcome.reason === "busy" || outcome.reason === "blocked"))) {
         const ttl = outcome.status === "error" ? FAILURE_CACHE_MS : CACHE_MS;
         store.set(`leg:${key}`, outcome, now() + ttl);
+        if (namesKnown) store.set(`leg-named:${key}`, true, now() + ttl);
       }
       log(describe(from, to, outcome));
       return outcome;

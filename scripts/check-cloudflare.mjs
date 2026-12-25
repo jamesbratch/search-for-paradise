@@ -143,7 +143,7 @@ const PRICES = { hotelIds: Array.from({ length: 20 }, (_, i) => i + 1), checkIn:
 const checks = [];
 const check = (name, run) => checks.push([name, run]);
 
-const EVERY_KIND = ["/", `/trip?${TRIP}`, "/suggest?country=TH", "/api/places?q=ubud", LEG, "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg", "/favicon.ico", "/nowhere"];
+const EVERY_KIND = ["/", `/trip?${TRIP}`, "/suggest?country=TH", "/api/places?q=ubud", LEG, "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg", "/favicon.ico", "/nowhere", "/api/admin/12go-names"];
 check("no password, no answer: pages, API, form, scripts, styles", async () => {
   const html = await (await get("/")).text();
   const files = html.match(/\/_next\/static\/[\w./-]+\.(?:css|js)/g);
@@ -249,6 +249,24 @@ check("timetable: 5 visitors at once share one request", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));
   for (const a of answers) assert.deepEqual([a.status, a.slugs], ["ok", { from: "phuket", to: "koh-phi-phi" }]);
   assert.equal(sent["12go"], 1);
+});
+check("the cron run looks up one 12Go name, and the export has it, behind the password", async () => {
+  assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
+  const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
+  const before = await read("");
+  const asked = sent["12go"];
+  assert.equal((await (await mf.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
+  assert.equal(sent["12go"], asked + 1);
+  const after = await read("");
+  assert.equal(after.length, before.length + 1);
+  const added = after.find((e) => !before.some((b) => b.placeId === e.placeId));
+  assert.deepEqual([added.status, added.source], ["ok", "runtime"]);
+  const { recent, allPlaces } = await read("?view=progress");
+  assert.equal(recent.length, 1);
+  assert.ok(recent[0].includes(added.placeId) && allPlaces.confirmed > 100, recent[0]);
+  assert.ok((await read("?view=lookups")).every((l) => l.outcome && l.date));
+  assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
+  assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
 });
 check("without PREVIEW_PASSWORD everything is shut, whatever is sent", async () => {
   const others = { ...SECRETS };

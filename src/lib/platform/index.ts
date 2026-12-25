@@ -18,7 +18,7 @@ const limiters = Object.fromEntries(
 
 // Slugs confirmed while running are kept in data/12go-names-learned.json and read
 // back here, on top of data/12go-names.json.
-const { timetable } = createTwelveGo({
+const { timetable, adminExport } = createTwelveGo({
   entries: mergeLearnedNames(fileNames, readLearnedNames((id) => getPlace(id)?.name)),
   persist: (entry) => saveLearnedName(entry),
 });
@@ -33,6 +33,7 @@ export const platform: Platform = {
   allow: async (route, visitor) => limiters[route](visitor),
   hotels: async (place) => JSON.stringify({ hotels: await getHotels(place) }),
   timetable,
+  twelveGoExport: async (view) => adminExport(view),
   flightPreview: getFlightPreview,
   suggest: (request, visitor) => suggest(request, visitor),
 };

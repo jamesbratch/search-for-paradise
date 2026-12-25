@@ -30,6 +30,10 @@ describe("cloudflare.config.ts", () => {
     expect(envFor("production").LIMIT_LOGIN).toMatchObject({ simple: { limit: MAX_FAILED_LOGINS, period: 60 } });
   });
 
+  it("runs the 12Go name resolver every 15 minutes", () => {
+    expect(workerFor("production").triggers).toEqual([{ type: "scheduled", schedule: "*/15 * * * *" }]);
+  });
+
   it("sends every request through the password, at one address only", () => {
     const worker = workerFor("production");
     expect(worker.assets).toMatchObject({ runWorkerFirst: true });

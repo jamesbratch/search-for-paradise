@@ -8,7 +8,7 @@ import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/servic
 import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
 import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
-import { createTwelveGo } from "../src/lib/timetable/twelve-go";
+import { type AdminView, createTwelveGo } from "../src/lib/timetable/twelve-go";
 import { createSqlStore } from "./sql-store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,12 +56,24 @@ export class SharedState extends DurableObject<Env> {
     return this.logins.failed(visitor);
   }
 
-  async timetable(fromId: string, toId: string) {
-    this.twelveGo ??= createTwelveGo({
+  private get go() {
+    return (this.twelveGo ??= createTwelveGo({
       entries: mergeLearnedNames(fileNames, checkLearnedNames(learnedNames, (id) => getPlace(id)?.name)),
       store: this.store,
-    });
-    return this.twelveGo.timetable(getPlace(fromId)!, getPlace(toId)!);
+    }));
+  }
+
+  async timetable(fromId: string, toId: string) {
+    return this.go.timetable(getPlace(fromId)!, getPlace(toId)!);
+  }
+
+  /** The cron run: looks up one place's 12Go name at most, in under 12 minutes. */
+  async resolveNext() {
+    await this.go.resolveNext();
+  }
+
+  async twelveGoExport(view: AdminView) {
+    return this.go.adminExport(view);
   }
 
   async flightPreview(query: FlightQuery) {

@@ -5,7 +5,7 @@
 import app from "vinext/server/fetch-handler";
 import { type LoginGuard, previewLock, withNoIndex } from "../src/lib/preview-lock";
 import { visitorOf } from "../src/lib/visitor";
-import type { SharedState } from "./shared-state";
+import type { SharedState, SharedStateName } from "./shared-state";
 
 export { SharedState } from "./shared-state";
 
@@ -13,8 +13,11 @@ const REMEMBER_MS = 60_000;
 /** Addresses that logged in on this server in the last minute, so a page's many files don't each ask SharedState. */
 let loggedIn = new Map<string, number>();
 
+const sharedState = (env: Env, name: SharedStateName) =>
+  (env.SHARED as unknown as DurableObjectNamespace<SharedState>).getByName(name);
+
 function guardFor(env: Env): LoginGuard {
-  const shared = (env.SHARED as unknown as DurableObjectNamespace<SharedState>).getByName("login");
+  const shared = sharedState(env, "login");
   return {
     async isLocked(visitor) {
       const now = Date.now();
@@ -50,5 +53,10 @@ export default {
     // vinext leaves these files to Cloudflare, which now sends every request here first.
     const isBuildFile = new URL(request.url).pathname.startsWith("/_next/static/");
     return withNoIndex(isBuildFile ? await env.ASSETS.fetch(request) : await app.fetch(request, env, ctx));
+  },
+
+  /** Every 15 minutes (cloudflare.config.ts). Waits, as the lookup would stop with this run. */
+  async scheduled(_controller, env) {
+    await sharedState(env, "12go").resolveNext();
   },
 } satisfies ExportedHandler<Env>;
