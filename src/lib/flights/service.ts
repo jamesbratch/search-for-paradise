@@ -34,6 +34,11 @@ export const LINK_CALLS_PER_MINUTE = 60;
 /** After a 429 with no usable X-Rate-Limit-Reset. */
 export const DEFAULT_BACKOFF_MS = 60_000;
 const TIMEOUT_MS = 10_000;
+/** How far from the leg's month to look for tickets when it has none. */
+export const NEARBY_MONTHS = 2;
+/** Tickets asked for: a month's cheapest, and every month's (the API's most) for the months nearby. */
+const MONTH_LIMIT = 30;
+const ANY_MONTH_LIMIT = 1000;
 /** The market asked when the origin's own market has nothing (prices are kept per market). */
 export const FALLBACK_MARKET = "us";
 
@@ -95,6 +100,16 @@ export type FlightQuery = {
 
 type Api = "prices" | "routes" | "links";
 type Lookup = { tickets: Ticket[] } | { error: "busy" | "failed" };
+/** Tickets of one month only; `partial` when the months nearby couldn't be asked. */
+type Found = { month: string; tickets: Ticket[]; partial?: true };
+
+/** "2027-02" → 2027-03, 2027-01, 2027-04, 2026-12: nearest first, the later one of a pair first. */
+export function nearbyMonths(month: string): string[] {
+  const [year, m] = month.split("-").map(Number);
+  return Array.from({ length: NEARBY_MONTHS }, (_, i) => [i + 1, -(i + 1)])
+    .flat()
+    .map((offset) => new Date(Date.UTC(year, m - 1 + offset, 1)).toISOString().slice(0, 7));
+}
 
 const median = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -116,7 +131,7 @@ const mostCommon = (values: number[]) => {
 export function summarise(
   tickets: Ticket[],
   changes: Changes[] = [],
-): Pick<FlightPreview, "status" | "direct" | "withStops"> {
+): Omit<FlightPreview, "month" | "liveUrl"> {
   if (tickets.length === 0) return { status: "none", direct: null, withStops: null };
   const direct = tickets.filter((t) => t.transfers === 0);
   if (direct.length) {
@@ -168,11 +183,11 @@ export function createFlightService({
   fetchFn?: typeof fetch;
   dailyCalls?: number;
   now?: () => number;
-  /** `prices2:`, `via:` and `link:` answers, today's call count, and `pause:` after a 429. */
+  /** `month:`, `via:` and `link:` answers, today's call count, and `pause:` after a 429. */
   store?: Store;
 } = {}) {
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
-  const inFlight = new Map<string, Promise<Lookup>>();
+  const inFlight = new Map<string, Promise<Found | null>>();
   const changesInFlight = new Map<string, Promise<Changes[]>>();
   const dailyCap = createStoredLimiter(store, "flight-calls", dailyCalls, 24 * HOUR_MS);
   const linkLimit = createRateLimiter(LINK_CALLS_PER_MINUTE, 60_000);
@@ -184,19 +199,19 @@ export function createFlightService({
     store.set(`pause:${api}`, true, now() + (reset > 0 && reset <= 3600 ? reset * 1000 : DEFAULT_BACKOFF_MS));
   };
 
-  async function askPrices(token: string, q: FlightQuery, month: string, direct: boolean, market: string): Promise<Lookup> {
+  async function askPrices(token: string, q: FlightQuery, month: string | null, direct: boolean, market: string): Promise<Lookup> {
     if (isPaused("prices") || !dailyCap("all", now())) return { error: "busy" };
     const url = new URL(PRICES_URL);
     url.search = new URLSearchParams({
       origin: q.origin,
       destination: q.destination,
-      departure_at: month,
+      ...(month && { departure_at: month }),
       one_way: "true",
       direct: String(direct),
       currency: "usd",
       market,
       sorting: "price",
-      limit: "30",
+      limit: String(month ? MONTH_LIMIT : ANY_MONTH_LIMIT),
     }).toString();
     try {
       const response = await fetchFn(url, {
@@ -226,29 +241,49 @@ export function createFlightService({
     }
   }
 
-  async function lookUp(token: string, q: FlightQuery, month: string): Promise<Lookup> {
-    const both = async (market: string): Promise<Lookup> => {
-      const answers = await Promise.all([true, false].map((direct) => askPrices(token, q, month, direct, market)));
-      const failed = answers.find((a) => "error" in a);
-      if (failed) return failed;
-      // The two answers share most non-stop tickets: count each flight once.
-      const seen = new Set<string>();
-      const tickets = answers
-        .flatMap((a) => ("tickets" in a ? a.tickets : []))
-        .filter((t) => {
-          if (!t.departure_at || !t.airline || t.flight_number === undefined) return true;
-          const key = `${t.departure_at}|${t.airline}|${t.flight_number}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-      return { tickets };
-    };
-    const first = await both(q.market);
-    if ("tickets" in first && first.tickets.length === 0 && q.market !== FALLBACK_MARKET) {
-      return both(FALLBACK_MARKET);
+  /** Tickets for a month (null: any month), non-stop and any stops, in one market. */
+  async function askBoth(token: string, q: FlightQuery, month: string | null, market: string): Promise<Lookup> {
+    const answers = await Promise.all([true, false].map((direct) => askPrices(token, q, month, direct, market)));
+    const failed = answers.find((a) => "error" in a);
+    if (failed) return failed;
+    // The two answers share most non-stop tickets: count each flight once.
+    const seen = new Set<string>();
+    const tickets = answers
+      .flatMap((a) => ("tickets" in a ? a.tickets : []))
+      .filter((t) => {
+        if (!t.departure_at || !t.airline || t.flight_number === undefined) return true;
+        const key = `${t.departure_at}|${t.airline}|${t.flight_number}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    return { tickets };
+  }
+
+  /** The leg's month, else the nearest month with tickets; null when the leg's month can't be asked. */
+  async function lookUp(token: string, q: FlightQuery, month: string): Promise<Found | null> {
+    const markets = q.market === FALLBACK_MARKET ? [q.market] : [q.market, FALLBACK_MARKET];
+    for (const market of markets) {
+      const answer = await askBoth(token, q, month, market);
+      if ("error" in answer) return null;
+      if (answer.tickets.length) return { month, tickets: answer.tickets };
     }
-    return first;
+    // One search without a date has every month's tickets: cheaper than a search a month.
+    const byMarket: Ticket[][] = [];
+    for (const market of markets) {
+      const answer = await askBoth(token, q, null, market);
+      if ("error" in answer) return { month, tickets: [], partial: true };
+      byMarket.push(answer.tickets);
+      if (answer.tickets.some((t) => t.departure_at?.startsWith(nearbyMonths(month)[0]))) break;
+    }
+    const thisMonth = new Date(now()).toISOString().slice(0, 7);
+    for (const near of nearbyMonths(month).filter((m) => m >= thisMonth)) {
+      for (const all of byMarket) {
+        const tickets = all.filter((t) => t.departure_at?.startsWith(near));
+        if (tickets.length) return { month: near, tickets };
+      }
+    }
+    return { month, tickets: [] };
   }
 
   /**
@@ -339,43 +374,40 @@ export function createFlightService({
     const { TRAVELPAYOUTS_TOKEN: token, TRAVELPAYOUTS_MARKER: marker, TRAVELPAYOUTS_TRS: trs } = env;
     if (!token) {
       console.warn("[flights] TRAVELPAYOUTS_TOKEN is not set");
-      return { status: "unavailable", direct: null, withStops: null, liveUrl: null };
+      return { status: "unavailable", month: null, direct: null, withStops: null, liveUrl: null };
     }
     const month = q.date.slice(0, 7);
     const key = `${q.origin}|${q.destination}|${month}`;
-    let tickets = store.get<Ticket[]>(`prices2:${key}`, now());
-    let unavailable = false;
-    if (!tickets) {
+    let found: Found | null = store.get<Found>(`month:${key}`, now()) ?? null;
+    if (!found) {
       let request = inFlight.get(key);
       if (!request) {
         request = lookUp(token, q, month).finally(() => inFlight.delete(key));
         inFlight.set(key, request);
       }
-      const result = await request;
-      if ("tickets" in result) {
-        tickets = result.tickets;
-        store.set(`prices2:${key}`, tickets, now() + PRICES_CACHE_MS);
-      } else {
-        // Not remembered, so a later visit asks again.
-        unavailable = true;
-      }
+      found = await request;
+      // An error isn't remembered, so a later visit asks again.
+      if (found && !found.partial) store.set(`month:${key}`, found, now() + PRICES_CACHE_MS);
     }
     // Without a partner link there is no button: never a plain Aviasales link.
     const liveUrl =
       marker && trs && /^\d+$/.test(marker) && /^\d+$/.test(trs)
         ? await partnerLink({ TRAVELPAYOUTS_TOKEN: token, TRAVELPAYOUTS_MARKER: marker, TRAVELPAYOUTS_TRS: trs }, q)
         : null;
-    if (unavailable || !tickets) return { status: "unavailable", direct: null, withStops: null, liveUrl };
+    if (!found) return { status: "unavailable", month: null, direct: null, withStops: null, liveUrl };
+    const { tickets } = found;
     let changes: Changes[] = [];
     if (tickets.length && tickets.every((t) => t.transfers > 0)) {
-      let request = changesInFlight.get(key);
+      const viaKey = `${q.origin}|${q.destination}|${found.month}`;
+      let request = changesInFlight.get(viaKey);
       if (!request) {
-        request = askChanges(token, q, month).finally(() => changesInFlight.delete(key));
-        changesInFlight.set(key, request);
+        // The same month as the prices: a card never mixes months.
+        request = askChanges(token, q, found.month).finally(() => changesInFlight.delete(viaKey));
+        changesInFlight.set(viaKey, request);
       }
       changes = await request;
     }
-    return { ...summarise(tickets, changes), liveUrl };
+    return { ...summarise(tickets, changes), month: tickets.length ? found.month : null, liveUrl };
   }
 
   return { getFlightPreview };

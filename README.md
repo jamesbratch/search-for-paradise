@@ -323,7 +323,13 @@ searches found for the two airports in the leg's month:
   `src/lib/flights/cities.ts`, else the airport code). What the data doesn't give is
   left out.
 - Always followed by "From recent searches in February 2027 on Aviasales, not live.":
-  the prices are for the leg's whole month, not only its day. With nothing found: "No recent flight data: search live below." The card never says a flight
+  the prices are for the leg's whole month, not only its day.
+- When that month has no tickets, the nearest month that has some, up to 2 months
+  either side (the later one of a pair first, never a past one). The line then ends "·
+  from recent searches in March 2027", with "No recent data for February 2027. Prices
+  are from Aviasales, not live." under it. All of a card's figures are for one month.
+- With nothing found there either: "No recent flight data: search live below." The card
+  never says a flight
   does not exist. "Nearest airports: X (ABC) and Y (DEF)" stays.
 - "See live flights" opens Aviasales' search (`https://www.aviasales.com/search/MNL0402CEB2`:
   origin, DDMM, destination, adults) as a Travelpayouts partner link with
@@ -353,7 +359,9 @@ Endpoints (`src/lib/flights/service.ts`):
 - `GET https://api.travelpayouts.com/aviasales/v3/prices_for_dates`: twice per leg
   (`direct=true` and `direct=false`), `departure_at` = the leg's month, `one_way=true`,
   `currency=usd`, `sorting=price`, `limit=30`, `market` = the origin's country
-  (`ph`, `th`…), then `us` if that market has nothing. Only tickets between the two
+  (`ph`, `th`…), then `us` if that market has nothing. If both have nothing, once more
+  without `departure_at` (`limit=1000`), which gives every month's tickets: at most 4
+  more calls, where a search a month could take 16. Only tickets between the two
   airports asked for count. Cached per route and month for 12 hours; at most 500
   calls a day of our own (Travelpayouts allows 600 a minute); after a 429 nothing is
   sent until `X-Rate-Limit-Reset` (or a minute). Errors aren't cached.

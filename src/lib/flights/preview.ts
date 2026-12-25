@@ -22,11 +22,17 @@ export type FlightStops = {
 
 export type FlightPreview = {
   /**
-   * "ok": recent searches found tickets. "none": they found none for the month.
+   * "ok": recent searches found tickets. "none": they found none for the month, nor
+   * for the months around it.
    * "unavailable": the API couldn't be asked (not set up, our daily cap, its rate
    * limit, an error).
    */
   status: "ok" | "none" | "unavailable";
+  /**
+   * The month every figure here is for, YYYY-MM: the leg's own, or the nearest one with
+   * tickets when that has none; null without tickets.
+   */
+  month: string | null;
   /** The cheapest non-stop ticket found, and the typical (median) non-stop flight time when given. */
   direct: { priceUsd: number; durationMinutes: number | null } | null;
   /** Connecting tickets, when no non-stop one was found. */
@@ -35,12 +41,22 @@ export type FlightPreview = {
   liveUrl: string | null;
 };
 
-export const NO_FLIGHT_PREVIEW: FlightPreview = { status: "none", direct: null, withStops: null, liveUrl: null };
+export const NO_FLIGHT_PREVIEW: FlightPreview = { status: "none", month: null, direct: null, withStops: null, liveUrl: null };
 
-/** Under every price: the tickets are for the leg's whole month, not only its day. */
-export function flightSourceNote(date: string): string {
-  const month = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-  return `From recent searches in ${month} on Aviasales, not live.`;
+/** "2027-02" → "February 2027". */
+const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** The prices' month when it isn't the leg's own, else null. */
+const otherMonth = (preview: FlightPreview, date: string) =>
+  preview.month && preview.month !== date.slice(0, 7) ? preview.month : null;
+
+/** Under every price: the tickets are for a whole month, not only the leg's day. */
+export function flightSourceNote(preview: FlightPreview, date: string): string {
+  const legMonth = monthName(date.slice(0, 7));
+  return otherMonth(preview, date)
+    ? `No recent data for ${legMonth}. Prices are from Aviasales, not live.`
+    : `From recent searches in ${legMonth} on Aviasales, not live.`;
 }
 export const FLIGHT_CHECKING = "Checking recent flight prices…";
 export const FLIGHT_NO_DATA_SEARCH = "No recent flight data: search live below.";
@@ -75,16 +91,20 @@ const usd = (price: number) => `US$${Math.round(price)}`;
  * "Direct flights found · about 1 h 30 min · from US$31" or
  * "No direct flights found in recent searches · usually 1 stop via Ho Chi Minh City ·
  * about 4 h 10 min · from US$108".
- * Null when there is nothing found (the card says so in its own words).
+ * With tickets from another month than the leg's, " · from recent searches in March
+ * 2027" follows. Null when there is nothing found (the card says so in its own words).
  */
-export function flightPreviewText(preview: FlightPreview): string | null {
+export function flightPreviewText(preview: FlightPreview, date: string): string | null {
   if (preview.status !== "ok") return null;
+  const other = otherMonth(preview, date);
+  const elsewhen = other && `from recent searches in ${monthName(other)}`;
   if (preview.direct) {
     const { priceUsd, durationMinutes } = preview.direct;
     return [
       "Direct flights found",
       durationMinutes !== null && `about ${formatFlightTime(durationMinutes)}`,
       `from ${usd(priceUsd)}`,
+      elsewhen,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -96,6 +116,7 @@ export function flightPreviewText(preview: FlightPreview): string | null {
       `usually ${transfers} ${transfers === 1 ? "stop" : "stops"}${via ? ` via ${via.join(" and ")}` : ""}`,
       totalMinutes && totalTime(totalMinutes),
       `from ${usd(priceUsd)}`,
+      elsewhen,
     ]
       .filter(Boolean)
       .join(" · ");
