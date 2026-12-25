@@ -2,7 +2,7 @@ import type { FlightPreview } from "../flights/preview";
 import type { FlightQuery } from "../flights/service";
 import type { SuggestRequest } from "../suggest/options";
 import type { SuggestResult } from "../suggest/service";
-import type { LegTimetable } from "../timetable/twelve-go";
+import type { AdminView, LegTimetable } from "../timetable/twelve-go";
 import type { Place } from "../types";
 
 /** Requests a minute from one visitor, per API route. cloudflare.config.ts reads this too. */
@@ -22,6 +22,8 @@ export interface Platform {
   /** The JSON answer of /api/hotels for a place; null when its data can't be found. */
   hotels(place: Place): Promise<BodyInit | null>;
   timetable(from: Place, to: Place): Promise<LegTimetable>;
+  /** JSON text for /api/admin/12go-names. */
+  twelveGoExport(view: AdminView): Promise<string>;
   flightPreview(query: FlightQuery): Promise<FlightPreview>;
   suggest(request: SuggestRequest, visitor: string): Promise<SuggestResult>;
 }

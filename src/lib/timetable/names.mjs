@@ -372,6 +372,8 @@ export const MAX_PAIR_REQUESTS = 6;
  * @param {typeof fetch} [options.fetchFn]
  * @param {number} [options.timeoutMs]
  * @param {() => Promise<void>} [options.beforeRequest] e.g. a pause between requests
+ * @param {number} [options.maxNeighbours]
+ * @param {number} [options.maxRequests]
  * @returns {Promise<PairResult>}
  */
 export async function lookUpByPair({
@@ -381,8 +383,10 @@ export async function lookUpByPair({
   fetchFn = fetch,
   timeoutMs = ROUTE_LOOKUP_TIMEOUT_MS,
   beforeRequest = async () => {},
+  maxNeighbours = MAX_NEIGHBOURS,
+  maxRequests = MAX_PAIR_REQUESTS,
 }) {
-  const near = neighbours.slice(0, MAX_NEIGHBOURS);
+  const near = neighbours.slice(0, maxNeighbours);
   const brokenNeighbour = new Set();
   let requests = 0;
   let unknownNames = 0;
@@ -391,7 +395,7 @@ export async function lookUpByPair({
     let nameKnown = false;
     for (const neighbour of near) {
       if (brokenNeighbour.has(neighbour.id)) continue;
-      if (requests === MAX_PAIR_REQUESTS) return { status: "no_route" };
+      if (requests === maxRequests) return { status: "no_route" };
       await beforeRequest();
       requests++;
       const page = await fetchTimetablePage(

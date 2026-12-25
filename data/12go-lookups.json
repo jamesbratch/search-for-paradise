@@ -1,0 +1,45 @@
+[
+  {
+    "placeId": "agoda-16597",
+    "outcome": "failed",
+    "date": "2026-12-24",
+    "detail": "timeout, no HTTP status"
+  },
+  {
+    "placeId": "agoda-16599",
+    "outcome": "failed",
+    "date": "2026-12-24",
+    "detail": "timeout, no HTTP status"
+  },
+  {
+    "placeId": "agoda-9299",
+    "outcome": "failed",
+    "date": "2026-12-24",
+    "detail": "timeout, no HTTP status"
+  },
+  {
+    "placeId": "area-anda",
+    "outcome": "no_route",
+    "date": "2026-12-24"
+  },
+  {
+    "placeId": "area-laoag",
+    "outcome": "no_route",
+    "date": "2026-12-24"
+  },
+  {
+    "placeId": "area-moalboal",
+    "outcome": "no_route",
+    "date": "2026-12-24"
+  },
+  {
+    "placeId": "area-pagudpud",
+    "outcome": "no_route",
+    "date": "2026-12-24"
+  },
+  {
+    "placeId": "area-vigan",
+    "outcome": "no_route",
+    "date": "2026-12-24"
+  }
+]

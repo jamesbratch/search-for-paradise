@@ -207,8 +207,22 @@ The rules are in `src/lib/legs.ts`.
   running (from a leg's route link or a lookup, with the same checks) is written there
   with `"source": "runtime"` and its date, read back at start and merged over
   `data/12go-names.json` (a hand-reviewed entry always wins). Entries that fail the
-  checks are dropped when read. **This is a local file: production will need durable
-  storage for it (Task 8)**, as a serverless host keeps no files between requests.
+  checks are dropped when read. On Cloudflare the `12go` Durable Object keeps them
+  instead.
+- **Background resolver** (`src/lib/timetable/resolver.ts`, Cloudflare only): a cron run
+  every 15 minutes looks up one place at most, inside the `12go` Durable Object, so it
+  shares the block gate and the live app uses a new name at once. Pair lookups from the 5
+  nearest places in the country with a confirmed slug, plus the nearest major hub
+  (`MAJOR_HUBS`), 30 s apart, at most 8 requests. Order: traveller places never tried, no
+  route from neighbours, timed out, other places by hotel count, entries over 30 days
+  old. "Not found" and "no route" stand for 30 days; a failure waits a day, doubling; 3
+  failures in a row rest it for an hour, doubling up to a day. It never asks about
+  reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
+  countries without a confirmed place (Myanmar, Brunei, Timor-Leste). Checking and
+  committing its results: `docs/cloudflare-deploy.md`.
+- **Coverage audit** (`npm run audit:12go`, no requests): every place's status, every pair
+  of traveller places within 300 km and the biggest places missing, in `reports/` (not
+  committed). Lookups that gave no slug are in `data/12go-lookups.json`.
 - **Blocks**: a 403, 429 or WAF/bot check from 12Go stops every request to 12Go,
   timetables and name lookups alike, for 6 hours, doubling on each block in a row up to
   48 hours, and back to 6 once 12Go answers normally. Each block is logged with its

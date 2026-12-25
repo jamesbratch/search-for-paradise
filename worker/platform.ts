@@ -37,6 +37,9 @@ export const platform: Platform = {
     }
   },
 
+  // Left to fail: an export that looked empty could be saved over the real file.
+  twelveGoExport: async (view) => shared("12go").twelveGoExport(view),
+
   async flightPreview(query) {
     try {
       return await shared("flights").flightPreview(query);

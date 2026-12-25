@@ -159,14 +159,7 @@ export function createNameStore({
         log(`[12go-names] ${place.id}: ${result.status}${why}`);
         if (result.status === "ok" || result.status === "not_found") {
           gate.answered();
-          confirm({
-            placeId: place.id,
-            timetableName: result.status === "ok" ? result.timetableName : null,
-            slug: result.status === "ok" ? result.slug : null,
-            verifiedAt: isoDate(now()),
-            status: result.status,
-            ...(result.status === "ok" ? { source: "runtime" as const } : {}),
-          });
+          record(place.id, result.status === "ok" ? result : null);
         } else if (result.status === "blocked") {
           // Every request to 12Go waits now, not only this place's.
           gate.block(result.reason);
@@ -180,5 +173,18 @@ export function createNameStore({
     return lookup;
   }
 
-  return { get, slugOf, learn, ensure };
+  /** Keeps a finished lookup's answer. Never changes an entry checked by hand. */
+  function record(placeId: string, answer: { timetableName: string; slug: string } | null) {
+    if (get(placeId)?.source === "reviewed") return;
+    confirm({
+      placeId,
+      timetableName: answer?.timetableName ?? null,
+      slug: answer?.slug ?? null,
+      verifiedAt: isoDate(now()),
+      status: answer ? "ok" : "not_found",
+      ...(answer ? { source: "runtime" as const } : {}),
+    });
+  }
+
+  return { get, slugOf, learn, ensure, record };
 }
