@@ -6,14 +6,15 @@ import { getPlace, placeEntries } from "../src/lib/place-index";
 import type { SuggestRequest } from "../src/lib/suggest/options";
 import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/service";
 import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
+import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
 import { createTwelveGo } from "../src/lib/timetable/twelve-go";
 import { createSqlStore } from "./sql-store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One object per outside service, so a slow one never holds up the others. */
-export type SharedStateName = "12go" | "flights" | "suggest";
+/** One object per outside service, so a slow one never holds up the others, and one for wrong passwords. */
+export type SharedStateName = "12go" | "flights" | "suggest" | "login";
 
 /**
  * The services whose caches, caps and 12Go block must be the same for every visitor.
@@ -24,6 +25,7 @@ export type SharedStateName = "12go" | "flights" | "suggest";
  */
 export class SharedState extends DurableObject<Env> {
   private store = createSqlStore(this.ctx.storage.sql);
+  private logins = createLoginGuard(this.store);
   private twelveGo?: ReturnType<typeof createTwelveGo>;
   private flights?: ReturnType<typeof createFlightService>;
   private suggestions?: ReturnType<typeof createSuggestionService>;
@@ -44,6 +46,14 @@ export class SharedState extends DurableObject<Env> {
   /** Keys and settings, which cloudflare.config.ts declares only for local runs. */
   private get settings() {
     return this.env as unknown as Record<string, string | undefined>;
+  }
+
+  async loginLocked(visitor: string) {
+    return this.logins.isLocked(visitor);
+  }
+
+  async loginFailed(visitor: string) {
+    return this.logins.failed(visitor);
   }
 
   async timetable(fromId: string, toId: string) {

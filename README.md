@@ -16,7 +16,8 @@ npm run dev        # http://localhost:3000
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
-Cloudflare version (vinext; see `docs/cloudflare-plan.md`), all local:
+Cloudflare version (vinext). A push to `main` deploys the private preview: see
+`docs/cloudflare-deploy.md` (and `docs/cloudflare-plan.md` for the reasons). Locally:
 
 ```sh
 npm run build:place-hotels -- --local   # hotel files into the local private bucket
@@ -25,6 +26,9 @@ npm run build:cloudflare
 npm run check:cloudflare                # every route and CPU times, offline with mocks
 npm run check:cloudflare -- --serve     # the built Worker with mocks, port 8790
 ```
+
+The preview needs a password (`PREVIEW_PASSWORD`, any username; `src/lib/preview-lock.ts`).
+Locally it applies only if `.env.local` has one.
 
 `NEXT_PUBLIC_MAP_STYLE_URL` (optional) overrides the map style; see `.env.example`.
 

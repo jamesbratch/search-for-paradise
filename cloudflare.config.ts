@@ -1,3 +1,5 @@
+// Deployed by Workers Builds from GitHub: see docs/cloudflare-deploy.md.
+
 import { bindings, defineConfig, defineWorker, exports } from "cf/config";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -20,6 +22,8 @@ export const KEYS = [
 ];
 /** Settings with a default, so only declared when .env.local has them. */
 export const OPTIONAL_SETTINGS = ["AI_PROVIDER", "GEMINI_MODEL", "SUGGEST_DAILY_CAP"];
+/** The preview's password. Locally optional; a deployed Worker without it answers 503. */
+export const PASSWORD = "PREVIEW_PASSWORD";
 
 /**
  * `npm run dev:cloudflare` gives the Worker a value from .env.local only if its name is
@@ -29,7 +33,7 @@ export const OPTIONAL_SETTINGS = ["AI_PROVIDER", "GEMINI_MODEL", "SUGGEST_DAILY_
  */
 function localKeys() {
   const local = existsSync(".env.local") ? parseEnv(readFileSync(".env.local", "utf8")) : {};
-  const names = [...KEYS, ...OPTIONAL_SETTINGS.filter((setting) => local[setting])];
+  const names = [...KEYS, ...[...OPTIONAL_SETTINGS, PASSWORD].filter((setting) => local[setting])];
   return Object.fromEntries(names.map((key) => [key, bindings.secret()]));
 }
 
@@ -38,10 +42,18 @@ export default defineConfig(({ mode }) => ({
     name,
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-24",
+    // https://search-for-paradise.<account>.workers.dev is the only address: no second one
+    // per version or branch.
+    workersDev: true,
+    previewUrls: false,
+    // Logs in the dashboard, without trip dates and places from the addresses.
+    observability: { enabled: true, redactQueryString: true },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      // Every request, static files too: the preview password is checked in the Worker.
+      // Once it goes: ["/*", "!/_next/static/*", "!/*/_next/static/*"].
+      runWorkerFirst: true,
     },
     exports: {
       SharedState: exports.durableObject({ storage: "sqlite" }),
@@ -57,6 +69,9 @@ export default defineConfig(({ mode }) => ({
       LIMIT_TIMETABLE: perMinute("1003", REQUESTS_PER_MINUTE.timetable),
       LIMIT_HOTELS: perMinute("1004", REQUESTS_PER_MINUTE.hotels),
       LIMIT_SUGGEST: perMinute("1005", REQUESTS_PER_MINUTE.suggest),
+      // MAX_FAILED_LOGINS in src/lib/preview-lock.ts. Not imported: `vite dev` can't load a
+      // file in the Worker once this one has imported it.
+      LIMIT_LOGIN: perMinute("1006", 10),
       ...(mode === "development" ? localKeys() : {}),
     },
   }),

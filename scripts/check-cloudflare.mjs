@@ -20,7 +20,9 @@ const { timetablePage } = (await runnerImport(path.resolve("src/lib/timetable/fi
 
 // ---- Mocks for every outside service ----
 
+const PASSWORD = "fake-preview:password";
 const SECRETS = {
+  PREVIEW_PASSWORD: PASSWORD,
   AGODA_SITE_ID: "99",
   AGODA_API_KEY: "fake-agoda-key",
   GEMINI_API_KEY: "fake-gemini-key",
@@ -109,14 +111,8 @@ const start = (extra = {}) =>
       assets: {
         directory: path.join(OUTPUT, "assets"),
         binding: "ASSETS",
-        // The rules in cloudflare.config.ts: "!" paths are files, the Worker answers the rest.
-        routerConfig: {
-          has_user_worker: true,
-          static_routing: {
-            user_worker: config.assets.runWorkerFirst.filter((rule) => !rule.startsWith("!")),
-            asset_worker: config.assets.runWorkerFirst.filter((rule) => rule.startsWith("!")).map((rule) => rule.slice(1)),
-          },
-        },
+        // As in cloudflare.config.ts: the Worker answers everything, static files too.
+        routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: config.assets.runWorkerFirst },
         assetConfig: { html_handling: "none", not_found_handling: "none" },
       },
       resourcePersistencePath: state,
@@ -131,9 +127,10 @@ const start = (extra = {}) =>
 let mf = start(process.argv.includes("--serve") ? { port: 8790 } : {});
 let base = await mf.ready;
 let visitor = 0;
+const basic = (password, user = "anyone") => `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
 /** Each call is a new visitor unless given an address, so limits don't get in the way. */
 const get = (url, { ip = `10.0.${visitor >> 8}.${visitor++ & 255}`, ...init } = {}) =>
-  fetch(new URL(url, base), { redirect: "manual", ...init, headers: { ...init.headers, "cf-connecting-ip": ip } });
+  fetch(new URL(url, base), { redirect: "manual", ...init, headers: { authorization: basic(PASSWORD), ...init.headers, "cf-connecting-ip": ip } });
 const post = (url, body, init) => get(url, { ...init, method: "POST", body: JSON.stringify(body) });
 
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -146,6 +143,34 @@ const PRICES = { hotelIds: Array.from({ length: 20 }, (_, i) => i + 1), checkIn:
 const checks = [];
 const check = (name, run) => checks.push([name, run]);
 
+const EVERY_KIND = ["/", `/trip?${TRIP}`, "/suggest?country=TH", "/api/places?q=ubud", LEG, "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg", "/favicon.ico", "/nowhere"];
+check("no password, no answer: pages, API, form, scripts, styles", async () => {
+  const html = await (await get("/")).text();
+  const files = html.match(/\/_next\/static\/[\w./-]+\.(?:css|js)/g);
+  for (const url of [...EVERY_KIND, files[0], files.at(-1), "/vinext-client-entry-manifest.json"]) {
+    const r = await get(url, { headers: { authorization: "" } });
+    assert.equal(r.status, 401, url);
+    assert.match(r.headers.get("www-authenticate"), /^Basic /);
+    assert.equal(r.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.equal(await r.text(), "Password needed", url);
+  }
+  assert.equal((await post("/api/suggest", IDEAS, { headers: { authorization: "" } })).status, 401);
+  assert.deepEqual([sent["12go"], sent.gemini], [0, 0]);
+});
+check("every answer keeps search engines out", async () => {
+  const html = await (await get("/")).text();
+  for (const url of ["/", "/api/places?q=ubud", "/nowhere", html.match(/\/_next\/static\/[\w./-]+\.js/)[0]]) {
+    assert.equal((await get(url)).headers.get("x-robots-tag"), "noindex, nofollow", url);
+  }
+});
+check("wrong passwords lock out that address only, even with the right one after", async () => {
+  const wrong = { ip: "198.51.100.7", headers: { authorization: basic("guess") } };
+  const statuses = [];
+  for (let i = 0; i < 12; i++) statuses.push((await get("/", wrong)).status);
+  assert.deepEqual(statuses, [...Array(9).fill(401), 429, 429, 429]);
+  assert.equal((await get("/", { ip: "198.51.100.7" })).status, 429);
+  assert.equal((await get("/", { ip: "198.51.100.8" })).status, 200);
+});
 check("trip page", async () => {
   const r = await get(`/trip?${TRIP}`);
   assert.equal(r.status, 200);
@@ -168,7 +193,11 @@ check("the page's styles and scripts load", async () => {
   const html = await (await get(`/trip?${TRIP}`)).text();
   const files = [...new Set(html.match(/\/_next\/static\/[\w./-]+\.(?:css|js)/g))];
   assert.ok(files.some((f) => f.endsWith(".css")) && files.some((f) => f.endsWith(".js")), files.join());
-  for (const file of files) assert.equal((await get(file)).status, 200, file);
+  for (const file of files) {
+    const r = await get(file);
+    assert.equal(r.status, 200, file);
+    assert.match(r.headers.get("cache-control"), /immutable/, file);
+  }
 });
 check("home and suggest pages", async () => {
   for (const url of ["/", "/suggest?country=TH"]) assert.equal((await get(url)).status, 200);
@@ -220,6 +249,25 @@ check("timetable: 5 visitors at once share one request", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));
   for (const a of answers) assert.deepEqual([a.status, a.slugs], ["ok", { from: "phuket", to: "koh-phi-phi" }]);
   assert.equal(sent["12go"], 1);
+});
+check("without PREVIEW_PASSWORD everything is shut, whatever is sent", async () => {
+  const others = { ...SECRETS };
+  delete others.PREVIEW_PASSWORD;
+  for (const bindings of [others, { ...others, PREVIEW_PASSWORD: "" }]) {
+    const shut = start({ bindings, resourcePersistencePath: undefined });
+    try {
+      const url = await shut.ready;
+      for (const path of [...EVERY_KIND, "/_next/static/x.js"]) {
+        for (const authorization of ["", basic(""), basic("undefined"), basic(PASSWORD)]) {
+          const r = await fetch(new URL(path, url), { headers: { authorization } });
+          assert.deepEqual([r.status, await r.text()], [503, "Preview not configured"], path);
+          assert.equal(r.headers.get("x-robots-tag"), "noindex, nofollow");
+        }
+      }
+    } finally {
+      await shut.dispose();
+    }
+  }
 });
 check("limits: per visitor, by CF-Connecting-IP; X-Forwarded-For changes nothing", async () => {
   const statuses = [];
@@ -343,7 +391,7 @@ if (process.argv.includes("--serve")) {
   for (const file of await readdir(".cloudflare/hotels/places")) {
     await bucket.put(`places/${file}`, await readFile(`.cloudflare/hotels/places/${file}`));
   }
-  console.log(`${base}  (Ctrl+C stops it)`);
+  console.log(`${base}  (any username, password ${PASSWORD}; Ctrl+C stops it)`);
   await new Promise((resolve) => ["SIGINT", "SIGTERM"].forEach((signal) => process.once(signal, resolve)));
   await mf.dispose();
   await rm(state, { recursive: true, force: true });

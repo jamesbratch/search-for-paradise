@@ -1,5 +1,8 @@
 # Cloudflare migration plan
 
+> **Update, 25 December 2026:** built and ready to deploy; steps in `docs/cloudflare-deploy.md`. One
+> change from this plan: the preview is protected by a password in the Worker, not Cloudflare Access.
+
 Status: plan only, 24 December 2026. Nothing has been deployed and no app code has changed.
 
 "Tested" below means tried in throwaway copies of the repo on a Mac, in Cloudflare's local

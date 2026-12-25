@@ -1,7 +1,54 @@
-// The Cloudflare Worker: vinext serves the app, and SharedState holds what every
-// server must agree on.
+// The Cloudflare Worker: the preview password, then vinext serves the app. SharedState
+// holds what every server must agree on.
 
-import handler from "vinext/server/fetch-handler";
+/// <reference types="vite/types/importMeta.d.ts" />
+import app from "vinext/server/fetch-handler";
+import { type LoginGuard, previewLock, withNoIndex } from "../src/lib/preview-lock";
+import { visitorOf } from "../src/lib/visitor";
+import type { SharedState } from "./shared-state";
 
 export { SharedState } from "./shared-state";
-export default handler;
+
+const REMEMBER_MS = 60_000;
+/** Addresses that logged in on this server in the last minute, so a page's many files don't each ask SharedState. */
+let loggedIn = new Map<string, number>();
+
+function guardFor(env: Env): LoginGuard {
+  const shared = (env.SHARED as unknown as DurableObjectNamespace<SharedState>).getByName("login");
+  return {
+    async isLocked(visitor) {
+      const now = Date.now();
+      if ((loggedIn.get(visitor) ?? 0) > now) return false;
+      const locked = await shared.loginLocked(visitor);
+      if (!locked) {
+        if (loggedIn.size >= 1000) loggedIn = new Map();
+        loggedIn.set(visitor, now + REMEMBER_MS);
+      }
+      return locked;
+    },
+    async failed(visitor) {
+      loggedIn.delete(visitor);
+      // Keeps a flood of guesses away from SharedState, which has locked the address by then.
+      if (!(await env.LIMIT_LOGIN.limit({ key: visitor })).success) return true;
+      return shared.loginFailed(visitor);
+    },
+  };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const refused = await previewLock({
+      authorization: request.headers.get("authorization"),
+      visitor: visitorOf(request),
+      // A secret, so it is not in cloudflare.config.ts except for local runs.
+      password: (env as unknown as { PREVIEW_PASSWORD?: string }).PREVIEW_PASSWORD,
+      // Replaced when built: always false in a deployed Worker.
+      openWithoutPassword: import.meta.env.DEV,
+      guard: guardFor(env),
+    });
+    if (refused) return withNoIndex(refused);
+    // vinext leaves these files to Cloudflare, which now sends every request here first.
+    const isBuildFile = new URL(request.url).pathname.startsWith("/_next/static/");
+    return withNoIndex(isBuildFile ? await env.ASSETS.fetch(request) : await app.fetch(request, env, ctx));
+  },
+} satisfies ExportedHandler<Env>;
