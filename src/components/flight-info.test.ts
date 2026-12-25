@@ -36,6 +36,16 @@ describe("loadFlights", () => {
     expect(api).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the change and total time of connecting flights, only in the expected shape", async () => {
+    const stops = { priceUsd: 108, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 190, longest: 790 } };
+    api.mockResolvedValueOnce(Response.json({ status: "ok", withStops: { ...stops, extra: 1 }, liveUrl: null }));
+    expect((await loadFlights("a", "b", "2027-02-04", 2)).withStops).toEqual(stops);
+    api.mockResolvedValueOnce(
+      Response.json({ status: "ok", withStops: { ...stops, via: [3], totalMinutes: { shortest: 190 } }, liveUrl: null }),
+    );
+    expect((await loadFlights("a", "b", "2027-02-04", 3)).withStops).toEqual({ ...stops, via: null, totalMinutes: null });
+  });
+
   it("drops a link that isn't https", async () => {
     api.mockResolvedValue(Response.json({ status: "none", liveUrl: "javascript:alert(1)" }));
     expect((await loadFlights("a", "b", "2027-02-04", 2)).liveUrl).toBeNull();

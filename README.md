@@ -314,10 +314,16 @@ searches found for the two airports in the leg's month:
 - "✈ Direct flights found · about 1 h 30 min · from US$31": a non-stop ticket was
   found; the time is the median `duration_to` of the non-stop tickets (to 5 min) and
   left out when the API gives none; the price is the cheapest non-stop one.
-- "✈ No direct flights found in recent searches · usually 1 stop · from US$58": no
-  non-stop ticket; the most common number of `transfers` and the cheapest price.
-- Always followed by "From recent searches on Aviasales, not live." With nothing
-  found: "No recent flight data: search live below." The card never says a flight
+- "✈ No direct flights found in recent searches · usually 1 stop via Ho Chi Minh City ·
+  about 4 h 10 min · from US$108": no non-stop ticket; the most common number of
+  `transfers` and the cheapest price. The time is `duration`, the whole trip with the
+  waits (`duration_to` is time in the air only), of the tickets with that many stops;
+  when the longest is over 25% more than the shortest both show ("3 h 10 min to 13 h
+  10 min"). The city shows when most of those tickets change there (names in
+  `src/lib/flights/cities.ts`, else the airport code). What the data doesn't give is
+  left out.
+- Always followed by "From recent searches in February 2027 on Aviasales, not live.":
+  the prices are for the leg's whole month, not only its day. With nothing found: "No recent flight data: search live below." The card never says a flight
   does not exist. "Nearest airports: X (ABC) and Y (DEF)" stays.
 - "See live flights" opens Aviasales' search (`https://www.aviasales.com/search/MNL0402CEB2`:
   origin, DDMM, destination, adults) as a Travelpayouts partner link with
@@ -331,6 +337,9 @@ searches found for the two airports in the leg's month:
   the leg it still shows, with its route link. Ground legs are unchanged.
 - A flight found by both answers (same departure, airline and flight number) counts
   once.
+
+Not used: Travelpayouts' `data/routes.json`. The copy served in December 2026 still
+lists Air Mekong, which stopped flying in 2013, so it can't say a direct flight exists.
 
 Setup: put `TRAVELPAYOUTS_TOKEN` (API token), `TRAVELPAYOUTS_MARKER` (partner id) and
 `TRAVELPAYOUTS_TRS` (project id) in `.env.local` (names in `.env.example`). Only the
@@ -348,6 +357,9 @@ Endpoints (`src/lib/flights/service.ts`):
   airports asked for count. Cached per route and month for 12 hours; at most 500
   calls a day of our own (Travelpayouts allows 600 a minute); after a 429 nothing is
   sent until `X-Rate-Limit-Reset` (or a minute). Errors aren't cached.
+- `POST https://api.travelpayouts.com/graphql/v1/query` (`prices_one_way`): where the
+  changes are, asked once per route and month only when every ticket found has stops.
+  Cached for 12 hours (an error for 1 hour); counts towards the 500 calls a day.
 - `POST https://api.travelpayouts.com/links/v1/create` (`trs`, `marker`,
   `shorten: false`, one link with `sub_id: "sfp-flight"`): the partner link, cached
   per route, date and adults for 24 hours, at most 60 calls a minute (the limit is

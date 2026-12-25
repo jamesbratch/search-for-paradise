@@ -5,7 +5,6 @@ import {
   FLIGHT_CHECKING,
   FLIGHT_NO_DATA,
   FLIGHT_NO_DATA_SEARCH,
-  FLIGHT_SOURCE_NOTE,
   FLIGHT_UNAVAILABLE,
   FLIGHT_UNAVAILABLE_SEARCH,
   type FlightPreview,
@@ -329,13 +328,14 @@ describe("LegCardView on a flight leg", () => {
   });
   const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
     renderToStaticMarkup(<LegCardView leg={leg("agoda-1622", "area-el-nido")} {...props} />);
+  // The prices are for the leg's whole month, and the card says so.
+  const SOURCE_NOTE = "From recent searches in January 2027 on Aviasales, not live.";
   const AIRPORTS = "Nearest airports: Ninoy Aquino (MNL) and El Nido (ENI)";
 
   it("says direct flights were found, with time and price, and that it is not live", () => {
     const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 } }) });
     expect(html).toContain("✈ </span>Direct flights found · about 1 h 30 min · from US$31");
-    expect(html).toContain(FLIGHT_SOURCE_NOTE);
-    expect(FLIGHT_SOURCE_NOTE).toBe("From recent searches on Aviasales, not live.");
+    expect(html).toContain(SOURCE_NOTE);
     expect(html).toContain(AIRPORTS);
   });
 
@@ -346,11 +346,20 @@ describe("LegCardView on a flight leg", () => {
   });
 
   it("says no direct flights were found in recent searches, never that none exist", () => {
-    const html = view({ flights: preview({ withStops: { priceUsd: 58.4, transfers: 1 } }) });
+    const html = view({ flights: preview({ withStops: { priceUsd: 58.4, transfers: 1, via: null, totalMinutes: null } }) });
     expect(html).toContain("No direct flights found in recent searches · usually 1 stop · from US$58");
-    expect(html).toContain(FLIGHT_SOURCE_NOTE);
-    expect(view({ flights: preview({ withStops: { priceUsd: 90, transfers: 2 } }) })).toContain("usually 2 stops");
+    expect(html).toContain(SOURCE_NOTE);
+    expect(view({ flights: preview({ withStops: { priceUsd: 90, transfers: 2, via: null, totalMinutes: null } }) })).toContain(
+      "usually 2 stops · from US$90",
+    );
     expect(html).not.toMatch(/no direct flights exist|not exist/i);
+  });
+
+  it("says where connecting flights change and how long the whole trip takes", () => {
+    const withStops = { priceUsd: 108, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 250, longest: 250 } };
+    const html = view({ flights: preview({ withStops }) });
+    expect(html).toContain("usually 1 stop via Ho Chi Minh City · about 4 h 10 min · from US$108");
+    expect(html).toContain(SOURCE_NOTE);
   });
 
   it("says so when there is no recent data, pointing to the live search only when there is one", () => {
@@ -358,7 +367,7 @@ describe("LegCardView on a flight leg", () => {
     expect(html).toContain(FLIGHT_NO_DATA_SEARCH);
     expect(FLIGHT_NO_DATA_SEARCH).toBe("No recent flight data: search live below.");
     expect(html).toContain(AIRPORTS);
-    expect(html).not.toContain(FLIGHT_SOURCE_NOTE);
+    expect(html).not.toContain("From recent searches");
     const noLink = view({ flights: preview({ status: "none", liveUrl: null }) });
     expect(noLink).toContain(FLIGHT_NO_DATA);
     expect(noLink).not.toContain("search live below");

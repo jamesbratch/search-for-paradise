@@ -6,19 +6,26 @@
 // Endpoints (Travelpayouts help centre):
 //   GET  https://api.travelpayouts.com/aviasales/v3/prices_for_dates
 //        cheapest tickets found by Aviasales users in the last 48 h; 600 a minute.
+//   POST https://api.travelpayouts.com/graphql/v1/query
+//        the same tickets with each flight and change: asked only for where the
+//        changes are, when every ticket found has stops.
 //   POST https://api.travelpayouts.com/links/v1/create
 //        turns an Aviasales URL into a partner link; 100 a minute per marker.
 
 import { z } from "zod";
 import { createRateLimiter, createStoredLimiter } from "../rate-limit";
 import { createMemoryStore, type Store } from "../store";
+import { flightCity } from "./cities";
 import { aviasalesSearchUrl, FLIGHT_SUB_ID, type FlightPreview } from "./preview";
 
 const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
+const GRAPHQL_URL = "https://api.travelpayouts.com/graphql/v1/query";
 const LINKS_URL = "https://api.travelpayouts.com/links/v1/create";
 
 const HOUR_MS = 60 * 60 * 1000;
 export const PRICES_CACHE_MS = 12 * HOUR_MS;
+/** How long to leave it before asking again where the changes are, after an error. */
+export const VIA_RETRY_MS = HOUR_MS;
 export const LINK_CACHE_MS = 24 * HOUR_MS;
 /** Our own cap on Data API calls for everyone, well under Travelpayouts' 600 a minute. */
 export const DEFAULT_DAILY_CALLS = 500;
@@ -42,12 +49,30 @@ const ticketSchema = z.object({
   destination_airport: z.string(),
   price: z.number().positive(),
   transfers: z.number().int().min(0),
+  /** Time in the air only. */
   duration_to: z.number().positive().nullish(),
+  /** The whole trip with the waits between flights (one-way tickets). */
+  duration: z.number().nullish(),
   departure_at: z.string().optional(),
   airline: z.string().optional(),
   flight_number: z.union([z.string(), z.number()]).optional(),
 });
 type Ticket = z.infer<typeof ticketSchema>;
+
+const routesSchema = z.object({
+  data: z.object({
+    prices_one_way: z.array(
+      z.object({
+        origin_airport_iata: z.string(),
+        destination_airport_iata: z.string(),
+        number_of_changes: z.number().int(),
+        segments: z.array(z.object({ transfers: z.array(z.object({ at: z.string(), to: z.string() })) })),
+      }),
+    ),
+  }),
+});
+/** One ticket's change airports in order; null when a change is between two airports or unclear. */
+type Changes = string[] | null;
 
 const pricesSchema = z.object({ success: z.literal(true), data: z.array(z.unknown()) });
 
@@ -68,7 +93,7 @@ export type FlightQuery = {
   market: string;
 };
 
-type Api = "prices" | "links";
+type Api = "prices" | "routes" | "links";
 type Lookup = { tickets: Ticket[] } | { error: "busy" | "failed" };
 
 const median = (values: number[]) => {
@@ -88,7 +113,10 @@ const mostCommon = (values: number[]) => {
  * The card's figures from both answers (non-stop only, and any number of stops):
  * a non-stop ticket from either means direct flights were found.
  */
-export function summarise(tickets: Ticket[]): Pick<FlightPreview, "status" | "direct" | "withStops"> {
+export function summarise(
+  tickets: Ticket[],
+  changes: Changes[] = [],
+): Pick<FlightPreview, "status" | "direct" | "withStops"> {
   if (tickets.length === 0) return { status: "none", direct: null, withStops: null };
   const direct = tickets.filter((t) => t.transfers === 0);
   if (direct.length) {
@@ -103,14 +131,30 @@ export function summarise(tickets: Ticket[]): Pick<FlightPreview, "status" | "di
       withStops: null,
     };
   }
+  const transfers = mostCommon(tickets.map((t) => t.transfers));
+  // Never shorter than the flying time: that would not be the whole trip.
+  const totals = tickets
+    .filter((t) => t.transfers === transfers && (t.duration ?? 0) > (t.duration_to ?? 0))
+    .map((t) => t.duration!);
   return {
     status: "ok",
     direct: null,
     withStops: {
       priceUsd: Math.min(...tickets.map((t) => t.price)),
-      transfers: mostCommon(tickets.map((t) => t.transfers)),
+      transfers,
+      via: usualChanges(changes, transfers),
+      totalMinutes: totals.length ? { shortest: Math.min(...totals), longest: Math.max(...totals) } : null,
     },
   };
+}
+
+/** The changes most tickets with that many stops share, as cities; null without a clear majority. */
+function usualChanges(changes: Changes[], transfers: number): string[] | null {
+  const counts = new Map<string, number>();
+  for (const at of changes) if (at?.length === transfers) counts.set(at.join(), (counts.get(at.join()) ?? 0) + 1);
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+  return top && top[1] > total / 2 ? top[0].split(",").map(flightCity) : null;
 }
 
 export function createFlightService({
@@ -124,11 +168,12 @@ export function createFlightService({
   fetchFn?: typeof fetch;
   dailyCalls?: number;
   now?: () => number;
-  /** `prices:` and `link:` answers, today's call count, and `pause:` after a 429. */
+  /** `prices2:`, `via:` and `link:` answers, today's call count, and `pause:` after a 429. */
   store?: Store;
 } = {}) {
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
   const inFlight = new Map<string, Promise<Lookup>>();
+  const changesInFlight = new Map<string, Promise<Changes[]>>();
   const dailyCap = createStoredLimiter(store, "flight-calls", dailyCalls, 24 * HOUR_MS);
   const linkLimit = createRateLimiter(LINK_CALLS_PER_MINUTE, 60_000);
   /** After a 429 from Travelpayouts: no calls to that API for a while. */
@@ -206,6 +251,47 @@ export function createFlightService({
     return first;
   }
 
+  /**
+   * Where the tickets with stops change; none when it can't be had, and the card
+   * then leaves it out.
+   */
+  async function askChanges(token: string, q: FlightQuery, month: string): Promise<Changes[]> {
+    const key = `via:${q.origin}|${q.destination}|${month}`;
+    const cached = store.get<Changes[]>(key, now());
+    if (cached) return cached;
+    if (isPaused("routes") || !dailyCap("all", now())) return [];
+    let found: Changes[] | null = null;
+    try {
+      const response = await fetchFn(GRAPHQL_URL, {
+        method: "POST",
+        headers: { "X-Access-Token": token, "Content-Type": "application/json", "Accept-Encoding": "gzip" },
+        // Airport codes and a month from our own data, never the visitor's text.
+        body: JSON.stringify({
+          query: `{prices_one_way(params:{origin:"${q.origin}",destination:"${q.destination}",depart_months:"${month}-01"},paging:{limit:30,offset:0}){origin_airport_iata destination_airport_iata number_of_changes segments{transfers{at to}}}}`,
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (response.status === 429) backOff("routes", response);
+      const body = response.ok ? routesSchema.safeParse(await response.json()) : null;
+      if (body?.success) {
+        found = body.data.data.prices_one_way
+          .filter((t) => t.origin_airport_iata === q.origin && t.destination_airport_iata === q.destination)
+          .map((t) => {
+            const at = t.segments.flatMap((s) => s.transfers);
+            return at.length === t.number_of_changes && at.every((c) => c.at === c.to && /^[A-Z]{3}$/.test(c.at))
+              ? at.map((c) => c.at)
+              : null;
+          });
+      } else {
+        console.warn(`[flights] graphql ${response.ok ? "unexpected answer" : `HTTP ${response.status}`}`);
+      }
+    } catch (error) {
+      console.warn(`[flights] graphql ${error instanceof Error && error.name === "TimeoutError" ? "timeout" : "error"}`);
+    }
+    store.set(key, found ?? [], now() + (found ? PRICES_CACHE_MS : VIA_RETRY_MS));
+    return found ?? [];
+  }
+
   async function partnerLink(env: Required<FlightEnv>, q: FlightQuery): Promise<string | null> {
     const key = `${q.origin}|${q.destination}|${q.date}|${q.adults}`;
     const cached = store.get<string>(`link:${key}`, now());
@@ -257,7 +343,7 @@ export function createFlightService({
     }
     const month = q.date.slice(0, 7);
     const key = `${q.origin}|${q.destination}|${month}`;
-    let tickets = store.get<Ticket[]>(`prices:${key}`, now());
+    let tickets = store.get<Ticket[]>(`prices2:${key}`, now());
     let unavailable = false;
     if (!tickets) {
       let request = inFlight.get(key);
@@ -268,7 +354,7 @@ export function createFlightService({
       const result = await request;
       if ("tickets" in result) {
         tickets = result.tickets;
-        store.set(`prices:${key}`, tickets, now() + PRICES_CACHE_MS);
+        store.set(`prices2:${key}`, tickets, now() + PRICES_CACHE_MS);
       } else {
         // Not remembered, so a later visit asks again.
         unavailable = true;
@@ -280,7 +366,16 @@ export function createFlightService({
         ? await partnerLink({ TRAVELPAYOUTS_TOKEN: token, TRAVELPAYOUTS_MARKER: marker, TRAVELPAYOUTS_TRS: trs }, q)
         : null;
     if (unavailable || !tickets) return { status: "unavailable", direct: null, withStops: null, liveUrl };
-    return { ...summarise(tickets), liveUrl };
+    let changes: Changes[] = [];
+    if (tickets.length && tickets.every((t) => t.transfers > 0)) {
+      let request = changesInFlight.get(key);
+      if (!request) {
+        request = askChanges(token, q, month).finally(() => changesInFlight.delete(key));
+        changesInFlight.set(key, request);
+      }
+      changes = await request;
+    }
+    return { ...summarise(tickets, changes), liveUrl };
   }
 
   return { getFlightPreview };

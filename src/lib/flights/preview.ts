@@ -6,6 +6,20 @@
 /** Bookings through the "See live flights" button show under this sub_id in Travelpayouts' stats. */
 export const FLIGHT_SUB_ID = "sfp-flight";
 
+export type FlightStops = {
+  /** The cheapest ticket with stops. */
+  priceUsd: number;
+  /** The most common number of stops. */
+  transfers: number;
+  /** Where those tickets usually change, in order ("Ho Chi Minh City"); null when the data doesn't say. */
+  via: string[] | null;
+  /**
+   * The whole trip with the waits, from the shortest to the longest of the tickets
+   * with that many stops; null when the data doesn't say.
+   */
+  totalMinutes: { shortest: number; longest: number } | null;
+};
+
 export type FlightPreview = {
   /**
    * "ok": recent searches found tickets. "none": they found none for the month.
@@ -15,15 +29,19 @@ export type FlightPreview = {
   status: "ok" | "none" | "unavailable";
   /** The cheapest non-stop ticket found, and the typical (median) non-stop flight time when given. */
   direct: { priceUsd: number; durationMinutes: number | null } | null;
-  /** The cheapest ticket with stops, and the most common number of stops, when no non-stop one was found. */
-  withStops: { priceUsd: number; transfers: number } | null;
+  /** Connecting tickets, when no non-stop one was found. */
+  withStops: FlightStops | null;
   /** Aviasales' search for the leg as a Travelpayouts partner link; null when it couldn't be made. */
   liveUrl: string | null;
 };
 
 export const NO_FLIGHT_PREVIEW: FlightPreview = { status: "none", direct: null, withStops: null, liveUrl: null };
 
-export const FLIGHT_SOURCE_NOTE = "From recent searches on Aviasales, not live.";
+/** Under every price: the tickets are for the leg's whole month, not only its day. */
+export function flightSourceNote(date: string): string {
+  const month = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  return `From recent searches in ${month} on Aviasales, not live.`;
+}
 export const FLIGHT_CHECKING = "Checking recent flight prices…";
 export const FLIGHT_NO_DATA_SEARCH = "No recent flight data: search live below.";
 export const FLIGHT_NO_DATA = "No recent flight data.";
@@ -39,12 +57,24 @@ export function formatFlightTime(minutes: number): string {
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
+/**
+ * "about 4 h 10 min" when the trips take much the same time, else "3 h 10 min to
+ * 13 h 10 min": one figure would hide an overnight wait.
+ */
+function totalTime({ shortest, longest }: { shortest: number; longest: number }): string {
+  const [from, to] = [shortest, longest].map((m) => Math.round(m / 5) * 5);
+  return longest <= shortest * 1.25
+    ? `about ${formatFlightTime(Math.round((shortest + longest) / 10) * 5)}`
+    : `${formatFlightTime(from)} to ${formatFlightTime(to)}`;
+}
+
 const usd = (price: number) => `US$${Math.round(price)}`;
 
 /**
  * The card's flight line, only from what the data says:
  * "Direct flights found · about 1 h 30 min · from US$31" or
- * "No direct flights found in recent searches · usually 1 stop · from US$58".
+ * "No direct flights found in recent searches · usually 1 stop via Ho Chi Minh City ·
+ * about 4 h 10 min · from US$108".
  * Null when there is nothing found (the card says so in its own words).
  */
 export function flightPreviewText(preview: FlightPreview): string | null {
@@ -60,8 +90,15 @@ export function flightPreviewText(preview: FlightPreview): string | null {
       .join(" · ");
   }
   if (preview.withStops) {
-    const { priceUsd, transfers } = preview.withStops;
-    return `No direct flights found in recent searches · usually ${transfers} ${transfers === 1 ? "stop" : "stops"} · from ${usd(priceUsd)}`;
+    const { priceUsd, transfers, via, totalMinutes } = preview.withStops;
+    return [
+      "No direct flights found in recent searches",
+      `usually ${transfers} ${transfers === 1 ? "stop" : "stops"}${via ? ` via ${via.join(" and ")}` : ""}`,
+      totalMinutes && totalTime(totalMinutes),
+      `from ${usd(priceUsd)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   return null;
 }

@@ -20,13 +20,19 @@ function read(body: unknown): FlightPreview {
   const directPrice = number(direct?.priceUsd);
   const stopsPrice = number(withStops?.priceUsd);
   const transfers = withStops?.transfers;
+  const total = withStops?.totalMinutes as Record<string, unknown> | null | undefined;
+  const [shortest, longest] = [number(total?.shortest), number(total?.longest)];
+  const via =
+    Array.isArray(withStops?.via) && withStops.via.length > 0 && withStops.via.every((v) => typeof v === "string")
+      ? (withStops.via as string[])
+      : null;
   const liveUrl = typeof b.liveUrl === "string" && b.liveUrl.startsWith("https://") ? b.liveUrl : null;
   return {
     status,
     direct: directPrice ? { priceUsd: directPrice, durationMinutes: number(direct?.durationMinutes) } : null,
     withStops:
       stopsPrice && typeof transfers === "number" && Number.isInteger(transfers) && transfers > 0
-        ? { priceUsd: stopsPrice, transfers }
+        ? { priceUsd: stopsPrice, transfers, via, totalMinutes: shortest && longest ? { shortest, longest } : null }
         : null,
     liveUrl,
   };
