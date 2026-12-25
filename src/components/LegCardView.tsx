@@ -223,7 +223,7 @@ function FlightLines({
 }) {
   const flight = leg.flight!;
   const airports = flightAirportsText(flight.from, flight.to);
-  const text = flights ? flightPreviewText(flights) : null;
+  const text = flights ? flightPreviewText(flights, leg.date) : null;
   const liveUrl = flights?.liveUrl ?? null;
   const route = `${leg.from.name} to ${leg.to.name}`;
   return (
@@ -234,13 +234,13 @@ function FlightLines({
           {FLIGHT_CHECKING}
         </p>
       )}
-      {!checking && text && (
+      {!checking && flights && text && (
         <>
           <p className="mt-0.5 font-semibold">
             <span aria-hidden="true">✈ </span>
             {text}
           </p>
-          <p className="text-[11px] leading-4 text-slate-600">{flightSourceNote(leg.date)}</p>
+          <p className="text-[11px] leading-4 text-slate-600">{flightSourceNote(flights, leg.date)}</p>
         </>
       )}
       {!checking && !text && flights?.status === "none" && (

@@ -15,6 +15,7 @@ describe("loadFlights", () => {
     api.mockResolvedValue(
       Response.json({
         status: "ok",
+        month: "2027-03",
         direct: { priceUsd: 31, durationMinutes: 90, extra: "x" },
         withStops: null,
         liveUrl: "https://tp.media/r?x",
@@ -27,6 +28,7 @@ describe("loadFlights", () => {
     expect(String(api.mock.calls[0][0])).toBe("/api/flights?from=agoda-1622&to=agoda-4001&date=2027-02-04&adults=2");
     expect(a).toEqual({
       status: "ok",
+      month: "2027-03",
       direct: { priceUsd: 31, durationMinutes: 90 },
       withStops: null,
       liveUrl: "https://tp.media/r?x",
@@ -47,8 +49,8 @@ describe("loadFlights", () => {
   });
 
   it("drops a link that isn't https", async () => {
-    api.mockResolvedValue(Response.json({ status: "none", liveUrl: "javascript:alert(1)" }));
-    expect((await loadFlights("a", "b", "2027-02-04", 2)).liveUrl).toBeNull();
+    api.mockResolvedValue(Response.json({ status: "none", month: "March", liveUrl: "javascript:alert(1)" }));
+    expect(await loadFlights("a", "b", "2027-02-04", 2)).toMatchObject({ liveUrl: null, month: null });
   });
 
   it("is unavailable on errors, and asks again next time", async () => {

@@ -321,6 +321,7 @@ describe("LegCardView on a flight leg", () => {
   const LIVE = "https://tp.media/r?campaign_id=100&marker=1&p=4114&sub_id=sfp-flight&trs=2&u=https%3A%2F%2Fwww.aviasales.com%2Fsearch%2FMNL0501ENI2";
   const preview = (p: Partial<FlightPreview>): FlightPreview => ({
     status: "ok",
+    month: "2027-01",
     direct: null,
     withStops: null,
     liveUrl: LIVE,
@@ -360,6 +361,16 @@ describe("LegCardView on a flight leg", () => {
     const html = view({ flights: preview({ withStops }) });
     expect(html).toContain("usually 1 stop via Ho Chi Minh City · about 4 h 10 min · from US$108");
     expect(html).toContain(SOURCE_NOTE);
+  });
+
+  it("labels prices from another month than the leg's", () => {
+    const withStops = { priceUsd: 110, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 350, longest: 350 } };
+    const html = view({ flights: preview({ month: "2027-03", withStops }) });
+    expect(html).toContain(
+      "usually 1 stop via Ho Chi Minh City · about 5 h 50 min · from US$110 · from recent searches in March 2027",
+    );
+    expect(html).toContain("No recent data for January 2027. Prices are from Aviasales, not live.");
+    expect(html).not.toContain(SOURCE_NOTE);
   });
 
   it("says so when there is no recent data, pointing to the live search only when there is one", () => {

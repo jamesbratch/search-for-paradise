@@ -6,6 +6,7 @@ import {
   DEFAULT_BACKOFF_MS,
   type FlightQuery,
   LINK_CACHE_MS,
+  nearbyMonths,
   PRICES_CACHE_MS,
   summarise,
   VIA_RETRY_MS,
@@ -64,11 +65,14 @@ function api({
   link = (): Response => links(),
   routes = () => graphql([]),
   byMarket,
+  anyMonth = {},
 }: {
   direct?: unknown[];
   any?: unknown[];
   link?: () => Response;
   routes?: () => Response;
+  /** What a search without a date finds, by market. */
+  anyMonth?: Record<string, unknown[]>;
   byMarket?: Record<string, { direct: unknown[]; any: unknown[] }>;
 } = {}) {
   return vi.fn<typeof fetch>(async (input) => {
@@ -76,6 +80,7 @@ function api({
     if (url.pathname === "/links/v1/create") return link();
     if (url.pathname === "/graphql/v1/query") return routes();
     const market = url.searchParams.get("market")!;
+    if (!url.searchParams.has("departure_at")) return prices(anyMonth[market] ?? []);
     const rows = byMarket?.[market] ?? { direct, any };
     return prices(url.searchParams.get("direct") === "true" ? rows.direct : rows.any);
   });
@@ -96,6 +101,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("flight preview wording", () => {
+  const DAY = "2027-02-06";
+
   it("formats flight times", () => {
     expect(formatFlightTime(50)).toBe("50 min");
     expect(formatFlightTime(60)).toBe("1 h");
@@ -103,25 +110,26 @@ describe("flight preview wording", () => {
   });
 
   it("writes only what the data says", () => {
-    const base = { status: "ok" as const, liveUrl: null, direct: null, withStops: null };
-    expect(flightPreviewText({ ...base, direct: { priceUsd: 31, durationMinutes: 75 } })).toBe(
+    const base = { status: "ok" as const, month: "2027-02", liveUrl: null, direct: null, withStops: null };
+    expect(flightPreviewText({ ...base, direct: { priceUsd: 31, durationMinutes: 75 } }, DAY)).toBe(
       "Direct flights found · about 1 h 15 min · from US$31",
     );
-    expect(flightPreviewText({ ...base, withStops: { priceUsd: 58, transfers: 1, via: null, totalMinutes: null } })).toBe(
+    expect(flightPreviewText({ ...base, withStops: { priceUsd: 58, transfers: 1, via: null, totalMinutes: null } }, DAY)).toBe(
       "No direct flights found in recent searches · usually 1 stop · from US$58",
     );
-    expect(flightPreviewText({ ...base, status: "none" })).toBeNull();
-    expect(flightPreviewText({ ...base, status: "unavailable" })).toBeNull();
+    expect(flightPreviewText({ ...base, status: "none" }, DAY)).toBeNull();
+    expect(flightPreviewText({ ...base, status: "unavailable" }, DAY)).toBeNull();
   });
 
   it("adds the change and the whole trip's time to connecting flights when known", () => {
     const text = (stops: object) =>
       flightPreviewText({
         status: "ok",
+        month: "2027-02",
         liveUrl: null,
         direct: null,
         withStops: { priceUsd: 108, transfers: 1, via: null, totalMinutes: null, ...stops },
-      });
+      }, DAY);
     const start = "No direct flights found in recent searches · usually";
     const via = ["Ho Chi Minh City"];
     expect(text({ via, totalMinutes: { shortest: 250, longest: 250 } })).toBe(
@@ -137,8 +145,13 @@ describe("flight preview wording", () => {
   });
 
   it("names the month the prices are for", () => {
-    expect(flightSourceNote("2027-02-06")).toBe("From recent searches in February 2027 on Aviasales, not live.");
-    expect(flightSourceNote("2027-12-31")).toContain("in December 2027");
+    const ok = { status: "ok" as const, liveUrl: null, direct: { priceUsd: 31, durationMinutes: 75 }, withStops: null };
+    expect(flightSourceNote({ ...ok, month: "2027-02" }, DAY)).toBe("From recent searches in February 2027 on Aviasales, not live.");
+    const near = { ...ok, month: "2027-03" };
+    expect(flightPreviewText(near, DAY)).toBe(
+      "Direct flights found · about 1 h 15 min · from US$31 · from recent searches in March 2027",
+    );
+    expect(flightSourceNote(near, DAY)).toBe("No recent data for February 2027. Prices are from Aviasales, not live.");
   });
 
   it("shows an airport it has no city for as its code", () => {
@@ -200,6 +213,7 @@ describe("createFlightService", () => {
     const preview = await getFlightPreview(QUERY);
     expect(preview).toEqual({
       status: "ok",
+      month: "2027-02",
       direct: { priceUsd: 31, durationMinutes: 90 },
       withStops: null,
       liveUrl: PARTNER,
@@ -273,7 +287,95 @@ describe("createFlightService", () => {
   it("is 'none' when neither market has tickets, and keeps the live search link", async () => {
     const fetchFn = api();
     const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
-    expect(await getFlightPreview(QUERY)).toEqual({ status: "none", direct: null, withStops: null, liveUrl: PARTNER });
+    expect(await getFlightPreview(QUERY)).toEqual({
+      status: "none",
+      month: null,
+      direct: null,
+      withStops: null,
+      liveUrl: PARTNER,
+    });
+  });
+
+  describe("when the leg's month has no tickets", () => {
+    const NOW = Date.parse("2026-12-25T00:00:00Z");
+    const on = (day: string, price: number, transfers = 1) =>
+      ticket(price, transfers, 130, { duration: 350, departure_at: `${day}T10:25:00+07:00` });
+    const undated = (fetchFn: ReturnType<typeof api>) =>
+      priceCalls(fetchFn).filter((c) => !urlOf(c).searchParams.has("departure_at"));
+    const lookUp = async (rows: unknown[], more: Parameters<typeof api>[0] = {}, now = NOW) => {
+      const fetchFn = api({ anyMonth: { ph: rows }, ...more });
+      const service = createFlightService({ env: ENV, fetchFn, now: () => now });
+      return { fetchFn, service, preview: await service.getFlightPreview(QUERY) };
+    };
+
+    it("goes up to 2 months either side, nearest first, the later one of a pair first", () => {
+      expect(nearbyMonths("2027-02")).toEqual(["2027-03", "2027-01", "2027-04", "2026-12"]);
+      expect(nearbyMonths("2026-12")).toEqual(["2027-01", "2026-11", "2027-02", "2026-10"]);
+    });
+
+    it("takes the first month with tickets and never mixes months", async () => {
+      const rows = [on("2026-12-29", 60), on("2027-01-06", 70), on("2027-03-04", 110), on("2027-04-02", 50)];
+      const cheapest = async (tickets: unknown[]) => {
+        const { month, withStops } = (await lookUp(tickets)).preview;
+        return [month, withStops?.priceUsd];
+      };
+      expect(await cheapest(rows)).toEqual(["2027-03", 110]); // March wins the tie with January
+      expect(await cheapest([rows[0], rows[1], rows[3]])).toEqual(["2027-01", 70]);
+      expect(await cheapest([rows[0], rows[3]])).toEqual(["2027-04", 50]);
+      expect(await cheapest([rows[0]])).toEqual(["2026-12", 60]);
+    });
+
+    it("is 'none' when only months further away, or already past, have tickets", async () => {
+      expect((await lookUp([on("2027-05-01", 50), on("2026-11-30", 50)])).preview).toMatchObject({ status: "none", month: null });
+      const later = Date.parse("2027-02-01T00:00:00Z");
+      expect((await lookUp([on("2027-01-20", 50)], {}, later)).preview.status).toBe("none");
+    });
+
+    it("finds a direct flight there, however many cheaper tickets have stops", async () => {
+      const rows = [...Array.from({ length: 40 }, (_, i) => on("2027-03-04", 20 + i)), on("2027-03-09", 200, 0)];
+      const { preview } = await lookUp(rows.map((r, i) => ({ ...r, flight_number: String(i) })));
+      expect(preview).toMatchObject({ month: "2027-03", direct: { priceUsd: 200 }, withStops: null });
+    });
+
+    it("asks where the flights change for that same month", async () => {
+      const { fetchFn, preview } = await lookUp([on("2027-03-04", 110)], { routes: () => graphql([changing("SGN")]) });
+      expect(preview.withStops).toEqual({
+        priceUsd: 110,
+        transfers: 1,
+        via: ["Ho Chi Minh City"],
+        totalMinutes: { shortest: 350, longest: 350 },
+      });
+      expect(String(routeCalls(fetchFn)[0][1]?.body)).toContain('depart_months:\\"2027-03-01\\"');
+    });
+
+    it("prefers a nearer month from the US market to a further one from the origin's", async () => {
+      const anyMonth = { ph: [on("2027-04-02", 50)], us: [on("2027-03-04", 110)] };
+      expect((await lookUp([], { anyMonth })).preview).toMatchObject({ month: "2027-03", withStops: { priceUsd: 110 } });
+    });
+
+    it("isn't asked when the leg's month has tickets, and is remembered for 12 hours", async () => {
+      expect(undated((await lookUp([on("2027-03-04", 110)], { any: [ticket(108, 1)] })).fetchFn)).toHaveLength(0);
+      const { fetchFn, service, preview } = await lookUp([on("2027-03-04", 110)]);
+      expect(await service.getFlightPreview({ ...QUERY, date: "2027-02-20" })).toMatchObject({ month: preview.month });
+      expect(undated(fetchFn)).toHaveLength(2); // non-stop and any stops, once
+      const nothing = await lookUp([]);
+      await nothing.service.getFlightPreview(QUERY);
+      expect(undated(nothing.fetchFn)).toHaveLength(4); // both markets, once
+    });
+
+    it("shows no data, and asks again next time, when only that search fails", async () => {
+      let fail = true;
+      const answer = api({ anyMonth: { ph: [on("2027-03-04", 110)] } });
+      const fetchFn = vi.fn<typeof fetch>(async (input, init) =>
+        fail && String(input).includes("prices_for_dates") && !String(input).includes("departure_at")
+          ? new Response("x", { status: 500 })
+          : answer(input, init),
+      );
+      const { getFlightPreview } = createFlightService({ env: ENV, fetchFn, now: () => NOW });
+      expect((await getFlightPreview(QUERY)).status).toBe("none");
+      fail = false;
+      expect(await getFlightPreview(QUERY)).toMatchObject({ status: "ok", month: "2027-03" });
+    });
   });
 
   describe("where connecting flights change", () => {
@@ -401,7 +503,13 @@ describe("createFlightService", () => {
   it("is unavailable, asking nothing, without a token", async () => {
     const fetchFn = api();
     const { getFlightPreview } = createFlightService({ env: {}, fetchFn });
-    expect(await getFlightPreview(QUERY)).toEqual({ status: "unavailable", direct: null, withStops: null, liveUrl: null });
+    expect(await getFlightPreview(QUERY)).toEqual({
+      status: "unavailable",
+      month: null,
+      direct: null,
+      withStops: null,
+      liveUrl: null,
+    });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 

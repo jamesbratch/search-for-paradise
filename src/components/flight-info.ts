@@ -29,6 +29,7 @@ function read(body: unknown): FlightPreview {
   const liveUrl = typeof b.liveUrl === "string" && b.liveUrl.startsWith("https://") ? b.liveUrl : null;
   return {
     status,
+    month: typeof b.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(b.month) ? b.month : null,
     direct: directPrice ? { priceUsd: directPrice, durationMinutes: number(direct?.durationMinutes) } : null,
     withStops:
       stopsPrice && typeof transfers === "number" && Number.isInteger(transfers) && transfers > 0

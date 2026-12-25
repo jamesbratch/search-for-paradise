@@ -52,6 +52,7 @@ describe("GET /api/flights", () => {
     expect(response.status).toBe(200);
     expect(json).toEqual({
       status: "ok",
+      month: "2099-02",
       direct: { priceUsd: 31, durationMinutes: 90 },
       withStops: null,
       liveUrl: PARTNER,
