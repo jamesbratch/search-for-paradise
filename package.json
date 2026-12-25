@@ -13,7 +13,7 @@
     "test": "vitest run",
     "dev:cloudflare": "vite dev --port 3001",
     "build:cloudflare": "vite build",
-    "deploy:cloudflare": "cf deploy --prebuilt",
+    "deploy:cloudflare": "cf deploy --prebuilt --force",
     "cf:setup": "node scripts/cf-setup.mjs",
     "build:place-hotels": "node scripts/build-place-hotels.mjs",
     "check:cloudflare": "node scripts/check-cloudflare.mjs",
