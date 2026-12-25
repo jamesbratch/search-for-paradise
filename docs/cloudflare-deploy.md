@@ -44,6 +44,10 @@ The site answers "Preview not configured" (503) until the password is added.
 The Worker > **Settings > Variables and Secrets > Add**, type **Secret** each time. Not the similar
 list under **Build**: the site can't read that one. Deploys keep them.
 
+Only secrets are kept: a deploy replaces every other setting changed in the dashboard with
+`cloudflare.config.ts` (`--force` in `deploy:cloudflare`; without it, `cf` stops a deploy after any
+dashboard edit, even a new secret).
+
 | Name | Without it |
 | --- | --- |
 | `PREVIEW_PASSWORD` | Everything answers 503. Use a long random one |
