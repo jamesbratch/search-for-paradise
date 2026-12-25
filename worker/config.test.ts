@@ -1,18 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import config, { KEYS, OPTIONAL_SETTINGS } from "../cloudflare.config.ts";
+import { MAX_FAILED_LOGINS } from "../src/lib/preview-lock.ts";
+import config, { KEYS, OPTIONAL_SETTINGS, PASSWORD } from "../cloudflare.config.ts";
 
-const envFor = (mode: string) => {
-  const { worker } = config({ isPreview: false, mode }) as { worker: { env: Record<string, { type: string }> } };
-  return worker.env;
-};
+const workerFor = (mode: string) =>
+  (config({ isPreview: false, mode }) as { worker: { env: Record<string, { type: string }> } & Record<string, unknown> }).worker;
+const envFor = (mode: string) => workerFor(mode).env;
 
 describe("cloudflare.config.ts", () => {
   it("knows every server key and setting in .env.example", () => {
     const names = [...readFileSync(".env.example", "utf8").matchAll(/^([A-Z0-9_]+)=/gm)]
       .map(([, name]) => name)
       .filter((name) => !name.startsWith("NEXT_PUBLIC_"));
-    expect([...KEYS, ...OPTIONAL_SETTINGS].sort()).toEqual(names.sort());
+    expect([...KEYS, ...OPTIONAL_SETTINGS, PASSWORD].sort()).toEqual(names.sort());
   });
 
   it("declares every key for dev:cloudflare: an undeclared one never reaches the Worker", () => {
@@ -21,6 +21,18 @@ describe("cloudflare.config.ts", () => {
   });
 
   it("holds no keys in a build", () => {
-    for (const key of [...KEYS, ...OPTIONAL_SETTINGS]) expect(envFor("production")).not.toHaveProperty(key);
+    for (const key of [...KEYS, ...OPTIONAL_SETTINGS, PASSWORD]) expect(envFor("production")).not.toHaveProperty(key);
+    const values = Object.values(envFor("production")).map((binding) => binding.type);
+    expect(values.filter((type) => type === "secret" || type === "text")).toEqual([]);
+  });
+
+  it("limits wrong passwords as the lock does", () => {
+    expect(envFor("production").LIMIT_LOGIN).toMatchObject({ simple: { limit: MAX_FAILED_LOGINS, period: 60 } });
+  });
+
+  it("sends every request through the password, at one address only", () => {
+    const worker = workerFor("production");
+    expect(worker.assets).toMatchObject({ runWorkerFirst: true });
+    expect(worker).toMatchObject({ workersDev: true, previewUrls: false });
   });
 });
