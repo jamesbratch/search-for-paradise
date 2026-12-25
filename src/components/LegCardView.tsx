@@ -5,11 +5,11 @@ import {
   FLIGHT_CHECKING,
   FLIGHT_NO_DATA,
   FLIGHT_NO_DATA_SEARCH,
-  FLIGHT_SOURCE_NOTE,
   FLIGHT_UNAVAILABLE,
   FLIGHT_UNAVAILABLE_SEARCH,
   type FlightPreview,
   flightPreviewText,
+  flightSourceNote,
 } from "@/lib/flights/preview";
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
 import { flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
@@ -240,7 +240,7 @@ function FlightLines({
             <span aria-hidden="true">✈ </span>
             {text}
           </p>
-          <p className="text-[11px] leading-4 text-slate-600">{FLIGHT_SOURCE_NOTE}</p>
+          <p className="text-[11px] leading-4 text-slate-600">{flightSourceNote(leg.date)}</p>
         </>
       )}
       {!checking && !text && flights?.status === "none" && (

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aviasalesSearchCode, aviasalesSearchUrl, flightPreviewText, formatFlightTime } from "./preview";
+import { flightCity } from "./cities";
+import { aviasalesSearchCode, aviasalesSearchUrl, flightPreviewText, flightSourceNote, formatFlightTime } from "./preview";
 import {
   createFlightService,
   DEFAULT_BACKOFF_MS,
@@ -7,6 +8,7 @@ import {
   LINK_CACHE_MS,
   PRICES_CACHE_MS,
   summarise,
+  VIA_RETRY_MS,
 } from "./service";
 
 // The Travelpayouts APIs are always mocked: no test sends a real request.
@@ -46,21 +48,33 @@ const links = (partner_url = PARTNER, code = "success") =>
     status: 200,
   });
 
+/** A GraphQL ticket that changes at these airports ("SGN", or "BKK>DMK" for a change of airport). */
+const changing = (...at: string[]) => ({
+  origin_airport_iata: "MNL",
+  destination_airport_iata: "CEB",
+  number_of_changes: at.length,
+  segments: [{ transfers: at.map((a) => ({ at: a.split(">")[0], to: a.split(">").at(-1) })) }],
+});
+const graphql = (rows: unknown[]) => Response.json({ data: { prices_one_way: rows } });
+
 /** Answers by endpoint and the "direct" parameter. */
 function api({
   direct = [] as unknown[],
   any = [] as unknown[],
   link = (): Response => links(),
+  routes = () => graphql([]),
   byMarket,
 }: {
   direct?: unknown[];
   any?: unknown[];
   link?: () => Response;
+  routes?: () => Response;
   byMarket?: Record<string, { direct: unknown[]; any: unknown[] }>;
 } = {}) {
   return vi.fn<typeof fetch>(async (input) => {
     const url = new URL(String(input));
     if (url.pathname === "/links/v1/create") return link();
+    if (url.pathname === "/graphql/v1/query") return routes();
     const market = url.searchParams.get("market")!;
     const rows = byMarket?.[market] ?? { direct, any };
     return prices(url.searchParams.get("direct") === "true" ? rows.direct : rows.any);
@@ -70,6 +84,8 @@ function api({
 const urlOf = (call: Parameters<typeof fetch>) => new URL(String(call[0]));
 const priceCalls = (fetchFn: ReturnType<typeof api>) =>
   fetchFn.mock.calls.filter((c) => urlOf(c).pathname.endsWith("prices_for_dates"));
+const routeCalls = (fetchFn: ReturnType<typeof api>) =>
+  fetchFn.mock.calls.filter((c) => urlOf(c).pathname === "/graphql/v1/query");
 const linkCalls = (fetchFn: ReturnType<typeof api>) =>
   fetchFn.mock.calls.filter((c) => urlOf(c).pathname === "/links/v1/create");
 
@@ -91,11 +107,42 @@ describe("flight preview wording", () => {
     expect(flightPreviewText({ ...base, direct: { priceUsd: 31, durationMinutes: 75 } })).toBe(
       "Direct flights found · about 1 h 15 min · from US$31",
     );
-    expect(flightPreviewText({ ...base, withStops: { priceUsd: 58, transfers: 1 } })).toBe(
+    expect(flightPreviewText({ ...base, withStops: { priceUsd: 58, transfers: 1, via: null, totalMinutes: null } })).toBe(
       "No direct flights found in recent searches · usually 1 stop · from US$58",
     );
     expect(flightPreviewText({ ...base, status: "none" })).toBeNull();
     expect(flightPreviewText({ ...base, status: "unavailable" })).toBeNull();
+  });
+
+  it("adds the change and the whole trip's time to connecting flights when known", () => {
+    const text = (stops: object) =>
+      flightPreviewText({
+        status: "ok",
+        liveUrl: null,
+        direct: null,
+        withStops: { priceUsd: 108, transfers: 1, via: null, totalMinutes: null, ...stops },
+      });
+    const start = "No direct flights found in recent searches · usually";
+    const via = ["Ho Chi Minh City"];
+    expect(text({ via, totalMinutes: { shortest: 250, longest: 250 } })).toBe(
+      `${start} 1 stop via Ho Chi Minh City · about 4 h 10 min · from US$108`,
+    );
+    expect(text({ via })).toBe(`${start} 1 stop via Ho Chi Minh City · from US$108`);
+    expect(text({ totalMinutes: { shortest: 240, longest: 260 } })).toBe(`${start} 1 stop · about 4 h 10 min · from US$108`);
+    // Far apart: both ends, never one figure that hides the overnight wait.
+    expect(text({ via, totalMinutes: { shortest: 190, longest: 790 } })).toBe(
+      `${start} 1 stop via Ho Chi Minh City · 3 h 10 min to 13 h 10 min · from US$108`,
+    );
+    expect(text({ transfers: 2, via: ["Iloilo", "Singapore"] })).toBe(`${start} 2 stops via Iloilo and Singapore · from US$108`);
+  });
+
+  it("names the month the prices are for", () => {
+    expect(flightSourceNote("2027-02-06")).toBe("From recent searches in February 2027 on Aviasales, not live.");
+    expect(flightSourceNote("2027-12-31")).toContain("in December 2027");
+  });
+
+  it("shows an airport it has no city for as its code", () => {
+    expect([flightCity("SGN"), flightCity("DMK"), flightCity("XYZ")]).toEqual(["Ho Chi Minh City", "Bangkok (DMK)", "XYZ"]);
   });
 
   it("builds Aviasales' search code: origin, DDMM, destination, adults", () => {
@@ -117,8 +164,24 @@ describe("summarise", () => {
     expect(summarise([ticket(80, 2), ticket(60, 1), ticket(70, 1)] as never)).toEqual({
       status: "ok",
       direct: null,
-      withStops: { priceUsd: 60, transfers: 1 },
+      withStops: { priceUsd: 60, transfers: 1, via: null, totalMinutes: null },
     });
+  });
+
+  it("gives the whole trip's time, of the tickets with the usual number of stops only", () => {
+    const tickets = [ticket(80, 2, 300, { duration: 2000 }), ticket(60, 1, 125, { duration: 650 }), ticket(70, 1, 130, { duration: 190 })];
+    expect(summarise(tickets as never).withStops?.totalMinutes).toEqual({ shortest: 190, longest: 650 });
+    // Not longer than the time in the air: not the whole trip.
+    expect(summarise([ticket(60, 1, 125, { duration: 125 })] as never).withStops?.totalMinutes).toBeNull();
+    expect(summarise([ticket(60, 1, 125, { duration: undefined })] as never).withStops?.totalMinutes).toBeNull();
+  });
+
+  it("names the change only when most of those tickets share it", () => {
+    const via = (...changes: (string[] | null)[]) => summarise([ticket(60, 1)] as never, changes).withStops?.via;
+    expect(via(["SGN"], ["SGN"], ["HAN"], ["HAN", "DAD"], null)).toEqual(["Ho Chi Minh City"]);
+    expect(via(["SGN"], ["HAN"])).toBeNull();
+    expect(via(null)).toBeNull();
+    expect(via()).toBeNull();
   });
 
   it("has no time when the API gives none", () => {
@@ -176,7 +239,7 @@ describe("createFlightService", () => {
   it("only counts tickets between the two airports asked for", async () => {
     const fetchFn = api({ any: [ticket(20, 0, 90, { origin_airport: "CRK" }), ticket(60, 1, 200)] });
     const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
-    expect((await getFlightPreview(QUERY)).withStops).toEqual({ priceUsd: 60, transfers: 1 });
+    expect((await getFlightPreview(QUERY)).withStops).toMatchObject({ priceUsd: 60, transfers: 1 });
   });
 
   it("caches prices per route and month for 12 hours", async () => {
@@ -203,7 +266,7 @@ describe("createFlightService", () => {
   it("tries the US market when the origin's market has nothing", async () => {
     const fetchFn = api({ byMarket: { ph: { direct: [], any: [] }, us: { direct: [], any: [ticket(70, 1)] } } });
     const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
-    expect((await getFlightPreview(QUERY)).withStops).toEqual({ priceUsd: 70, transfers: 1 });
+    expect((await getFlightPreview(QUERY)).withStops).toMatchObject({ priceUsd: 70, transfers: 1 });
     expect(priceCalls(fetchFn).map((c) => urlOf(c).searchParams.get("market"))).toEqual(["ph", "ph", "us", "us"]);
   });
 
@@ -211,6 +274,69 @@ describe("createFlightService", () => {
     const fetchFn = api();
     const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
     expect(await getFlightPreview(QUERY)).toEqual({ status: "none", direct: null, withStops: null, liveUrl: PARTNER });
+  });
+
+  describe("where connecting flights change", () => {
+    const stops = [ticket(108, 1, 125, { duration: 250 })];
+
+    it("asks once per route and month, with the token in a header only", async () => {
+      let time = 0;
+      const fetchFn = api({ any: stops, routes: () => graphql([changing("SGN"), changing("SGN")]) });
+      const { getFlightPreview } = createFlightService({ env: ENV, fetchFn, now: () => time });
+      const [a, b] = await Promise.all([getFlightPreview(QUERY), getFlightPreview(QUERY)]);
+      expect(a.withStops).toEqual({
+        priceUsd: 108,
+        transfers: 1,
+        via: ["Ho Chi Minh City"],
+        totalMinutes: { shortest: 250, longest: 250 },
+      });
+      expect(b).toEqual(a);
+      await getFlightPreview({ ...QUERY, date: "2027-02-20" });
+      const [call, ...more] = routeCalls(fetchFn);
+      expect(more).toHaveLength(0);
+      expect(String(call[0])).toBe("https://api.travelpayouts.com/graphql/v1/query");
+      expect(new Headers(call[1]?.headers).get("X-Access-Token")).toBe(TOKEN);
+      expect(String(call[1]?.body)).not.toContain(TOKEN);
+      expect(JSON.parse(String(call[1]?.body)).query).toContain('origin:"MNL",destination:"CEB",depart_months:"2027-02-01"');
+      time += PRICES_CACHE_MS + 1;
+      await getFlightPreview(QUERY);
+      expect(routeCalls(fetchFn)).toHaveLength(2);
+    });
+
+    it("doesn't ask when a direct flight or nothing was found", async () => {
+      for (const found of [{ direct: [ticket(31, 0)], any: stops }, {}]) {
+        const fetchFn = api(found);
+        await createFlightService({ env: ENV, fetchFn }).getFlightPreview(QUERY);
+        expect(routeCalls(fetchFn)).toHaveLength(0);
+      }
+    });
+
+    it("names no city for a change of airport, or for other airports' tickets", async () => {
+      for (const row of [changing("BKK>DMK"), { ...changing("SGN"), origin_airport_iata: "CRK" }, { ...changing("SGN"), number_of_changes: 2 }]) {
+        const fetchFn = api({ any: stops, routes: () => graphql([row]) });
+        const { withStops } = await createFlightService({ env: ENV, fetchFn }).getFlightPreview(QUERY);
+        expect(withStops).toMatchObject({ priceUsd: 108, via: null });
+      }
+    });
+
+    it("still shows the price and time when that request fails, and asks again after an hour", async () => {
+      for (const bad of [() => new Response("x", { status: 500 }), () => Response.json({ errors: [{}] }), () => new Response("not json")]) {
+        let time = 0;
+        let fail = true;
+        const fetchFn = api({ any: stops, routes: () => (fail ? bad() : graphql([changing("SGN")])) });
+        const { getFlightPreview } = createFlightService({ env: ENV, fetchFn, now: () => time });
+        expect(await getFlightPreview(QUERY)).toMatchObject({
+          status: "ok",
+          withStops: { priceUsd: 108, via: null, totalMinutes: { shortest: 250, longest: 250 } },
+        });
+        fail = false;
+        await getFlightPreview(QUERY);
+        expect(routeCalls(fetchFn)).toHaveLength(1);
+        time += VIA_RETRY_MS + 1;
+        expect((await getFlightPreview(QUERY)).withStops?.via).toEqual(["Ho Chi Minh City"]);
+      }
+      for (const call of warn.mock.calls) expect(JSON.stringify(call)).not.toContain(TOKEN);
+    });
   });
 
   it("stops at its own daily cap", async () => {
