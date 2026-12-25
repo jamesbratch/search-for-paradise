@@ -14,6 +14,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { customDomainsArgs, managedDomainArgs, publicAddressProblem } from "./bucket-privacy.mjs";
 
 const BUCKET = "search-for-paradise-hotels";
 const LIST = ".cloudflare/hotels/list.json";
@@ -87,11 +88,11 @@ if (!LOCAL) {
   // Agoda's licence: the hotel files must never have a public address.
   console.log("4. Checking that the bucket is private");
   const [managed, custom] = await Promise.all([
-    cf("r2", "buckets", "domains", "managed", "get", BUCKET),
-    cf("r2", "buckets", "domains", "custom", "list", BUCKET),
+    cf(...managedDomainArgs(BUCKET)),
+    cf(...customDomainsArgs(BUCKET)),
   ]).catch((error) => stop(`can't tell whether the bucket is private, so nothing was uploaded\n${error.message}`));
-  if (managed?.enabled !== false) stop("the bucket's public r2.dev address is on. Turn it off in the dashboard, then run this again.");
-  if (rows(custom, "domains").length) stop("the bucket has a custom domain. Remove it in the dashboard, then run this again.");
+  const problem = publicAddressProblem(managed, custom);
+  if (problem) stop(problem);
   console.log("   Private");
 }
 
