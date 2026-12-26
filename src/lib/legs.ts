@@ -86,6 +86,12 @@ export const shortAirportName = (name: string) =>
 export const flightAirportsText = (from: Airport, to: Airport) =>
   `Nearest airports: ${shortAirportName(from.name)} (${from.iata}) and ${shortAirportName(to.name)} (${to.iata})`;
 
+/** For a pair of airports that recent searches found non-stop tickets between. Never a time or a price. */
+export function directFlightText(from: { iata: string; name: string }, to: { iata: string; name: string; onward?: "road" | "sea" }): string {
+  const then = to.onward && (to.onward === "road" ? ", then a long road trip" : ", then on by boat");
+  return `Direct flights found: ${shortAirportName(from.name)} (${from.iata}) to ${shortAirportName(to.name)} (${to.iata})${then ?? ""}`;
+}
+
 /** One line on how to get there, from the same facts as the leg card, for a place not yet in the trip. */
 export function legHint(leg: Leg): string {
   if (isFlightLeg(leg)) return LEG_GUIDE_TEXT.flight;

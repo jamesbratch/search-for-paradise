@@ -308,6 +308,24 @@ describe("createFlightService", () => {
     expect(priceCalls(fetchFn)).toHaveLength(2);
   });
 
+  it("lists the airports direct flights were found to, once a day, and null when it can't be asked", async () => {
+    let ok = true;
+    const fetchFn = vi.fn(async (url: URL | RequestInfo) => {
+      if (!ok) return new Response("", { status: 500 });
+      const q = new URL(String(url)).searchParams;
+      expect([q.get("origin"), q.get("destination"), q.get("direct"), q.get("unique")]).toEqual([q.get("origin"), null, "true", "true"]);
+      const to = q.get("market") === "ph" ? ["CEB", "MNL"] : ["CEB", "CRK"];
+      return Response.json({ success: true, data: [...to.map((d) => ({ origin_airport: "IAO", destination_airport: d, price: 40, transfers: 0 })), { origin_airport: "IAO", destination_airport: "SIN", price: 90, transfers: 1 }] });
+    });
+    const { getDirectAirports } = createFlightService({ env: ENV, fetchFn: fetchFn as typeof fetch });
+    const end = (iata: string) => ({ code: iata, airports: [{ iata, name: iata }] });
+    expect(await getDirectAirports(end("IAO"), "ph")).toEqual(["CEB", "MNL", "CRK"]);
+    await getDirectAirports(end("IAO"), "ph");
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    ok = false;
+    expect(await getDirectAirports(end("DGT"), "ph")).toBeNull();
+  });
+
   it("tries the US market when the origin's market has nothing", async () => {
     const fetchFn = api({ byMarket: { ph: { direct: [], any: [] }, us: { direct: [], any: [ticket(70, 1)] } } });
     const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });

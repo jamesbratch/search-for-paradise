@@ -42,6 +42,8 @@ const MONTH_LIMIT = 30;
 const ANY_MONTH_LIMIT = 1000;
 /** Whether an airport has any flight data at all changes rarely. */
 export const SILENT_CACHE_MS = 7 * 24 * HOUR_MS;
+/** Where an airport has direct flights to. */
+export const DIRECT_CACHE_MS = 24 * HOUR_MS;
 /** Pairs tried for a place whose airports are all far: enough to get from Sagada to Manila's. */
 export const MAX_FAR_PAIRS = 10;
 /** The market asked when the origin's own market has nothing (prices are kept per market). */
@@ -209,7 +211,7 @@ export function createFlightService({
   fetchFn?: typeof fetch;
   dailyCalls?: number;
   now?: () => number;
-  /** `month2:`, `via2:`, `silent:` and `link:` answers, today's call count, and `pause:` after a 429. */
+  /** `month2:`, `via2:`, `silent:`, `direct:` and `link:` answers, today's call count, and `pause:` after a 429. */
   store?: Store;
 } = {}) {
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
@@ -563,5 +565,36 @@ export function createFlightService({
     };
   }
 
-  return { getFlightPreview };
+  /**
+   * The airports that recent searches found non-stop tickets to, from an airport (or a
+   * city's airports), in any month. Null when it couldn't be asked: never "none".
+   */
+  async function getDirectAirports(from: FlightEnd, market: string): Promise<string[] | null> {
+    const token = env.TRAVELPAYOUTS_TOKEN;
+    if (!token) return null;
+    const key = `direct:${from.airports.map((a) => a.iata).toSorted().join("+")}`;
+    const cached = store.get<string[]>(key, now());
+    if (cached) return cached;
+    const answers = await Promise.all(
+      [...new Set([market, FALLBACK_MARKET])].map((m) =>
+        // "unique": the cheapest ticket to each destination, not a thousand to one.
+        askPrices(token, { origin: from.code, direct: "true", unique: "true", market: m, limit: String(ANY_MONTH_LIMIT) }),
+      ),
+    );
+    const tickets = answers.flatMap((a) => ("tickets" in a ? a.tickets : []));
+    const found = [
+      ...new Set(
+        tickets
+          .filter((t) => t.transfers === 0 && from.airports.some((a) => a.iata === t.origin_airport))
+          .map((t) => t.destination_airport),
+      ),
+    ];
+    const failed = answers.some((a) => "error" in a);
+    if (failed && !found.length) return null;
+    // Half an answer is used but not remembered.
+    if (!failed) store.set(key, found, now() + DIRECT_CACHE_MS);
+    return found;
+  }
+
+  return { getFlightPreview, getDirectAirports };
 }

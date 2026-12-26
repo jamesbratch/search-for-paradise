@@ -11,7 +11,7 @@ vi.mock("@/lib/ai", async (original) => ({
 const TEXT = "I'd like to go to Siargao Island, can you suggest other places I can go";
 const NEAR = { anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [] };
 const WORDS = { mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] };
-const IDEAS = { ideas: [{ placeId: "agoda-105961", reason: "Volcanoes and waterfalls." }, { placeId: "phuket", reason: "Beaches." }] };
+const IDEAS = { ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "phuket", reason: "Beaches." }] };
 
 let POST: typeof import("./route").POST;
 let AiError: typeof import("@/lib/ai").AiError;
@@ -31,6 +31,8 @@ beforeEach(async () => {
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   askForJson.mockResolvedValue(WORDS);
+  // Never the real flight API.
+  vi.stubEnv("TRAVELPAYOUTS_TOKEN", "");
   vi.resetModules();
   ({ POST } = await import("./route"));
   // The same copy as the route's, after the reset.
@@ -53,7 +55,7 @@ describe("POST /api/ideas", () => {
     expect(status).toBe(200);
     const ids = json.ideas.map((i: { place: { id: string } }) => i.place.id);
     expect(ids).toHaveLength(4);
-    expect(ids).toContain("agoda-105961");
+    expect(ids).toContain("area-anda");
     expect(ids).not.toContain("phuket");
   });
 

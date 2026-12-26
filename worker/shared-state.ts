@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import learnedNames from "../data/12go-names-learned.json";
 import { getAiProvider } from "../src/lib/ai";
+import type { FlightEnd } from "../src/lib/flights/airports";
 import { createFlightService, type FlightQuery } from "../src/lib/flights/service";
 import { getPlace, placeEntries } from "../src/lib/place-index";
 import { roadLegs } from "../src/lib/roads/legs";
@@ -13,7 +14,7 @@ import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learn
 import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
 import { type AdminView, createTwelveGo } from "../src/lib/timetable/twelve-go";
-import { transportFor } from "../src/lib/transport";
+import { airportsWithin, flightEndsFor, transportFor } from "../src/lib/transport";
 import { createSqlStore } from "./sql-store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,9 +84,16 @@ export class SharedState extends DurableObject<Env> {
     return this.go.adminExport(view);
   }
 
+  private get flightService() {
+    return (this.flights ??= createFlightService({ env: this.settings, store: this.store }));
+  }
+
   async flightPreview(query: FlightQuery) {
-    this.flights ??= createFlightService({ env: this.settings, store: this.store });
-    return this.flights.getFlightPreview(query);
+    return this.flightService.getFlightPreview(query);
+  }
+
+  async directAirports(from: FlightEnd, market: string) {
+    return this.flightService.getDirectAirports(from, market);
   }
 
   private get roadService() {
@@ -117,7 +125,17 @@ export class SharedState extends DurableObject<Env> {
   }
 
   private get ideaService() {
-    return (this.tripIdeas ??= createIdeasService({ ...this.ai, transportOf: transportFor }));
+    return (this.tripIdeas ??= createIdeasService({
+      ...this.ai,
+      data: {
+        transportOf: transportFor,
+        flightEndsOf: flightEndsFor,
+        airportsOf: airportsWithin,
+        // Asked in the "flights" object, which keeps the answers and the daily cap.
+        directAirports: async (from, market) =>
+          (this.env.SHARED as unknown as DurableObjectNamespace<SharedState>).getByName("flights").directAirports(from, market),
+      },
+    }));
   }
 
   async understand(text: string, visitor: string) {

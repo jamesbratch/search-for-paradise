@@ -7,7 +7,7 @@ import rawFar from "../data/far-airports.json";
 import rawLand from "../data/landmasses.json";
 import rawOthers from "../data/other-airports.json";
 import rawAirports from "../data/place-airports.json";
-import { type FlightEnd, flightEnds } from "./flights/airports";
+import { type Far, type FlightAirport, type FlightEnd, flightEnds } from "./flights/airports";
 import { crossesWater } from "./islands";
 import { AIRPORT_TOWN_KM, NO_TRANSPORT, type PlaceTransport } from "./legs";
 import { getPlace } from "./place-index";
@@ -52,6 +52,25 @@ export function flightEndsFor(placeId: string): FlightEnd[] {
       far: !cutOff && land.airports[a.iata] === land.places[placeId] ? "road" : "sea",
     })),
   );
+}
+
+/** An airport for a place, and what is left from there: a boat, or over 80 km of road. */
+export type AirportNear = FlightAirport & { onward?: Far };
+
+/** Every airport within `maxKm` of a place, its own first; of others, none with a boat after it when it has its own. */
+export function airportsWithin(placeId: string, maxKm: number): AirportNear[] {
+  const own = airports[placeId];
+  const cutOff = crossesWater({ id: placeId }, { id: "" });
+  // Not every airport's land is known: then only a place cut off from everywhere needs a boat.
+  // Railay is on the mainland and still cut off; Koh Samui is an island with its own airport.
+  const onLand = (iata: string) => {
+    const airportLand = land.airports[iata];
+    return airportLand === undefined || airportLand === "mainland" ? !cutOff && (!airportLand || airportLand === land.places[placeId]) : airportLand === land.places[placeId];
+  };
+  const near = own ? [own, ...(otherAirports[placeId] ?? [])] : (farAirports[placeId] ?? []);
+  return near
+    .filter((a) => a.distanceKm <= maxKm && (!own || a === own || onLand(a.iata)))
+    .map(({ iata, name }) => ({ iata, name, ...(!onLand(iata) ? { onward: "sea" as const } : !own && { onward: "road" as const }) }));
 }
 
 const majorHubs = new Set(MAJOR_HUBS);

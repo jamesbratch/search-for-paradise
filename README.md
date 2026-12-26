@@ -510,7 +510,13 @@ each (`src/lib/suggest/understand.ts` and `ideas.ts`):
    length, month and interests, shown as chips to correct. The words are sent as quoted
    data, and the reply is checked: a place counts only if it is named in the text and is
    ours; one that fits several places is asked about; others are "Not covered yet".
-2. Those chips, as our own ids and choices, return 4 to 6 places near the named ones. The
+   Well-known places elsewhere (`far-places.ts`) are listed even when the AI skips them.
+2. Those chips, as our own ids and choices, return 4 to 6 places for the named ones:
+   traveller places near them (under 250 km by road or boat) or with direct flights from
+   their airport (up to 1,000 km, same country), at least one of each where we have both.
+   Other places only make up the four. Direct flights are those recent Aviasales searches
+   found, in any month (one search per airport and market, kept 24 hours, within the
+   flight cards' daily cap); without that data no flight is claimed. The
    words never reach this prompt. The AI picks from at most 24 of our places and gives
    a reason each; other ids are rejected, and reasons with prices, times, distances or
    availability are dropped. Distances and how to get there come from our own data.

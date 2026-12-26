@@ -4,11 +4,13 @@
 
 import { z } from "zod";
 import { AiError, type AiProvider, type AiRequest } from "../ai";
-import { buildLeg, isFlightLeg, type Leg, legHint, type PlaceTransport } from "../legs";
+import type { Far, FlightAirport, FlightEnd } from "../flights/airports";
+import { distanceKm } from "../geo";
+import { buildLeg, directFlightText, legHint, type PlaceTransport, SHORT_LEG_KM } from "../legs";
 import { getPlace } from "../place-index";
 import type { SearchEntry } from "../place-search";
 import { createMemoryStore, type Store } from "../store";
-import { nearestPlaces } from "../suggest-places";
+import { NEARBY_KM, nearestPlaces, TRAVELLER_PLACE_IDS } from "../suggest-places";
 import type { Place } from "../types";
 import { buildCandidates } from "./candidates";
 import { countryName } from "./countries";
@@ -20,6 +22,7 @@ import { buildUnderstandPrompt, createPlaceFinder, readUnderstanding } from "./u
 import { clip, hasPriceOrDuration } from "./validate";
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
+const INCOMPLETE_CACHE_MS = 10 * 60 * 1000;
 export const MAX_IDEA_CANDIDATES = 24;
 export const REASON_LIMIT = 110;
 
@@ -28,37 +31,118 @@ export type UnderstandResult = { ok: true; generatedBy: string; understood: Unde
 export type IdeasResult = { ok: true; generatedBy: string; ideas: Idea[] } | Failure;
 
 export type IdeaCandidate = { place: Place; from: Idea["from"] };
-type TransportOf = (placeId: string) => PlaceTransport;
+/** Airports with direct flights from an anchor's airport, in recent searches: our own flight data. */
+export type DirectFlights = { from: FlightAirport; to: ReadonlySet<string> };
+export type IdeaData = {
+  transportOf: (placeId: string) => PlaceTransport;
+  /** Where to search flights for a place, best first. */
+  flightEndsOf: (placeId: string) => FlightEnd[];
+  airportsOf: (placeId: string, maxKm: number) => (FlightAirport & { onward?: Far })[];
+  /** Null when it couldn't be asked. */
+  directAirports: (from: FlightEnd, market: string) => Promise<string[] | null>;
+};
 
-/** Both ends on 12Go, or a road or flights between them: easier to reach than its distance says. */
-const isLinked = (leg: Leg) => (leg.slugs.from !== null && leg.slugs.to !== null) || leg.byLand || isFlightLeg(leg);
+/** How far a direct flight makes a place worth adding. */
+export const FLIGHT_KM = 1000;
+/** What a boat or a long road after the flight counts for, when choosing. */
+const ONWARD_KM = 150;
+/** One big airport shouldn't fill the list with its own surroundings. */
+const PER_AIRPORT = 4;
+
+/** The direct flights from each anchor's own airport; `complete` false when some couldn't be asked. */
+export async function directFlightsFor(anchors: Place[], data: IdeaData) {
+  const flights = new Map<string, DirectFlights>();
+  let complete = true;
+  await Promise.all(
+    anchors.map(async ({ id, countryCode }) => {
+      // The next airport only when the first has no direct flights in the data.
+      for (const end of data.flightEndsOf(id).filter((e) => !e.far).slice(0, 2)) {
+        const to = await data.directAirports(end, countryCode.toLowerCase()).catch(() => null);
+        if (!to) complete = false;
+        if (!to?.length) continue;
+        flights.set(id, { from: end.airports[0], to: new Set(to) });
+        return;
+      }
+    }),
+  );
+  return { flights, complete };
+}
 
 /**
- * The places the AI may choose from, best first. Near the named places: by distance, with
- * a place we know no link to, or outside the traveller list, counted as half as far again.
- * With only a country, the country flow's own order.
+ * The places the AI may choose from, best first: those near the named places by road or
+ * boat, then those with direct flights from them. Traveller places only, unless fewer
+ * than four fit; then the nearest others make up the four, and after those, traveller
+ * places further away. With only a country, the country flow's own order.
  */
-export function ideaCandidates(entries: SearchEntry[], request: IdeasRequest, transportOf: TransportOf): IdeaCandidate[] {
+export function ideaCandidates(
+  entries: SearchEntry[],
+  request: IdeasRequest,
+  data: Pick<IdeaData, "transportOf" | "airportsOf">,
+  flights: ReadonlyMap<string, DirectFlights> = new Map(),
+): IdeaCandidate[] {
   const anchors = request.anchorIds.map((id) => getPlace(id)!);
   if (!anchors.length) {
-    return buildCandidates(request.countryCode!, entries)
-      .slice(0, MAX_IDEA_CANDIDATES)
-      .map(({ id }) => ({ place: getPlace(id)!, from: null }));
+    const all = buildCandidates(request.countryCode!, entries).map(({ id }) => ({ place: getPlace(id)!, from: null }));
+    const travellers = all.filter((c) => TRAVELLER_PLACE_IDS.has(c.place.id));
+    const others = all.filter((c) => !TRAVELLER_PLACE_IDS.has(c.place.id));
+    return [...travellers, ...others.slice(0, Math.max(0, MIN_IDEAS - travellers.length))].slice(0, MAX_IDEA_CANDIDATES);
   }
-  return nearestPlaces(entries, anchors, { countryCode: request.countryCode ?? undefined })
-    .map(({ place, km, nearest, traveller }) => {
-      // The date only goes into links, and none is made here.
-      const leg = buildLeg({ from: nearest, to: place, fromTransport: transportOf(nearest.id), toTransport: transportOf(place.id), date: "" });
-      return {
-        place,
-        from: { name: nearest.name, km, how: legHint(leg) },
-        rank: km * (isLinked(leg) ? 1 : 1.5) * (traveller ? 1 : 1.5),
-      };
-    })
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, MAX_IDEA_CANDIDATES)
+
+  const { transportOf, airportsOf } = data;
+  const found = nearestPlaces(entries, anchors, { countryCode: request.countryCode ?? undefined }).map(({ place, km, nearest, traveller }) => {
+    // The date only goes into links, and none is made here.
+    const leg = buildLeg({ from: nearest, to: place, fromTransport: transportOf(nearest.id), toTransport: transportOf(place.id), date: "" });
+    const linked = (leg.slugs.from !== null && leg.slugs.to !== null) || leg.byLand;
+    const base = { place, traveller, airport: "" };
+    // Close by, or a bus ride away, nobody flies.
+    if (km >= (leg.byLand ? SHORT_LEG_KM : NEARBY_KM)) {
+      const airports = airportsOf(place.id, NEARBY_KM);
+      const direct = anchors
+        .filter((a) => a.countryCode === place.countryCode && flights.has(a.id))
+        .map((anchor) => ({ anchor, km: Math.round(distanceKm(anchor, place)), from: flights.get(anchor.id)!.from, to: airports.find((a) => flights.get(anchor.id)!.to.has(a.iata)) }))
+        .filter((d) => d.to && d.km <= FLIGHT_KM)
+        .sort((a, b) => a.km - b.km)[0];
+      if (direct) {
+        const how = directFlightText(direct.from, direct.to!);
+        return { ...base, kind: "flight" as const, airport: direct.to!.iata, rank: direct.km + (direct.to!.onward ? ONWARD_KM : 0), from: { name: direct.anchor.name, km: direct.km, how, flight: true as const } };
+      }
+    }
+    return {
+      ...base,
+      kind: km < SHORT_LEG_KM ? ("near" as const) : ("far" as const),
+      rank: km * (linked ? 1 : 1.5),
+      from: { name: nearest.name, km, how: legHint(leg) },
+    };
+  });
+  type Found = (typeof found)[number];
+  const byRank = (list: Found[]) => list.sort((a, b) => a.rank - b.rank);
+  const fits = (c: Found) => c.kind !== "far";
+
+  const near = byRank(found.filter((c) => c.traveller && c.kind === "near"));
+  const perAirport = new Map<string, number>();
+  const flown = byRank(found.filter((c) => c.traveller && c.kind === "flight")).filter(({ airport }) => {
+    perAirport.set(airport, (perAirport.get(airport) ?? 0) + 1);
+    return perAirport.get(airport)! <= PER_AIRPORT;
+  });
+  const half = MAX_IDEA_CANDIDATES / 2;
+  const picked = [
+    ...near.slice(0, Math.max(half, MAX_IDEA_CANDIDATES - flown.length)),
+    ...flown.slice(0, Math.max(half, MAX_IDEA_CANDIDATES - near.length)),
+  ];
+  const fill = (list: Found[], to: number) => picked.push(...list.slice(0, Math.max(0, to - picked.length)));
+  fill(byRank(found.filter((c) => !c.traveller && fits(c))), MIN_IDEAS);
+  if (picked.length < MIN_IDEAS) fill(byRank(found.filter((c) => c.traveller && !fits(c))), MAX_IDEA_CANDIDATES);
+  fill(byRank(found.filter((c) => !c.traveller && !fits(c))), MIN_IDEAS);
+  // Nearest first, those with flights after those without.
+  const order = { near: 0, flight: 1, far: 2 };
+  return picked
+    .sort((a, b) => order[a.kind] - order[b.kind] || a.from.km - b.from.km)
     .map(({ place, from }) => ({ place, from }));
 }
+
+const isFlown = (c: IdeaCandidate) => c.from?.flight === true;
+/** By road or boat: under the distance where the leg card starts to say "by flight". */
+const isNear = (c: IdeaCandidate) => c.from !== null && !isFlown(c) && c.from.km < SHORT_LEG_KM;
 
 /** Only our own names, ids and choices: the traveller's words never reach this prompt. */
 export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidate[]): AiRequest {
@@ -70,8 +154,9 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
       "Rules:",
       "- Use only placeId values from the candidate list, each once. Never invent places or ids.",
       `- Choose ${Math.min(MIN_IDEAS, count)} to ${count} places that suit the interests and go well with the places in goingTo. Candidates come nearest first: prefer nearer ones.`,
+      "- reachedBy, where given, is \"land or sea\" or \"flight\": choose at least one of each kind that is there.",
       `- reason: one sentence, at most ${REASON_LIMIT} characters, on what the place itself is known for and why it fits.`,
-      "- Never mention prices, costs, currencies, distances, travel times, how to get there, schedules, opening times, availability, the weather, web addresses, or hotel or company names.",
+      "- Never mention prices, costs, currencies, distances, travel times, how to get there, flights, airports, ferries, being a gateway or hub, schedules, opening times, availability, the weather, web addresses, or hotel or company names.",
     ].join("\n"),
     prompt: JSON.stringify({
       goingTo: request.anchorIds.map((id) => getPlace(id)!.name),
@@ -79,7 +164,12 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
       days: request.days,
       month: request.month && MONTHS[request.month - 1],
       interests: request.interests.map((i) => INTERESTS[i]),
-      candidates: candidates.map(({ place }) => ({ placeId: place.id, name: place.name, country: place.country })),
+      candidates: candidates.map((c) => ({
+        placeId: c.place.id,
+        name: c.place.name,
+        country: c.place.country,
+        ...(isFlown(c) ? { reachedBy: "flight" } : isNear(c) && { reachedBy: "land or sea" }),
+      })),
     }),
     responseSchema: {
       type: "object",
@@ -100,11 +190,12 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
   };
 }
 
-const NOT_FOR_AI = /https?:|www\.|\.(?:com|net|org)\b|\d\s*(?:km|kilomet|miles?\b)|\b(?:availab|sold out|discount|cheapest|free of charge|timetable|schedule|departs?|opens? at|book (?:now|at|with))/i;
+const NOT_FOR_AI = /https?:|www\.|\.(?:com|net|org)\b|\d\s*(?:km|kilomet|miles?\b)|\b(?:availab|sold out|discount|cheapest|free of charge|timetable|schedule|departs?|opens? at|flights?\b|fly(?:ing)?\b|airports?|ferr(?:y|ies)|gateway|transport hub|book (?:now|at|with))/i;
 
 /**
- * The AI's choices that are on our list, each once, nearest first; the nearest others
- * without a reason make up the four when it gave fewer. None when it gave none at all.
+ * The AI's choices that are on our list, each once, in our order; our own first ones
+ * without a reason make up the four when it gave fewer, and make sure of one place by
+ * land or sea and one by direct flight where we have both. None when it gave none at all.
  */
 export function readIdeas(raw: unknown, candidates: IdeaCandidate[]): { ideas: Idea[]; rejected: number } {
   const reply = z.object({ ideas: z.array(z.unknown()) }).safeParse(raw);
@@ -123,6 +214,14 @@ export function readIdeas(raw: unknown, candidates: IdeaCandidate[]): { ideas: I
     if (chosen.size === MAX_IDEAS) break;
   }
   if (!chosen.size) return { ideas: [], rejected };
+  for (const [isKind, isOther] of [[isNear, isFlown], [isFlown, isNear]]) {
+    const first = candidates.find(isKind);
+    if (!first || candidates.some((c) => isKind(c) && chosen.has(c.place.id))) continue;
+    // Full: the last of the other kind gives way.
+    const last = candidates.findLast((c) => isOther(c) && chosen.has(c.place.id));
+    if (chosen.size >= MAX_IDEAS && last) chosen.delete(last.place.id);
+    chosen.set(first.place.id, null);
+  }
   for (const { place } of candidates) {
     if (chosen.size >= MIN_IDEAS) break;
     if (!chosen.has(place.id)) chosen.set(place.id, null);
@@ -150,13 +249,13 @@ async function fingerprint(text: string): Promise<string> {
 export function createIdeasService({
   getProvider,
   entries,
-  transportOf,
+  data,
   dailyCap,
   store = createMemoryStore(),
 }: {
   getProvider: () => AiProvider | null;
   entries: SearchEntry[];
-  transportOf: TransportOf;
+  data: IdeaData;
   dailyCap: number;
   store?: Store;
 }) {
@@ -165,7 +264,7 @@ export function createIdeasService({
   let finder: ReturnType<typeof createPlaceFinder> | undefined;
 
   /** The answer kept under `key`, or `work`'s: once, however many ask at the same time. */
-  async function once<T extends { ok: boolean }>(key: string, now: number, work: () => Promise<T>): Promise<T> {
+  async function once<T extends { ok: boolean }>(key: string, now: number, work: () => Promise<T>, keepMs = () => CACHE_MS): Promise<T> {
     const cached = store.get<T>(key, now);
     if (cached) return cached;
     const pending = inFlight.get(key) as Promise<T> | undefined;
@@ -174,7 +273,7 @@ export function createIdeasService({
     inFlight.set(key, started);
     try {
       const result = await started;
-      if (result.ok) store.set(key, result, now + CACHE_MS);
+      if (result.ok) store.set(key, result, now + keepMs());
       return result;
     } finally {
       inFlight.delete(key);
@@ -196,7 +295,7 @@ export function createIdeasService({
   return {
     async understand(text: string, visitor: string, now = Date.now()): Promise<UnderstandResult> {
       if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
-      return once<UnderstandResult>(`words:${await fingerprint(text)}`, now, async () => {
+      return once<UnderstandResult>(`words2:${await fingerprint(text)}`, now, async () => {
         const answer = await ask(buildUnderstandPrompt(text), now);
         if (!answer.ok) return answer;
         const understood = readUnderstanding(answer.raw, text, (finder ??= createPlaceFinder(entries)));
@@ -207,15 +306,19 @@ export function createIdeasService({
     /** Every anchor must be a place we know. */
     async ideas(request: IdeasRequest, visitor: string, now = Date.now()): Promise<IdeasResult> {
       if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
-      return once<IdeasResult>(`near:${ideasKey(request)}`, now, async () => {
-        const candidates = ideaCandidates(entries, request, transportOf);
+      let complete = true;
+      return once<IdeasResult>(`near2:${ideasKey(request)}`, now, async () => {
+        const direct = await directFlightsFor(request.anchorIds.map((id) => getPlace(id)!), data);
+        complete = direct.complete;
+        const candidates = ideaCandidates(entries, request, data, direct.flights);
         if (!candidates.length) return { ok: false, error: "too-few-places" };
         const answer = await ask(buildIdeasPrompt(request, candidates), now);
         if (!answer.ok) return answer;
         const { ideas, rejected } = readIdeas(answer.raw, candidates);
         if (rejected) console.info("Ideas rejected", { rejected });
         return ideas.length ? { ok: true, generatedBy: answer.label, ideas } : { ok: false, error: "no-options" };
-      });
+        // Without the flight data, asked again sooner.
+      }, () => (complete ? CACHE_MS : INCOMPLETE_CACHE_MS));
     },
   };
 }

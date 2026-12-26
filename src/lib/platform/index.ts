@@ -13,7 +13,7 @@ import { createSuggestionService, dailyCapFrom } from "../suggest/service";
 import { mergeLearnedNames, readLearnedNames, saveLearnedName } from "../timetable/learned-names";
 import { fileNames } from "../timetable/name-store";
 import { createTwelveGo } from "../timetable/twelve-go";
-import { transportFor } from "../transport";
+import { airportsWithin, flightEndsFor, transportFor } from "../transport";
 import { type LimitedRoute, type Platform, REQUESTS_PER_MINUTE } from "./types";
 
 const limiters = Object.fromEntries(
@@ -26,7 +26,7 @@ const { timetable, adminExport } = createTwelveGo({
   entries: mergeLearnedNames(fileNames, readLearnedNames((id) => getPlace(id)?.name)),
   persist: (entry) => saveLearnedName(entry),
 });
-const { getFlightPreview } = createFlightService();
+const { getFlightPreview, getDirectAirports } = createFlightService();
 const { getRoad } = createRoadService();
 /** One store, so that both ways to ask the AI share its limits. */
 const ai = {
@@ -36,7 +36,10 @@ const ai = {
   store: createMemoryStore(),
 };
 const suggest = createSuggestionService(ai);
-const { understand, ideas } = createIdeasService({ ...ai, transportOf: transportFor });
+const { understand, ideas } = createIdeasService({
+  ...ai,
+  data: { transportOf: transportFor, flightEndsOf: flightEndsFor, airportsOf: airportsWithin, directAirports: getDirectAirports },
+});
 
 export const platform: Platform = {
   allow: async (route, visitor) => limiters[route](visitor),

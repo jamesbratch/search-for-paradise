@@ -64,7 +64,7 @@ async function outside(request) {
     const q = url.searchParams;
     return MfResponse.json({
       success: true,
-      data: Array.from({ length: 30 }, (_, i) => ({ origin_airport: q.get("origin"), destination_airport: q.get("destination"), price: 31 + i, transfers: 0, duration_to: 90 })),
+      data: Array.from({ length: 30 }, (_, i) => ({ origin_airport: q.get("origin"), destination_airport: q.get("destination") ?? "CEB", price: 31 + i, transfers: 0, duration_to: 90 })),
     });
   }
   if (url.hostname === "api.heigit.org") {
@@ -82,7 +82,7 @@ async function outside(request) {
       return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });
     }
     if (asked.includes("goingTo")) {
-      return reply({ ideas: [{ placeId: "agoda-105961", reason: "Volcanoes and waterfalls." }, { placeId: "agoda-1", reason: "Not ours." }] });
+      return reply({ ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "agoda-1", reason: "Not ours." }] });
     }
     const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
       title,
@@ -263,12 +263,16 @@ check("AI suggestions: 5 visitors at once share one call", async () => {
 });
 check("a trip in words: understood, then ideas from our list, each asked for once", async () => {
   const before = sent.gemini;
+  const prices = sent.prices;
   const ask = async (body) => (await Promise.all(Array.from({ length: 2 }, async () => (await post("/api/ideas", body)).json())))[1];
   const { understood } = await ask({ text: "I'd like to go to Siargao Island, can you suggest other places I can go" });
   assert.deepEqual(understood.anchors.map((p) => p.id), ["agoda-18041"]);
   const { ideas } = await ask({ anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [] });
   assert.equal(ideas.length, 4);
-  assert.ok(ideas.some((i) => i.place.id === "agoda-105961" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
+  assert.ok(ideas.some((i) => i.place.id === "area-anda" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
+  // The flight data comes from the other object, asked for once.
+  assert.ok(ideas.some((i) => i.from.flight && i.from.how.includes("(CEB)")), JSON.stringify(ideas.map((i) => i.from)));
+  assert.equal(sent.prices, prices + 2);
   assert.equal(sent.gemini, before + 2);
   assert.ok(!logs.some((line) => line.includes("Siargao Island, can you")));
 });

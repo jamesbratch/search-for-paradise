@@ -61,8 +61,8 @@ export type Idea = {
   place: Place;
   /** The AI's one line; null when it gave none we could use, or our list filled the gap. */
   reason: string | null;
-  /** From the nearest place the traveller named, in a straight line, with our rough guide. */
-  from: { name: string; km: number; how: string } | null;
+  /** From the nearest place the traveller named, in a straight line, with our rough guide or the flights found. */
+  from: { name: string; km: number; how: string; /** Recent searches found direct flights. */ flight?: true } | null;
 };
 
 export const MONTHS = [
