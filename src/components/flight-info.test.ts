@@ -16,6 +16,7 @@ describe("loadFlights", () => {
       Response.json({
         status: "ok",
         month: "2027-03",
+        airports: { from: { iata: "MNL", name: "Manila", x: 1 }, to: { iata: "CEB", name: "Cebu" }, several: true },
         direct: { priceUsd: 31, durationMinutes: 90, extra: "x" },
         withStops: null,
         liveUrl: "https://tp.media/r?x",
@@ -29,6 +30,7 @@ describe("loadFlights", () => {
     expect(a).toEqual({
       status: "ok",
       month: "2027-03",
+      airports: { from: { iata: "MNL", name: "Manila" }, to: { iata: "CEB", name: "Cebu" }, fromReplaced: false, toReplaced: false, several: true },
       direct: { priceUsd: 31, durationMinutes: 90 },
       withStops: null,
       liveUrl: "https://tp.media/r?x",
@@ -49,8 +51,8 @@ describe("loadFlights", () => {
   });
 
   it("drops a link that isn't https", async () => {
-    api.mockResolvedValue(Response.json({ status: "none", month: "March", liveUrl: "javascript:alert(1)" }));
-    expect(await loadFlights("a", "b", "2027-02-04", 2)).toMatchObject({ liveUrl: null, month: null });
+    api.mockResolvedValue(Response.json({ status: "none", month: "March", airports: { from: { iata: "x" } }, liveUrl: "javascript:alert(1)" }));
+    expect(await loadFlights("a", "b", "2027-02-04", 2)).toMatchObject({ liveUrl: null, month: null, airports: null });
   });
 
   it("is unavailable on errors, and asks again next time", async () => {

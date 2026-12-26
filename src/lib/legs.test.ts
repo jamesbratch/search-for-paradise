@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { boatOnlyIds } from "./islands";
 import { getPlace } from "./place-index";
 import {
   buildLeg,
   flightAirportsText,
+  isLocalTrip,
   legGuide,
+  LOCAL_TRIP_KM,
   NO_TRANSPORT,
   type PlaceTransport,
   shortAirportName,
@@ -159,12 +162,34 @@ describe("buildLeg", () => {
     expect(phuketToPhiPhi.link?.label).toBe("See times & book on 12Go");
   });
 
-  it("never links a parent island's slug: Ubud to Canggu has no 12Go link", () => {
-    // Canggu was "bali" on 12Go; its slug was taken away, and Ubud has its own.
-    expect(leg("area-ubud", "area-canggu").link).toMatchObject({ label: "Search 12Go for trips from Ubud" });
-    expect(leg("area-canggu", "area-ubud").link).toMatchObject({ label: "Search 12Go for trips to Ubud" });
-    // Neither Canggu nor Uluwatu has a slug: distance and rough guide only.
-    expect(leg("area-canggu", "area-uluwatu").link).toBeNull();
+  it("never links a parent island's slug: Canggu has none", () => {
+    // Canggu was "bali" on 12Go; its slug was taken away, and Nusa Lembongan has its own.
+    expect(leg("area-nusa-lembongan", "area-canggu").link).toMatchObject({ label: "Search 12Go for trips from Nusa Lembongan" });
+    expect(leg("area-canggu", "area-nusa-lembongan").link).toMatchObject({ label: "Search 12Go for trips to Nusa Lembongan" });
+    // Neither Canggu nor Lovina has a slug: distance and rough guide only.
+    expect(leg("area-canggu", "area-lovina").link).toBeNull();
+  });
+
+  it("calls a leg under 25 km a local trip, with nothing to look up", () => {
+    const local = leg("area-ubud", "area-canggu");
+    expect(local.km).toBeLessThan(LOCAL_TRIP_KM);
+    expect(local).toMatchObject({ guide: "local", link: null, flight: null, unmatched: [] });
+    expect(leg("area-canggu", "area-sidemen").guide).toBe("short"); // 38 km
+  });
+
+  it("is never local over water or a border, or from 25 km", () => {
+    // Two Gilis, and Samui to Koh Pha-ngan: only boats go.
+    expect(leg("area-gili-trawangan", "area-gili-air")).toMatchObject({ guide: "short", unmatched: [] });
+    expect(leg("area-gili-trawangan", "area-gili-air").link).not.toBeNull();
+    expect(leg("agoda-17198", "agoda-17402").guide).toBe("short");
+    const a = { id: "a", countryCode: "TH" } as const;
+    expect(isLocalTrip(a, { id: "b", countryCode: "TH" }, 24)).toBe(true);
+    expect(isLocalTrip(a, { id: "b", countryCode: "TH" }, 25)).toBe(false);
+    expect(isLocalTrip(a, { id: "b", countryCode: "MY" }, 5)).toBe(false);
+  });
+
+  it("knows every place on the boats-only list", () => {
+    expect(boatOnlyIds.filter((id) => !getPlace(id))).toEqual([]);
   });
 
   it("searches 12Go for Jakarta and Ha Long, whose slugs were taken away", () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import overrides from "../src/data/airport-overrides.json";
 import placeAirports from "../src/data/place-airports.json";
-import { applyOverrides, MAX_AIRPORT_KM, nearestAirport, parseAirports } from "./build-airports.mjs";
+import otherAirports from "../src/data/other-airports.json";
+import { airportsNear, applyOverrides, MAX_AIRPORT_KM, nearestAirport, parseAirports } from "./build-airports.mjs";
 
 // Made-up rows in OurAirports' column layout, at real airport positions.
 const CSV = `id,ident,type,name,latitude_deg,longitude_deg,iso_country,scheduled_service,iata_code
@@ -62,6 +63,16 @@ describe("nearestAirport", () => {
   });
 });
 
+describe("airportsNear", () => {
+  it("lists every airport within 80 km in the country, nearest first", () => {
+    const place = { countryCode: "PH", lat: 11, lng: 119 };
+    const at = (iata: string, lat: number, countryCode = "PH") => ({ iata, name: iata, countryCode, lat, lng: 119 });
+    const list = airportsNear(place, [at("FAR", 11.6), at("OUT", 12), at("NEAR", 11.1), at("ELSE", 11.05, "MY")]);
+    expect(list.map((a: { iata: string }) => a.iata)).toEqual(["NEAR", "FAR"]);
+    expect(list[0].distanceKm).toBe(11);
+  });
+});
+
 describe("applyOverrides", () => {
   // Near El Nido, whose own airport is 4 km away.
   const place = { id: "area-near-el-nido", countryCode: "PH", lat: 11.17, lng: 119.39 };
@@ -86,13 +97,27 @@ describe("applyOverrides", () => {
     expect(() => applyOverrides({}, [place], airports, override("KBV"))).toThrow(/no airport KBV/);
   });
 
+  it("adds a fallback after the nearest airport, which stays the place's own", () => {
+    const others: Record<string, { iata: string }[]> = {};
+    const result = applyOverrides({ ...nearest }, [place], airports, [{ ...override("MNL")[0], fallbackOnly: true }], others);
+    expect(result[place.id].iata).toBe("ENI");
+    expect(others[place.id].map((a) => a.iata)).toEqual(["MNL"]);
+  });
+
   it("refuses an unknown place", () => {
     expect(() => applyOverrides({}, [place], airports, override("ENI", "nowhere"))).toThrow(/unknown place/);
   });
 
   it("is applied in the built file: Moalboal flies from Cebu, Anda from Bohol", () => {
     const built: Record<string, { iata: string }> = placeAirports;
-    for (const { placeId, airport } of overrides) expect(built[placeId]?.iata, placeId).toBe(airport);
+    const others: Record<string, { iata: string }[]> = otherAirports;
+    for (const { placeId, airport, ...rest } of overrides) {
+      // A fallback comes after the nearest airport, which stays the place's own.
+      if ("fallbackOnly" in rest) {
+        expect(built[placeId]?.iata, placeId).not.toBe(airport);
+        expect(others[placeId].map((a) => a.iata), placeId).toContain(airport);
+      } else expect(built[placeId]?.iata, placeId).toBe(airport);
+    }
     expect(built["area-moalboal"].iata).toBe("CEB");
     expect(built["area-anda"].iata).toBe("TAG");
   });

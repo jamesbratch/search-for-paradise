@@ -37,8 +37,9 @@ const RECENT = 20;
 type StoredLookup = Lookup & { at: number; failures: number };
 type State = { failuresInARow: number; restUntil: number; lastRun: string | null; recent: string[] };
 
-/** 1 first. */
+/** First to last. */
 export const TIERS = [
+  "reviewed, to check again",
   "traveller places never tried",
   "no route from neighbours",
   "timed out",
@@ -62,6 +63,7 @@ export function createResolver({
   names,
   gate,
   store,
+  recheck = new Set(),
   now = Date.now,
   fetchFn = (...args) => fetch(...args),
   pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -75,6 +77,8 @@ export function createResolver({
   names: NameStore;
   gate: BlockGate;
   store: Store;
+  /** Reviewed places to ask about again, before all others (RECHECK). */
+  recheck?: ReadonlySet<string>;
   now?: () => number;
   fetchFn?: typeof fetch;
   pause?: (ms: number) => Promise<unknown>;
@@ -108,7 +112,8 @@ export function createResolver({
       .flatMap((item) => {
         const { id } = item.place;
         const entry = entryOf(id);
-        if (entry?.source === "reviewed" || sameName.has(id) || isWaiting(id)) return [];
+        if (sameName.has(id) || isWaiting(id)) return [];
+        if (entry?.source === "reviewed") return recheck.has(id) ? [{ ...item, tier: 0, checked: "" }] : [];
         const status = statusOf(entry, lookupOf(id));
         const tier = tierOf(status, item.traveller, entry !== undefined && isStale(entry, now()));
         return tier === null ? [] : [{ ...item, tier, checked: tier === 5 ? entry!.verifiedAt : "" }];
@@ -250,7 +255,7 @@ export function createResolver({
       return {
         travellerPlaces: count(places.filter((p) => p.traveller)),
         allPlaces: count(places),
-        waitingInLine: Object.fromEntries(TIERS.map((name, i) => [name, canAsk.filter((d) => d.tier === i + 1).length])),
+        waitingInLine: Object.fromEntries(TIERS.map((name, i) => [name, canAsk.filter((d) => d.tier === i).length])),
         next: canAsk.slice(0, 5).map(({ place }) => `${place.id} (${place.name})`),
         noConfirmedPlaceInCountry: due.length - canAsk.length,
         needReviewByHand: places.filter((p) => sameName.has(p.place.id) && !entryOf(p.place.id)?.slug).map((p) => `${p.place.id} (${p.place.name})`),

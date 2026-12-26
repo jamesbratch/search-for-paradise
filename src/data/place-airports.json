@@ -465,9 +465,9 @@
   "distanceKm": 33
  },
  "agoda-14018": {
-  "iata": "JOG",
-  "name": "Adisutjipto International Airport",
-  "distanceKm": 6
+  "iata": "YIA",
+  "name": "Yogyakarta International Airport",
+  "distanceKm": 38
  },
  "agoda-14242": {
   "iata": "LBU",
@@ -485,9 +485,9 @@
   "distanceKm": 4
  },
  "agoda-14524": {
-  "iata": "SZB",
-  "name": "Sultan Abdul Aziz Shah International Airport",
-  "distanceKm": 17
+  "iata": "KUL",
+  "name": "Kuala Lumpur International Airport",
+  "distanceKm": 44
  },
  "agoda-14865": {
   "iata": "KBV",
@@ -2210,9 +2210,9 @@
   "distanceKm": 8
  },
  "agoda-4064": {
-  "iata": "XSP",
-  "name": "Seletar Airport",
-  "distanceKm": 13
+  "iata": "SIN",
+  "name": "Singapore Changi Airport",
+  "distanceKm": 17
  },
  "agoda-4234": {
   "iata": "CEI",
@@ -3330,9 +3330,9 @@
   "distanceKm": 29
  },
  "agoda-8691": {
-  "iata": "HLP",
-  "name": "Halim Perdanakusuma International Airport",
-  "distanceKm": 10
+  "iata": "CGK",
+  "name": "Soekarno-Hatta International Airport",
+  "distanceKm": 21
  },
  "agoda-88775": {
   "iata": "SGN",

@@ -3,6 +3,9 @@
 // the server (service.ts). The data is from searches made by Aviasales users in
 // the last 48 hours, never live, and we never say a flight does not exist.
 
+import { shortAirportName } from "../legs";
+import type { FlightAirport } from "./airports";
+
 /** Bookings through the "See live flights" button show under this sub_id in Travelpayouts' stats. */
 export const FLIGHT_SUB_ID = "sfp-flight";
 
@@ -20,6 +23,17 @@ export type FlightStops = {
   totalMinutes: { shortest: number; longest: number } | null;
 };
 
+export type FlightAirports = {
+  /** Those of the cheapest ticket, which every figure is for; without tickets, the main ones. */
+  from: FlightAirport;
+  to: FlightAirport;
+  /** The place's nearest airport has no flight data in any month: this is the next one that has. */
+  fromReplaced: boolean;
+  toReplaced: boolean;
+  /** The search covered several airports of a city, so the card says which one the ticket uses. */
+  several: boolean;
+};
+
 export type FlightPreview = {
   /**
    * "ok": recent searches found tickets. "none": they found none for the month, nor
@@ -33,6 +47,8 @@ export type FlightPreview = {
    * tickets when that has none; null without tickets.
    */
   month: string | null;
+  /** The airports searched; null when nothing could be asked. */
+  airports: FlightAirports | null;
   /** The cheapest non-stop ticket found, and the typical (median) non-stop flight time when given. */
   direct: { priceUsd: number; durationMinutes: number | null } | null;
   /** Connecting tickets, when no non-stop one was found. */
@@ -41,7 +57,25 @@ export type FlightPreview = {
   liveUrl: string | null;
 };
 
-export const NO_FLIGHT_PREVIEW: FlightPreview = { status: "none", month: null, direct: null, withStops: null, liveUrl: null };
+export const NO_FLIGHT_PREVIEW: FlightPreview = { status: "none", month: null, airports: null, direct: null, withStops: null, liveUrl: null };
+
+/** "Puerto Princesa International Airport / PAF …" → "Puerto Princesa (PPS)". */
+const airportLabel = ({ name, iata }: FlightAirport) => `${shortAirportName(name)} (${iata})`;
+
+/** For an end whose nearest airport has no flight data: which airport is used instead. */
+export function replacedAirportLines({ airports }: FlightPreview): string[] {
+  if (!airports) return [];
+  const line = (way: string, airport: FlightAirport) =>
+    `Flights ${way} ${airportLabel(airport)}, the nearest airport with flight data`;
+  return [
+    ...(airports.fromReplaced ? [line("from", airports.from)] : []),
+    ...(airports.toReplaced ? [line("to", airports.to)] : []),
+  ];
+}
+
+/** "Cheapest ticket: Phuket (HKT) to Suvarnabhumi (BKK)", when a city's airports were searched together. */
+export const ticketAirportsText = ({ status, airports }: FlightPreview): string | null =>
+  status === "ok" && airports?.several ? `Cheapest ticket: ${airportLabel(airports.from)} to ${airportLabel(airports.to)}` : null;
 
 /** "2027-02" → "February 2027". */
 const monthName = (month: string) =>

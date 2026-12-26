@@ -76,6 +76,11 @@ describe("legMode (the icon at a leg's middle)", () => {
     expect(LEG_MODE_ICON.flight.icon).toBe("✈");
   });
 
+  it("is a taxi on a local trip, whatever else is known", () => {
+    expect(legMode({ guide: "local", airports: { from: "A", to: "B" }, timetable: timetable("ferry") })).toBe("local");
+    expect(LEG_MODE_ICON.local).toEqual({ icon: "🚕", label: "Short local trip" });
+  });
+
   it("is a ferry only when 12Go's timetable for the leg lists ferries and nothing else", () => {
     expect(legMode({ guide: "short", airports: noAirports, timetable: timetable("ferry", "ferry") })).toBe("ferry");
     expect(legMode({ guide: "long", airports: noAirports, timetable: timetable("ferry") })).toBe("ferry");

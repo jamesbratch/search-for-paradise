@@ -185,15 +185,19 @@ describe("LegCardView", () => {
     expect(html).not.toContain("12Go");
     expect(html).not.toContain("<a ");
 
-    // Canggu and Uluwatu were both "bali" on 12Go; neither has a slug now.
-    const withinBali = render("area-canggu", "area-uluwatu");
-    expect(withinBali).toContain("(rough guide)");
-    expect(withinBali).not.toContain("12go.asia");
+  });
+
+  it("shows a leg under 25 km as a local trip: no 12Go, no flight, no airports", () => {
+    const html = render("area-canggu", "area-uluwatu");
+    expect(html).toContain("Short local trip · taxi or ride-hailing");
+    expect(html).toContain("(rough guide)");
+    expect(html).not.toMatch(/12go|✈|Checking|matched|<a /i);
   });
 
   it("never names a parent island or another place as the destination", () => {
-    const html = render("area-ubud", "area-canggu");
-    expect(html).toContain("Search 12Go for trips from Ubud");
+    // Canggu was "bali" on 12Go; it has no slug now.
+    const html = render("area-nusa-lembongan", "area-canggu");
+    expect(html).toContain("Search 12Go for trips from Nusa Lembongan");
     expect(html).not.toMatch(/via |from Bali|\/bali/);
   });
 
@@ -322,6 +326,7 @@ describe("LegCardView on a flight leg", () => {
   const preview = (p: Partial<FlightPreview>): FlightPreview => ({
     status: "ok",
     month: "2027-01",
+    airports: null,
     direct: null,
     withStops: null,
     liveUrl: LIVE,
@@ -361,6 +366,25 @@ describe("LegCardView on a flight leg", () => {
     const html = view({ flights: preview({ withStops }) });
     expect(html).toContain("usually 1 stop via Ho Chi Minh City · about 4 h 10 min · from US$108");
     expect(html).toContain(SOURCE_NOTE);
+  });
+
+  it("names the airports the cheapest ticket uses, and one that stands in for the nearest", () => {
+    const direct = { priceUsd: 31, durationMinutes: 90 };
+    const airports = {
+      from: { iata: "BKK", name: "Suvarnabhumi Airport" },
+      to: { iata: "PPS", name: "Puerto Princesa International Airport / PAF Antonio Bautista Air Base" },
+      fromReplaced: false,
+      toReplaced: true,
+      several: true,
+    };
+    const html = view({ flights: preview({ direct, airports }) });
+    expect(html).toContain("Cheapest ticket: Suvarnabhumi (BKK) to Puerto Princesa (PPS)");
+    expect(html).toContain("Flights to Puerto Princesa (PPS), the nearest airport with flight data");
+    expect(html).not.toContain(AIRPORTS);
+    const none = view({ flights: preview({ status: "none", airports }) });
+    expect(none).toContain(AIRPORTS);
+    expect(none).toContain("Flights to Puerto Princesa (PPS)");
+    expect(none).not.toContain("Cheapest ticket");
   });
 
   it("labels prices from another month than the leg's", () => {

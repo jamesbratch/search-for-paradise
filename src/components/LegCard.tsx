@@ -50,6 +50,8 @@ export function LegCard({
     today,
   });
   const isFlight = leg.flight !== null;
+  /** A short ride: nothing to ask 12Go or Travelpayouts. */
+  const isLocal = leg.guide === "local";
   const flightKey = `${key}|${date}|${adults}`;
   const [flights, setFlights] = useState<{ key: string; preview: FlightPreview } | null>(null);
   const [flightsRequested, setFlightsRequested] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function LegCard({
 
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element || isLocal) return;
     let cancelled = false;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -83,7 +85,7 @@ export function LegCard({
       cancelled = true;
       observer.disconnect();
     };
-  }, [from.id, to.id, isFlight, date, adults]);
+  }, [from.id, to.id, isFlight, isLocal, date, adults]);
 
   return (
     <section

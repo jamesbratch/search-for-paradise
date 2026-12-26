@@ -3,7 +3,7 @@
 import type { Place } from "../types";
 import { createMemoryStore, type Store } from "../store";
 import { createBlockGate } from "./block-gate";
-import { coveragePlaces, fileLookups } from "./coverage";
+import { coveragePlaces, fileLookups, RECHECK } from "./coverage";
 import { createNameStore, type NameEntry } from "./name-store";
 import { createResolver } from "./resolver";
 import { createTimetableService, type TimetableOutcome } from "./service";
@@ -28,9 +28,9 @@ export function createTwelveGo({
   store?: Store;
 }) {
   const gate = createBlockGate({ store });
-  const names = createNameStore({ entries, gate, persist, store });
+  const names = createNameStore({ entries, gate, persist, store, recheck: RECHECK });
   const { getTimetable } = createTimetableService({ names, gate, store });
-  const resolver = createResolver({ places: coveragePlaces, entries, lookups: fileLookups, names, gate, store });
+  const resolver = createResolver({ places: coveragePlaces, entries, lookups: fileLookups, names, gate, store, recheck: RECHECK });
 
   return {
     /**

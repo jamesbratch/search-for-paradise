@@ -53,6 +53,13 @@ describe("GET /api/flights", () => {
     expect(json).toEqual({
       status: "ok",
       month: "2099-02",
+      airports: {
+        from: { iata: "MNL", name: "Ninoy Aquino International Airport" },
+        to: { iata: "CEB", name: "Mactan Cebu International Airport" },
+        fromReplaced: false,
+        toReplaced: false,
+        several: false,
+      },
       direct: { priceUsd: 31, durationMinutes: 90 },
       withStops: null,
       liveUrl: PARTNER,

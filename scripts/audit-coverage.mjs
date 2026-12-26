@@ -29,9 +29,10 @@ const DAY_MS = 86_400_000;
 
 /**
  * Every pair of places in one country within 300 km, and every pair within 1,500 km in
- * any countries with an airport at both ends. `flight` is the card's own test (buildLeg).
+ * any countries with an airport at both ends. `flight` is the card's own test (buildLeg);
+ * `ends` is where the app searches, best first (flightEndsFor).
  */
-export function legsOf(places, { buildLeg, transportFor, distanceKm }) {
+export function legsOf(places, { buildLeg, transportFor, flightEndsFor, distanceKm }) {
   const legs = [];
   for (const [i, a] of places.entries()) {
     for (const b of places.slice(i + 1)) {
@@ -40,28 +41,82 @@ export function legsOf(places, { buildLeg, transportFor, distanceKm }) {
       const near = a.place.countryCode === b.place.countryCode && km <= NEAR_KM;
       const flown = fromTransport.airport && toTransport.airport && km <= FLIGHT_KM;
       if (!near && !flown) continue;
-      const { flight } = buildLeg({ from: a.place, to: b.place, fromTransport, toTransport, date: "2027-01-01", today: null });
+      const { flight, guide } = buildLeg({ from: a.place, to: b.place, fromTransport, toTransport, date: "2027-01-01", today: null });
       const names = Number(fromTransport.twelveGoSlug !== null) + Number(toTransport.twelveGoSlug !== null);
-      legs.push({ a, b, km, twelveGo: ["neither", "one end", "timetable possible"][names], flight });
+      legs.push({
+        a,
+        b,
+        km,
+        twelveGo: guide === "local" ? "local trip" : ["neither", "one end", "timetable possible"][names],
+        ends: flight && [flightEndsFor(a.place.id), flightEndsFor(b.place.id)],
+      });
     }
   }
   return legs;
 }
 
-/** One search per airport pair, whichever way round the legs go: from the first code by alphabet. */
-export function airportPairs(legs) {
+/** "SWL", or "CGK+HLP" for a city searched as one. */
+const endKey = (end) => end.airports.map((a) => a.iata).join("+");
+
+/**
+ * The search for a leg, as the app makes it: at each end the first airport not known to be
+ * silent, from the first by alphabet to the other whichever way round the leg goes. Null
+ * when it isn't a flight leg, or no two different airports are left.
+ */
+export function searchOf({ a, b, ends }, silent) {
+  if (!ends) return null;
+  const [from, to] = ends.map((list, i) => {
+    const end = list.find((e) => !silent.has(endKey(e)));
+    return end && { end, key: endKey(end), replaced: end !== list[0], market: [a, b][i].place.countryCode.toLowerCase() };
+  });
+  if (!from || !to || from.end.airports.some((x) => to.end.airports.some((y) => y.iata === x.iata))) return null;
+  const [first, second] = [from, to].sort((x, y) => x.key.localeCompare(y.key));
+  return {
+    key: `${first.key}-${second.key}`,
+    origin: first.end.code,
+    destination: second.end.code,
+    airports: [first, second].map((e) => e.end.airports.map((x) => x.iata)),
+    market: first.market,
+    replaced: [from, to].filter((e) => e.replaced).map((e) => e.key),
+  };
+}
+
+/** One search per airport pair. */
+export function airportPairs(legs, silent = new Set()) {
   const pairs = new Map();
-  for (const { a, b, flight } of legs) {
-    if (!flight) continue;
-    const [from, to] = [
-      { iata: flight.from.iata, market: a.place.countryCode.toLowerCase() },
-      { iata: flight.to.iata, market: b.place.countryCode.toLowerCase() },
-    ].sort((x, y) => x.iata.localeCompare(y.iata));
-    pairs.set(`${from.iata}-${to.iata}`, { key: `${from.iata}-${to.iata}`, origin: from.iata, destination: to.iata, market: from.market });
+  for (const leg of legs) {
+    const search = searchOf(leg, silent);
+    if (search) pairs.set(search.key, search);
   }
   return [...pairs.values()];
 }
-export const pairKey = (flight) => [flight.from.iata, flight.to.iata].sort((x, y) => x.localeCompare(y)).join("-");
+
+/**
+ * Searches from and to one airport alone, for each end that has another airport to turn
+ * to and no ticket on any pair asked: is it silent, or only quiet on these routes?
+ */
+export function quietEnds(legs, silent, answers) {
+  const quiet = new Map();
+  const heard = new Set();
+  for (const leg of legs) {
+    const search = searchOf(leg, silent);
+    if (!search) continue;
+    leg.ends.forEach((list, i) => {
+      const end = list.find((e) => !silent.has(endKey(e)));
+      if (answers.get(search.key)?.length) heard.add(endKey(end));
+      else if (end !== list.at(-1)) quiet.set(endKey(end), { end, market: [leg.a, leg.b][i].place.countryCode.toLowerCase() });
+    });
+  }
+  return [...quiet]
+    .filter(([key]) => !heard.has(key))
+    .map(([key, { end, market }]) => ({
+      key,
+      searches: [
+        { key: `${key}>*`, origin: end.code, market },
+        { key: `*>${key}`, destination: end.code, market },
+      ],
+    }));
+}
 
 /**
  * Where a ticket changes, from the airports in its link ("…650PQCSGNVCS_…"); null when
@@ -76,10 +131,10 @@ export function changesOf({ link, origin_airport, destination_airport, transfers
   return airports[0] === origin_airport && airports.at(-1) === destination_airport ? airports.slice(1, -1) : null;
 }
 
-/** What to keep of an answer: that pair's tickets, without their links. */
-export const keep = (rows, { origin, destination }) =>
+/** What to keep of an answer: the tickets between those airports, without their links. */
+export const keep = (rows, { airports }) =>
   rows
-    .filter((t) => t.origin_airport === origin && t.destination_airport === destination && t.departure_at && t.price > 0)
+    .filter((t) => (!airports || (airports[0].includes(t.origin_airport) && airports[1].includes(t.destination_airport))) && t.departure_at && t.price > 0)
     .map((t) => ({ day: t.departure_at.slice(0, 10), price: t.price, stops: t.transfers, via: t.transfers ? changesOf(t) : [] }));
 
 /** As the card would: the month's tickets, else the nearest month's within 2 (nearbyMonths). */
@@ -105,12 +160,12 @@ export function flightStatus(tickets, month, nearbyMonths, today) {
 
 /**
  * good: hotels at both ends, and flight prices for the month (a leg shown as a flight) or
- * both 12Go names (any other). empty: no flight prices and not both names, so the card has
+ * both 12Go names (any other but a local trip, which needs neither). empty: no flight prices and not both names, so the card has
  * no times and no prices. partial: the rest.
  */
 export function overall({ twelveGo, isFlight, flight, month, hotels }) {
   if (flight.status === "not asked yet") return "unknown";
-  const names = twelveGo === "timetable possible";
+  const names = twelveGo === "timetable possible" || twelveGo === "local trip";
   const prices = flight.month !== null;
   if (!names && !prices) return "empty";
   const travel = isFlight ? flight.month === month : names;
@@ -122,13 +177,14 @@ const byPopularity = (x, y) =>
   Math.min(y.a.hotels, y.b.hotels) - Math.min(x.a.hotels, x.b.hotels) ||
   Math.max(y.a.hotels, y.b.hotels) - Math.max(x.a.hotels, x.b.hotels);
 
-export function audit({ legs, answers, month, today, nearbyMonths, hotelsOf }) {
+export function audit({ legs, silent = new Set(), answers, month, today, nearbyMonths, hotelsOf }) {
   return legs.map((leg) => {
-    const flight = leg.flight
-      ? flightStatus(answers.get(pairKey(leg.flight)), month, nearbyMonths, today)
+    const search = searchOf(leg, silent);
+    const flight = leg.ends
+      ? flightStatus(search ? answers.get(search.key) : [], month, nearbyMonths, today)
       : { status: "not a flight leg", month: null, via: null, price: null };
     const hotels = [hotelsOf(leg.a.place.id), hotelsOf(leg.b.place.id)];
-    return { ...leg, prices: flight, hotels, overall: overall({ twelveGo: leg.twelveGo, isFlight: leg.flight !== null, flight, month, hotels }) };
+    return { ...leg, search, prices: flight, hotels, overall: overall({ twelveGo: leg.twelveGo, isFlight: leg.ends !== null, flight, month, hotels }) };
   });
 }
 
@@ -137,17 +193,17 @@ const flightLabel = (row, month) =>
 
 export function csvRows(rows, month, cityOf) {
   return [
-    ["from_id", "from", "from_country", "to_id", "to", "to_country", "km", "twelve_go", "airports", "flight", "flight_type", "flight_month", "change_at", "from_usd", "from_hotels", "to_hotels", "overall"],
+    ["from_id", "from", "from_country", "to_id", "to", "to_country", "km", "twelve_go", "airports", "instead_of_nearest", "flight", "flight_type", "flight_month", "change_at", "from_usd", "from_hotels", "to_hotels", "overall"],
     ...rows.map((r) => [
       r.a.place.id, r.a.place.name, r.a.place.countryCode, r.b.place.id, r.b.place.name, r.b.place.countryCode, Math.round(r.km),
-      r.twelveGo, r.flight ? `${r.flight.from.iata}-${r.flight.to.iata}` : "", flightLabel(r, month),
+      r.twelveGo, r.search?.key ?? "", r.search?.replaced.join(" "), flightLabel(r, month),
       r.prices.month ? r.prices.status : "", r.prices.month, r.prices.via?.map(cityOf).join(" + "), r.prices.price,
       ...r.hotels, r.overall,
     ]),
   ];
 }
 
-export function summary({ rows, month, today, pairs, answers, unknown = new Set(), places, noHotels, allNoHotels, allPlaces }) {
+export function summary({ rows, month, today, pairs, answers, silent = new Set(), places, noHotels, allNoHotels, allPlaces }) {
   const percent = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : "0%");
   const table = (head, body) => [head, head.map(() => "---"), ...body].map((cells) => `| ${cells.join(" | ")} |`).join("\n");
   const countries = [...new Set(places.map((p) => p.place.country))].toSorted();
@@ -165,18 +221,20 @@ export function summary({ rows, month, today, pairs, answers, unknown = new Set(
   const byGroup = (list, values, valueOf, head) =>
     table([head, "Legs", ...values], groups.map(([label, test]) => share(label, list.filter(test), values, valueOf)));
   const unrated = rows.some((r) => r.overall === "unknown") ? ["unknown"] : [];
-  const flights = rows.filter((r) => r.flight);
+  const flights = rows.filter((r) => r.ends);
   const empty = rows.filter((r) => r.overall === "empty").toSorted(byPopularity);
-  const silent = pairs.filter((p) => answers.get(p.key)?.length === 0);
+  const noTickets = pairs.filter((p) => answers.get(p.key)?.length === 0);
   const usedBy = new Map();
-  for (const r of flights) usedBy.set(pairKey(r.flight), (usedBy.get(pairKey(r.flight)) ?? 0) + 1);
-  const outside = flights.filter((r) => r.prices.status === "none" && answers.get(pairKey(r.flight))?.length).length;
+  for (const r of flights) if (r.search) usedBy.set(r.search.key, (usedBy.get(r.search.key) ?? 0) + 1);
+  const outside = flights.filter((r) => r.prices.status === "none" && answers.get(r.search?.key)?.length).length;
+  const replaced = flights.filter((r) => r.search?.replaced.length);
+  const priced = (list) => list.filter((r) => r.prices.month).length;
   const name = (p) => `${p.place.name} (${p.place.countryCode})`;
   return `# Coverage, ${today}, for legs in ${month}
 
 ${places.length} traveller places, ${rows.length} legs: same country within ${NEAR_KM} km, or any countries within ${FLIGHT_KM} km with an airport at both ends.
 
-- **good**: hotels at both ends, and flight prices for ${month} (legs shown as flights) or both 12Go names (the others).
+- **good**: hotels at both ends, and flight prices for ${month} (legs shown as flights) or both 12Go names (the others). A local trip under 25 km needs neither.
 - **partial**: prices from a nearby month only, both 12Go names but no flight prices on a flight leg, or an end without hotels.
 - **empty**: no flight prices and not both 12Go names: the card has no times and no prices.
 
@@ -188,7 +246,7 @@ ${byGroup(rows, ["good", "partial", "empty", ...unrated], (r) => r.overall, "Cou
 
 ## 12Go names
 
-${byGroup(rows, ["timetable possible", "one end", "neither"], (r) => r.twelveGo, "Country")}
+${byGroup(rows, ["timetable possible", "one end", "neither", "local trip"], (r) => r.twelveGo, "Country")}
 
 ## Flight prices, on the legs the app shows as flights
 
@@ -198,17 +256,17 @@ ${outside} of the legs with none have tickets in months further away.
 
 ## Top ${TOP_EMPTY} empty legs, by the hotels at the less popular end
 
-${table(["", "Leg", "km", "12Go names", "Airports", "Hotels"], empty.slice(0, TOP_EMPTY).map((r, i) => [i + 1, `${name(r.a)} – ${name(r.b)}`, Math.round(r.km), r.twelveGo, r.flight ? pairKey(r.flight) : "not a flight leg", `${r.a.hotels} / ${r.b.hotels}`]))}
+${table(["", "Leg", "km", "12Go names", "Airports", "Hotels"], empty.slice(0, TOP_EMPTY).map((r, i) => [i + 1, `${name(r.a)} – ${name(r.b)}`, Math.round(r.km), r.twelveGo, r.ends ? (r.search?.key ?? "none left") : "not a flight leg", `${r.a.hotels} / ${r.b.hotels}`]))}
 
 ${empty.length} empty legs in all.
 
 ## Airport pairs with no flight data in any month
 
-${silent.length} of ${pairs.filter((p) => answers.has(p.key)).length} pairs asked (${pairs.length} in all). With the number of legs that use each:
+${noTickets.length} of ${pairs.filter((p) => answers.has(p.key)).length} pairs asked (${pairs.length} in all). With the number of legs that use each:
 
-${silent.map((p) => `${p.key} (${usedBy.get(p.key) ?? 0})`).join(", ") || "None."}
+${noTickets.map((p) => `${p.key} (${usedBy.get(p.key) ?? 0})`).join(", ") || "None."}
 
-Airports Travelpayouts doesn't know, so never any prices: ${[...unknown].map((iata) => `${iata} (${[...new Set(flights.flatMap((r) => [r.flight.from.iata === iata && r.a, r.flight.to.iata === iata && r.b]).filter(Boolean))].map(name).join(", ")})`).join(", ") || "none"}.
+Airports with no flight data at all, or unknown to Travelpayouts: ${[...silent].join(", ") || "none"}. The next nearest airport stands in on ${replaced.length} legs, of which ${priced(replaced)} have prices.
 
 ## Places with no hotel data
 
@@ -256,8 +314,8 @@ export async function askAll(pairs, { token, unknown = new Set(), fetchFn = fetc
     if (sent) await wait(GAP_MS);
     const url = new URL(PRICES_URL);
     url.search = new URLSearchParams({
-      origin: pair.origin,
-      destination: pair.destination,
+      ...(pair.origin && { origin: pair.origin }),
+      ...(pair.destination && { destination: pair.destination }),
       one_way: "true",
       direct: "false",
       currency: "usd",
@@ -314,42 +372,62 @@ async function main() {
   const load = async (file) => (await runnerImport(path.resolve(file), { configFile: false })).module;
   const { coveragePlaces } = await load("src/lib/timetable/coverage.ts");
   const { buildLeg } = await load("src/lib/legs.ts");
-  const { transportFor } = await load("src/lib/transport.ts");
+  const { flightEndsFor, transportFor } = await load("src/lib/transport.ts");
   const { distanceKm } = await load("src/lib/geo.ts");
   const { nearbyMonths } = await load("src/lib/flights/service.ts");
   const { flightCity } = await load("src/lib/flights/cities.ts");
   const { getHotels } = await load("src/lib/hotels.ts");
 
   const places = coveragePlaces.filter((p) => p.traveller);
-  const legs = legsOf(places, { buildLeg, transportFor, distanceKm });
-  const pairs = airportPairs(legs);
-
+  const legs = legsOf(places, { buildLeg, transportFor, flightEndsFor, distanceKm });
   await mkdir("reports", { recursive: true });
   const { answers, unknown, sentToday } = readCache(await readFile(CACHE_FILE, "utf8").catch(() => ""), now);
-  const missing = pairs.filter((p) => !answers.has(p.key));
-  console.log(`${legs.length} legs, ${pairs.length} airport pairs: ${pairs.length - missing.length} cached, ${missing.length} to ask (about ${Math.ceil((missing.length * (GAP_MS + 300)) / 60_000)} min); ${sentToday} requests sent today`);
-  if (options.includes("--plan")) return;
-
-  if (missing.length) {
-    const token = process.env.TRAVELPAYOUTS_TOKEN;
+  const token = process.env.TRAVELPAYOUTS_TOKEN;
+  let left = Math.max(0, MAX_REQUESTS_A_DAY - sentToday);
+  let total = 0;
+  /** Asks for what isn't cached; false when it had to stop. */
+  const ask = async (searches) => {
+    const missing = searches.filter((p) => !answers.has(p.key));
+    console.log(`${searches.length} searches: ${searches.length - missing.length} cached, ${missing.length} to ask (about ${Math.ceil((missing.length * (GAP_MS + 300)) / 60_000)} min)`);
+    if (options.includes("--plan")) return missing.length === 0;
+    if (!missing.length) return true;
     if (!token) throw new Error("TRAVELPAYOUTS_TOKEN is not set");
     const { sent, stopped } = await askAll(missing, {
       token,
       unknown,
-      left: Math.max(0, MAX_REQUESTS_A_DAY - sentToday),
+      left,
       record: async (entry) => {
         if (entry.tickets) answers.set(entry.key, entry.tickets);
         await appendFile(CACHE_FILE, `${JSON.stringify(entry)}\n`);
       },
     });
-    console.log(`${sent} requests sent.${stopped ? ` Stopped: ${stopped}. Run this again tomorrow to carry on.` : ""}`);
+    left -= sent;
+    total += sent;
+    if (stopped) console.log(`Stopped: ${stopped}. Run this again tomorrow to carry on.`);
+    return !stopped;
+  };
+
+  console.log(`${legs.length} legs; ${sentToday} requests sent today`);
+  // An airport found silent sends its legs to the next nearest, which may be silent too.
+  const silent = new Set(unknown);
+  for (;;) {
+    if (!(await ask(airportPairs(legs, silent)))) break;
+    const before = silent.size;
+    for (const iata of unknown) silent.add(iata);
+    const quiet = quietEnds(legs, silent, answers);
+    if (!(await ask(quiet.flatMap((q) => q.searches)))) break;
+    for (const { key, searches } of quiet) if (searches.every((q) => answers.get(q.key)?.length === 0)) silent.add(key);
+    if (silent.size === before) break;
   }
+  console.log(`${total} requests sent.`);
+  if (options.includes("--plan")) return;
+  const pairs = airportPairs(legs, silent);
 
   const hotelCounts = new Map();
   for (const { place } of coveragePlaces) hotelCounts.set(place.id, (await getHotels(place)).length);
   const without = (list) => list.filter((p) => !hotelCounts.get(p.place.id)).toSorted((a, b) => b.hotels - a.hotels);
-  const rows = audit({ legs, answers, month, today, nearbyMonths, hotelsOf: (id) => hotelCounts.get(id) ?? 0 });
-  const text = summary({ rows, month, today, pairs, answers, unknown, places, noHotels: without(places), allNoHotels: without(coveragePlaces), allPlaces: coveragePlaces.length });
+  const rows = audit({ legs, silent, answers, month, today, nearbyMonths, hotelsOf: (id) => hotelCounts.get(id) ?? 0 });
+  const text = summary({ rows, month, today, pairs, answers, silent, places, noHotels: without(places), allNoHotels: without(coveragePlaces), allPlaces: coveragePlaces.length });
   await writeFile("reports/coverage.csv", csv(csvRows(rows, month, flightCity)));
   await writeFile("reports/coverage-summary.md", text);
   console.log("Saved in reports/: coverage.csv, coverage-summary.md");
