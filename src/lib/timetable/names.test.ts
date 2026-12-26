@@ -75,6 +75,7 @@ describe("isOwnSlug", () => {
       ["Koh Samui", "koh-samui"],
       ["Ko Samui", "koh-samui"],
       ["Hạ Long", "ha-long"],
+      ["Hạ Long", "halong-bay"],
       ["Koh Pha-ngan", "koh-phangan"],
     ]) {
       expect(isOwnSlug(name, slug), `${name} → ${slug}`).toBe(true);

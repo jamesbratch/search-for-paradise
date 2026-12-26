@@ -25,6 +25,8 @@ export const NAME_CORRECTIONS = {
   // confirmed it.
   "Hua Hin / Cha-am": ["Hua Hin"],
   Haiphong: ["Hai Phong"],
+  // The bay is the destination itself: hanoi/halong-bay in 12Go's route links, Dec 2026.
+  "Hạ Long": ["Halong Bay"],
 };
 
 /**

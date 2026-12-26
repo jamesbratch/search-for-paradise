@@ -194,16 +194,16 @@ describe("buildLeg", () => {
     expect(boatOnlyIds.filter((id) => !getPlace(id))).toEqual([]);
   });
 
-  it("searches 12Go for Jakarta and Ha Long, whose slugs were taken away", () => {
-    // Bandung (agoda-18943) and Hanoi (agoda-2758) have slugs; Jakarta and Ha Long do not.
+  it("searches 12Go for Jakarta, whose slug was taken away, and links Ha Long by its bay", () => {
+    // Bandung (agoda-18943) has a slug; Jakarta does not.
     for (const [from, to, label] of [
       ["agoda-8691", "agoda-18943", "Search 12Go for trips to Bandung"],
-      ["agoda-2758", "agoda-17182", "Search 12Go for trips from Hanoi"],
     ]) {
       const result = leg(from, to);
       expect(result.link?.label).toBe(label);
       expect(result.link?.href).not.toMatch(/tangerang|quang-ninh/);
     }
+    expect(leg("agoda-2758", "agoda-17182").link?.href).toContain("/travel/hanoi/halong-bay?");
   });
 
   it("calls a long leg without airports a long journey, with no link when 12Go knows neither end", () => {
