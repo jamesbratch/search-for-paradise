@@ -11,6 +11,7 @@ import type { RoadInfo } from "../leg-transport";
 import { createStoredLimiter } from "../rate-limit";
 import { createMemoryStore, FOREVER, type Store } from "../store";
 import type { Place } from "../types";
+import { isPlausibleDrive } from "./speed";
 
 const URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-car/json";
 const MINUTE_MS = 60_000;
@@ -44,7 +45,7 @@ const problemSchema = z.object({ error: z.object({ code: z.number() }) });
 
 /** Null: openrouteservice knows no road between them. */
 type Stored = { road: { metres: number; seconds: number } | null; checkedAt: number };
-type Point = Pick<Place, "id" | "lat" | "lng">;
+type Point = Pick<Place, "id" | "lat" | "lng" | "countryCode">;
 type PointLeg = { from: Point; to: Point };
 /** How far the cron runs are through a list of legs, known by its checksum. */
 type Progress = { list: number; next: number; failed: { id: string; after: number }[] };
@@ -59,11 +60,14 @@ function checksum(ids: string[]) {
   return sum;
 }
 
-/** To the kilometre and to 5 minutes: it is a rough guide. */
-const roadInfo = ({ road }: Stored): RoadInfo | null =>
+/**
+ * To the kilometre and to 5 minutes: it is a rough guide. A time that is too fast for the
+ * country's roads stays stored but is left out: never adjusted, only shown or not.
+ */
+const roadInfo = ({ road }: Stored, leg: PointLeg): RoadInfo | null =>
   road && {
     distanceKm: Math.max(1, Math.round(road.metres / 1000)),
-    driveTimeMin: Math.max(5, Math.round(road.seconds / 300) * 5),
+    ...(isPlausibleDrive(leg, road) && { driveTimeMin: Math.max(5, Math.round(road.seconds / 300) * 5) }),
   };
 
 export function createRoadService({
@@ -153,13 +157,13 @@ export function createRoadService({
   async function getRoad(from: Point, to: Point): Promise<RoadInfo | null> {
     const key = env.ORS_API_KEY;
     const known = store.get<Stored>(`road:${legId({ from, to })}`, now());
-    if (known && (!key || now() - known.checkedAt < RECHECK_MS)) return roadInfo(known);
+    if (known && (!key || now() - known.checkedAt < RECHECK_MS)) return roadInfo(known, { from, to });
     if (!key) return null;
     const request = ask(key, { from, to });
     // An old answer is shown at once, and stays if the new one can't be had.
-    if (known) return roadInfo(known);
+    if (known) return roadInfo(known, { from, to });
     const answer = await request;
-    return answer && roadInfo(answer);
+    return answer && roadInfo(answer, { from, to });
   }
 
   /**
@@ -190,8 +194,8 @@ export function createRoadService({
       failed = failed.filter((f) => f.id !== id);
       if (answer) {
         stored++;
-        const road = roadInfo(answer);
-        info(`[roads] warm-up: ${id} stored, ${road ? `${road.distanceKm} km, ${road.driveTimeMin} min` : "no road found"}`);
+        const road = roadInfo(answer, legs[index]);
+        info(`[roads] warm-up: ${id} stored, ${road ? `${road.distanceKm} km, ${road.driveTimeMin ? `${road.driveTimeMin} min` : "time hidden: too fast"}` : "no road found"}`);
       } else failed = [...failed, { id, after: now() + WARM_RETRY_MS }];
       return true;
     };

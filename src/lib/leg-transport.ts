@@ -21,8 +21,8 @@ export type TwelveGoCta =
 
 export type PartnerCta = { provider: "klook" | "aviasales"; href: string; label: string };
 
-/** From openrouteservice (roads/service.ts), once looked up. */
-export type RoadInfo = { distanceKm: number; driveTimeMin: number };
+/** From openrouteservice (roads/service.ts), once looked up. No time when it isn't plausible (roads/speed.ts). */
+export type RoadInfo = { distanceKm: number; driveTimeMin?: number };
 
 export type LegTransport = {
   tier: LegTier;
@@ -109,7 +109,7 @@ export function legTransport({
   return {
     tier,
     modes: tier === "road" ? (isBusRoad(leg, road) ? BUS_MODES : LOCAL_MODES) : GUIDE_MODES[tier],
-    ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, driveTimeMin: road.driveTimeMin }),
+    ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, ...(road.driveTimeMin && { driveTimeMin: road.driveTimeMin }) }),
     source: "rough-guide",
     primaryCta: checking && !isFlight && route ? route : searchForm,
     ...(secondaryCta && { secondaryCta }),

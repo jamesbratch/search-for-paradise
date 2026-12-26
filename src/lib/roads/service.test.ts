@@ -4,7 +4,7 @@ import { BACKOFF_MS, CALLS_PER_DAY, CALLS_PER_MINUTE, createRoadService, RECHECK
 
 // No test sends a real request.
 const KEY = "test-ors-key-not-real";
-const place = (id: string, lat = 9.6, lng = 123.8) => ({ id, lat, lng });
+const place = (id: string, lat = 9.6, lng = 123.8) => ({ id, lat, lng, countryCode: "PH" as const });
 const A = place("a", 9.63, 124.03);
 const B = place("b", 9.58, 123.75);
 const route = (distance = 41_300, duration = 3_950) => Response.json({ routes: [{ summary: { distance, duration } }] });
@@ -16,7 +16,7 @@ function setUp(answer: () => Response | Promise<Response> = () => route(), env: 
   const fetchFn = vi.fn<typeof fetch>(async () => answer());
   const store = createMemoryStore();
   const make = () => createRoadService({ env, fetchFn, store, now: () => clock.now, log: (line) => lines.push(line), info: (line) => lines.push(line) });
-  return { clock, lines, fetchFn, make, ...make() };
+  return { clock, lines, fetchFn, store, make, ...make() };
 }
 
 describe("road lookups", () => {
@@ -40,6 +40,15 @@ describe("road lookups", () => {
       geometry: false,
     });
     expect(`${url}${init!.body}${lines}`).not.toContain(KEY);
+  });
+
+  it("leave out a time too fast for the country, but keep it stored as it came", async () => {
+    const { getRoad, store } = setUp(() => route(83_000, 3_900)); // 77 km/h
+    expect(await getRoad(A, B)).toEqual({ distanceKm: 83 });
+    expect(store.get("road:a>b", 1_000_000)).toMatchObject({ road: { metres: 83_000, seconds: 3_900 } });
+    const thai = { countryCode: "TH" as const };
+    expect(await getRoad({ ...A, ...thai }, { ...B, ...thai })).toEqual({ distanceKm: 83, driveTimeMin: 65 });
+    expect(await getRoad({ ...A, ...thai }, B)).toEqual({ distanceKm: 83 });
   });
 
   it("happen once for a leg, both ways, at once and after a restart", async () => {
@@ -176,6 +185,12 @@ describe("the cron run", () => {
     await warm(legsTo(1));
     expect(askedFor(fetchFn)).toBe(1);
     expect(lines[0]).toBe("[roads] warm-up: a>t0000 stored, no road found");
+  });
+
+  it("says when it stored a time that won't be shown", async () => {
+    const { warm, lines } = setUp(() => route(83_000, 3_900));
+    await warm(legsTo(1));
+    expect(lines[0]).toBe("[roads] warm-up: a>t0000 stored, 83 km, time hidden: too fast");
   });
 
   it("goes past a leg that fails, and asks again a day later", async () => {

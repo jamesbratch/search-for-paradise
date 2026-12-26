@@ -7,7 +7,7 @@ import { loadedRoadInfo, noRoadInfoOnServer, subscribeRoadInfo } from "./road-in
 
 const LINK = "underline hover:text-slate-900";
 
-/** The credit openrouteservice asks for, while a leg of the route shows a drive time. */
+/** The credit openrouteservice asks for, while a leg of the route shows a road distance. */
 export function RoadCredit({ places }: { places: Pick<Place, "id">[] }) {
   const roads = useSyncExternalStore(subscribeRoadInfo, loadedRoadInfo, noRoadInfoOnServer);
   const legs = useSyncExternalStore(subscribeLegInfo, loadedLegInfo, noLegInfoOnServer);
