@@ -151,6 +151,18 @@ export const AREAS = [
   { name: "Perhentian Kecil", countryCode: "MY", terms: ["perhentian kecil"], parent: "Perhentian Islands", centre: [5.916, 102.723] },
 ];
 
+/**
+ * Places whose hotels are so spread out that their median is in empty country: the pin is
+ * the median of the hotels within `PIN_KM` of the village where most of them are. `near`
+ * is that village, from the hotels themselves (Dec 2026).
+ */
+export const PIN_KM = 2;
+export const VILLAGE_PINS = new Map([
+  [19476, [16.9127, 121.0602]], // Banaue: the town, not halfway to Batad
+  [716194, [-7.9217, 112.9657]], // Bromo: Cemoro Lawang, the village on the rim
+  [512968, [2.6751, 98.8545]], // Samosir: Tuktuk
+]);
+
 /** "Kuta (Lombok)" → "area-kuta-lombok". */
 export const areaId = (name) =>
   `area-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
@@ -217,6 +229,12 @@ async function readHotels(csvPath) {
   return hotels;
 }
 
+export function pinOf(cityId, hotels) {
+  const [lat, lng] = VILLAGE_PINS.get(cityId) ?? [];
+  const village = lat === undefined ? [] : hotels.filter((h) => distanceKm({ lat, lng }, h) <= PIN_KM);
+  return medianPosition(village.length ? village : hotels);
+}
+
 function buildCityPlaces(hotels) {
   const summary = Object.fromEntries(
     [...COUNTRIES].map((code) => [code, { kept: 0, dropped: 0 }]),
@@ -244,7 +262,7 @@ function buildCityPlaces(hotels) {
       name,
       countryCode,
       country: group.find((h) => h.countryCode === countryCode).country,
-      ...medianPosition(positioned),
+      ...pinOf(cityId, positioned),
       hotelCount: group.length,
     });
   }

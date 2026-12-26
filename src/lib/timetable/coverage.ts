@@ -101,6 +101,25 @@ export const RECHECK: ReadonlySet<string> = new Set([
   "agoda-8691", // Jakarta
 ]);
 
+/** Added to the traveller places by hand on 26 Dec 2026: first in line for 12Go names and roads. */
+export const NEW_PLACES: readonly string[] = [
+  "agoda-102326", // Siquijor Island
+  "agoda-18874", // Puerto Galera
+  "agoda-175256", // La Union
+  "agoda-19476", // Banaue
+  "agoda-688616", // Sagada
+  "agoda-716194", // Bromo
+  "agoda-106065", // Banyuwangi
+  "agoda-512968", // Samosir
+  "agoda-21676", // Koh Kood
+  "agoda-17005", // Khao Yai
+  "agoda-17243", // Cat Ba Island
+  "agoda-228387", // Phong Nha
+  "agoda-105652", // Côn Đảo Islands
+  "agoda-106021", // Semporna
+  "agoda-710566", // Koh Rong Sanloem
+];
+
 /**
  * Asked for by hand, to be looked up before any other place. `since`: a lookup from before
  * then doesn't make it wait. `askFrom`: a place 12Go links it from that isn't among its
@@ -108,7 +127,8 @@ export const RECHECK: ReadonlySet<string> = new Set([
  */
 export type Priority = { since: number; askFrom?: string };
 export const PRIORITY: ReadonlyMap<string, Priority> = new Map([
-  ["agoda-688616", { since: Date.parse("2026-12-26T09:00:00Z"), askFrom: "agoda-179122" }], // Sagada, from Quezon City
+  ...NEW_PLACES.map((id): [string, Priority] => [id, { since: Date.parse("2026-12-26T21:00:00Z") }]),
+  ["agoda-688616", { since: Date.parse("2026-12-26T21:00:00Z"), askFrom: "agoda-179122" }], // Sagada, from Quezon City
   ["agoda-18868", { since: Date.parse("2026-12-26T09:00:00Z") }], // Bataan
 ]);
 

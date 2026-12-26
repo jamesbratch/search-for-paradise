@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "../store";
 import type { Place } from "../types";
 import { createBlockGate } from "./block-gate";
-import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, PRIORITY, type Priority, RECHECK, sameNamePlaces } from "./coverage";
+import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, NEW_PLACES, PRIORITY, type Priority, RECHECK, sameNamePlaces } from "./coverage";
 import { timetablePage } from "./fixtures/page";
 import { createNameStore, fileNames, type NameEntry } from "./name-store";
 import { toSlug } from "./names.mjs";
@@ -181,9 +181,22 @@ describe("resolver", () => {
       expect(asked).toHaveLength(first * 2);
     });
 
-    it("are Sagada, from Quezon City, and Bataan", () => {
+    it("are the places added by hand, Sagada from Quezon City, and Bataan", () => {
       const name = (id?: string) => coveragePlaces.find((p) => p.place.id === id)?.place.name;
-      expect([...PRIORITY].map(([id, p]) => [name(id), name(p.askFrom)])).toEqual([["Sagada", "Quezon City"], ["Bataan", undefined]]);
+      expect([...PRIORITY.keys()]).toEqual([...NEW_PLACES, "agoda-18868"]);
+      expect(name("agoda-18868")).toBe("Bataan");
+      expect([...PRIORITY].filter(([, p]) => p.askFrom).map(([id, p]) => [name(id), name(p.askFrom)])).toEqual([["Sagada", "Quezon City"]]);
+    });
+
+    it("can each be asked about: a neighbour to ask from, and a name of their own", () => {
+      const sameName = sameNamePlaces(coveragePlaces, fileNames);
+      for (const id of NEW_PLACES) {
+        const item = coveragePlaces.find((p) => p.place.id === id)!;
+        expect(item.traveller, id).toBe(true);
+        if (fileNames.get(id)?.slug) continue;
+        expect(sameName.has(id), id).toBe(false);
+        expect(neighboursOf(item.place, coveragePlaces, (other) => fileNames.get(other)).length, id).toBeGreaterThan(0);
+      }
     });
   });
 

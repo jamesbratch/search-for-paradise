@@ -42,6 +42,16 @@ describe("road lookups", () => {
     expect(`${url}${init!.body}${lines}`).not.toContain(KEY);
   });
 
+  it("ask again where a pin has moved since the answer was stored", async () => {
+    const { getRoad, fetchFn, store, clock } = setUp();
+    const bromo = place("agoda-716194");
+    for (const id of ["a>agoda-716194", "a>b"]) store.set(`road:${id}`, { road: { metres: 9_000, seconds: 900 }, checkedAt: clock.now }, Infinity);
+    expect((await getRoad(A, bromo))?.distanceKm).toBe(41);
+    await getRoad(bromo, A);
+    expect((await getRoad(A, B))?.distanceKm).toBe(9);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it("leave out a time too fast for the country, but keep it stored as it came", async () => {
     const { getRoad, store } = setUp(() => route(83_000, 3_900)); // 77 km/h
     expect(await getRoad(A, B)).toEqual({ distanceKm: 83 });
