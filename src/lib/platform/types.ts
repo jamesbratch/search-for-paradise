@@ -1,3 +1,4 @@
+import type { Accounts } from "../accounts/service";
 import type { FlightPreview } from "../flights/preview";
 import type { FlightQuery } from "../flights/service";
 import type { RoadInfo } from "../leg-transport";
@@ -14,6 +15,10 @@ export const REQUESTS_PER_MINUTE = {
   roads: 60,
   hotels: 60,
   suggest: 5,
+  /** Asking for a sign-in link, or for Google's page. */
+  signin: 5,
+  /** Every other accounts and saved trips request. */
+  account: 30,
 } as const;
 export type LimitedRoute = keyof typeof REQUESTS_PER_MINUTE;
 
@@ -30,4 +35,6 @@ export interface Platform {
   road(from: Place, to: Place): Promise<RoadInfo | null>;
   flightPreview(query: FlightQuery): Promise<FlightPreview>;
   suggest(request: SuggestRequest, visitor: string): Promise<SuggestResult>;
+  /** Null where there are no accounts: their pages and routes then answer 404. */
+  accounts: Accounts | null;
 }

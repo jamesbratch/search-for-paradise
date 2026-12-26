@@ -21,10 +21,25 @@ export const KEYS = [
   "TRAVELPAYOUTS_TRS",
   "ORS_API_KEY",
 ];
-/** Settings with a default, so only declared when .env.local has them. */
-export const OPTIONAL_SETTINGS = ["AI_PROVIDER", "GEMINI_MODEL", "SUGGEST_DAILY_CAP"];
+/** Settings with a default, so only declared when a local env file has them. */
+export const OPTIONAL_SETTINGS = [
+  "AI_PROVIDER",
+  "GEMINI_MODEL",
+  "SUGGEST_DAILY_CAP",
+  // The accounts trial (docs/accounts.md): local only.
+  "BETTER_AUTH_SECRET",
+  "MAGIC_LINKS_TO_CONSOLE",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+];
 /** The preview's password. Locally optional; a deployed Worker without it answers 503. */
 export const PASSWORD = "PREVIEW_PASSWORD";
+
+/**
+ * The accounts trial's database, in .cloudflare/state on this computer. Never in a build: a
+ * deploy would create a real one. The id is made up, as `cf` wants a UUID. scripts/accounts-setup.mjs uses this id.
+ */
+export const LOCAL_DATABASE = "00000000-0000-4000-8000-000000000001";
 
 /**
  * `npm run dev:cloudflare` gives the Worker a value from .env.local only if its name is
@@ -33,7 +48,11 @@ export const PASSWORD = "PREVIEW_PASSWORD";
  * where a missing one could refuse it: there the keys are set on the Worker itself.
  */
 function localKeys() {
-  const local = existsSync(".env.local") ? parseEnv(readFileSync(".env.local", "utf8")) : {};
+  // The second is written by `npm run accounts:setup`, and wins, as in Vite.
+  const local = Object.assign(
+    {},
+    ...[".env.local", ".env.development.local"].filter(existsSync).map((file) => parseEnv(readFileSync(file, "utf8"))),
+  );
   const names = [...KEYS, ...[...OPTIONAL_SETTINGS, PASSWORD].filter((setting) => local[setting])];
   return Object.fromEntries(names.map((key) => [key, bindings.secret()]));
 }
@@ -73,11 +92,13 @@ export default defineConfig(({ mode }) => ({
       LIMIT_TIMETABLE: perMinute("1003", REQUESTS_PER_MINUTE.timetable),
       LIMIT_HOTELS: perMinute("1004", REQUESTS_PER_MINUTE.hotels),
       LIMIT_SUGGEST: perMinute("1005", REQUESTS_PER_MINUTE.suggest),
+      LIMIT_SIGNIN: perMinute("1008", REQUESTS_PER_MINUTE.signin),
+      LIMIT_ACCOUNT: perMinute("1009", REQUESTS_PER_MINUTE.account),
       LIMIT_ROADS: perMinute("1007", REQUESTS_PER_MINUTE.roads),
       // MAX_FAILED_LOGINS in src/lib/preview-lock.ts. Not imported: `vite dev` can't load a
       // file in the Worker once this one has imported it.
       LIMIT_LOGIN: perMinute("1006", 10),
-      ...(mode === "development" ? localKeys() : {}),
+      ...(mode === "development" ? { DB: bindings.d1({ id: LOCAL_DATABASE, name: "accounts-trial" }), ...localKeys() } : {}),
     },
   }),
 }));

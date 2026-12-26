@@ -25,6 +25,7 @@ import type { ReactNode } from "react";
 import { LegCard } from "./LegCard";
 import { NightsBadge } from "./NightsBadge";
 import { RoadCredit } from "./RoadCredit";
+import { SaveTrip } from "./SaveTrip";
 import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
@@ -37,6 +38,7 @@ export function ItineraryPanel({
   transport,
   klook = {},
   splits = {},
+  canSave = false,
   onReplaceStop,
   expanded,
   onToggleExpanded,
@@ -54,6 +56,8 @@ export function ItineraryPanel({
   klook?: Record<string, KlookDestination>;
   /** Stops at regions since split up, with the towns to choose from. */
   splits?: Record<string, RegionPicker>;
+  /** Whether there are accounts to save the trip in. */
+  canSave?: boolean;
   onReplaceStop?: (id: string, replacementId: string) => void;
   expanded: boolean;
   onToggleExpanded: () => void;
@@ -231,6 +235,7 @@ export function ItineraryPanel({
         >
           See hotels for each stop
         </Link>
+        {canSave && <SaveTrip trip={serializeTrip(trip)} />}
         {trip.stops.length > 1 && (
           <p className="mt-1 text-center text-[11px] leading-4 text-slate-600">
             Transport links go to 12Go, and flight links to Aviasales. Affiliate

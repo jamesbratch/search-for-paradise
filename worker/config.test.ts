@@ -26,6 +26,11 @@ describe("cloudflare.config.ts", () => {
     expect(values.filter((type) => type === "secret" || type === "text")).toEqual([]);
   });
 
+  it("has the accounts database in local runs only: a deploy with it would create one", () => {
+    expect(envFor("development").DB.type).toBe("d1");
+    expect(Object.values(envFor("production")).map((binding) => binding.type)).not.toContain("d1");
+  });
+
   it("limits wrong passwords as the lock does", () => {
     expect(envFor("production").LIMIT_LOGIN).toMatchObject({ simple: { limit: MAX_FAILED_LOGINS, period: 60 } });
   });
