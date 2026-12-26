@@ -133,9 +133,10 @@ the facts in `src/lib/legs.ts`. The first tier that fits:
      airport, below). Aviasales leads; the form is one quieter line.
    - **road**: by the road's length, under 30 km "Local trip · usually tricycle, taxi or
      van (rough guide)", else "Usually bus or van (rough guide)", with "120 km by road ·
-     about 2 h 40 min (rough guide)" from openrouteservice (below). Until the length is
-     known, a leg of 30 km or more in a straight line is a bus or van, as the road is
-     longer still. A distance or time is never estimated.
+     about 2 h 40 min without traffic (rough guide)" from openrouteservice (below), which
+     knows no traffic. Until the length is known, a leg of 30 km or more in a straight
+     line is a bus or van, as the road is longer still. A distance or time is never
+     estimated.
    - **boat**: no road goes all the way. "Usually by boat (rough guide) · check locally or
      search 12Go", never a drive time.
    - Road and boat legs get one Klook link, a search for private transfers, when an end is

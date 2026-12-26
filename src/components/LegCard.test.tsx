@@ -80,7 +80,7 @@ describe("LegCardView", () => {
   it("shows a road distance and drive time once a routing provider gives them", () => {
     const road = leg("area-loboc", "area-panglao");
     const transport = legTransport({ leg: road, road: { distanceKm: 41, driveTimeMin: 65 } });
-    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 5 min (rough guide)");
+    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 5 min without traffic (rough guide)");
   });
 
   it("shows an island leg without a timetable as a boat trip, with no distance or time", () => {
