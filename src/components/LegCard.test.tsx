@@ -68,6 +68,43 @@ describe("LegCardView", () => {
     expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
   });
 
+  describe("a long leg from a place without an airport", () => {
+    const SAGADA = "agoda-688616";
+    const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
+      renderToStaticMarkup(<LegCardView leg={leg(SAGADA, "agoda-18041")} {...props} />);
+    const flights: FlightPreview = {
+      status: "ok",
+      month: "2027-01",
+      airports: {
+        from: { iata: "MNL", name: "Ninoy Aquino International Airport" },
+        to: { iata: "IAO", name: "Siargao Airport" },
+        fromReplaced: false, toReplaced: false, several: false, fromFar: "road",
+      },
+      direct: { priceUsd: 60, durationMinutes: 100 },
+      withStops: null,
+      liveUrl: null,
+    };
+
+    it("names the nearest airport with flights and the road trip to it, without a time", () => {
+      const html = view({ flights });
+      expect(html).toContain("Nearest airport with flights: Ninoy Aquino (MNL), a long road trip from Sagada");
+      expect(html).toContain("Cheapest ticket: Ninoy Aquino (MNL) to Siargao (IAO)");
+      expect(html).toContain("Direct flights found");
+    });
+
+    it("names no airport before the prices are in, or without any", () => {
+      expect(view({ flightsChecking: true })).toContain(FLIGHT_CHECKING);
+      const none = view({ flights: { ...flights, status: "none", month: null, airports: null, direct: null } });
+      expect(none).toContain(FLIGHT_NO_DATA);
+      for (const html of [view({ flightsChecking: true }), view({}), none]) expect(html).not.toMatch(/airport/i);
+    });
+  });
+
+  it("says bus or van where a road goes all the way", () => {
+    expect(render("agoda-175256", "agoda-688616")).toContain("Usually bus or van"); // La Union to Sagada
+    expect(render("phuket", "koh-phi-phi")).toContain("Usually ferry, boat, bus or van");
+  });
+
   describe("a leg from an island", () => {
     const land = (className: string) => ({
       routes: [{

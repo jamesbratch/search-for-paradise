@@ -4,7 +4,7 @@
 // the last 48 hours, never live, and we never say a flight does not exist.
 
 import { shortAirportName } from "../legs";
-import type { FlightAirport } from "./airports";
+import type { Far, FlightAirport } from "./airports";
 
 /** Bookings through the "See live flights" button show under this sub_id in Travelpayouts' stats. */
 export const FLIGHT_SUB_ID = "sfp-flight";
@@ -30,6 +30,9 @@ export type FlightAirports = {
   /** The place's nearest airport has no flight data in any month: this is the next one that has. */
   fromReplaced: boolean;
   toReplaced: boolean;
+  /** The place has no airport near it: this one is a long trip away, by road or with a boat. */
+  fromFar?: Far;
+  toFar?: Far;
   /** The search covered several airports of a city, so the card says which one the ticket uses. */
   several: boolean;
 };
@@ -73,9 +76,19 @@ export function replacedAirportLines({ airports }: FlightPreview): string[] {
   ];
 }
 
-/** "Cheapest ticket: Phuket (HKT) to Suvarnabhumi (BKK)", when a city's airports were searched together. */
+/** "Nearest airport with flights: Manila (MNL), a long road trip from Sagada". Never how long. */
+export function farAirportLines({ airports }: FlightPreview, from: string, to: string): string[] {
+  const line = (airport: FlightAirport, place: string, far: Far) =>
+    `Nearest airport with flights: ${airportLabel(airport)}, a long ${far === "road" ? "road trip" : "trip by boat and road"} from ${place}`;
+  return [
+    ...(airports?.fromFar ? [line(airports.from, from, airports.fromFar)] : []),
+    ...(airports?.toFar ? [line(airports.to, to, airports.toFar)] : []),
+  ];
+}
+
+/** "Cheapest ticket: Phuket (HKT) to Suvarnabhumi (BKK)", when a city's airports were searched together, or one is far. */
 export const ticketAirportsText = ({ status, airports }: FlightPreview): string | null =>
-  status === "ok" && airports?.several ? `Cheapest ticket: ${airportLabel(airports.from)} to ${airportLabel(airports.to)}` : null;
+  status === "ok" && airports && (airports.several || airports.fromFar || airports.toFar) ? `Cheapest ticket: ${airportLabel(airports.from)} to ${airportLabel(airports.to)}` : null;
 
 /** "2027-02" → "February 2027". */
 const monthName = (month: string) =>

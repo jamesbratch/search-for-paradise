@@ -102,6 +102,8 @@ describe("transportFor", () => {
     expect(transportFor("area-el-nido")).toEqual({
       airport: { iata: "ENI", name: expect.any(String), distanceKm: expect.any(Number) },
       twelveGoSlug: "el-nido",
+      landmass: "palawan",
+      hasFarAirport: false,
     });
     expect(transportFor("agoda-17193").twelveGoSlug).toBe("bali");
     expect(transportFor("krabi-ao-nang").twelveGoSlug).toBe("ao-nang");

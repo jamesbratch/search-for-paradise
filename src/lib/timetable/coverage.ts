@@ -102,6 +102,17 @@ export const RECHECK: ReadonlySet<string> = new Set([
   "agoda-8691", // Jakarta
 ]);
 
+/**
+ * Asked for by hand, to be looked up before any other place. `since`: a lookup from before
+ * then doesn't make it wait. `askFrom`: a place 12Go links it from that isn't among its
+ * neighbours, asked first. The own-name rule is the same.
+ */
+export type Priority = { since: number; askFrom?: string };
+export const PRIORITY: ReadonlyMap<string, Priority> = new Map([
+  ["agoda-688616", { since: Date.parse("2026-12-26T09:00:00Z"), askFrom: "agoda-179122" }], // Sagada, from Quezon City
+  ["agoda-18868", { since: Date.parse("2026-12-26T09:00:00Z") }], // Bataan
+]);
+
 export const NEAREST = 5;
 
 export type Neighbour = { id: string; countryCode: string; timetableName: string; slug: string; km: number };
@@ -109,12 +120,13 @@ export type Neighbour = { id: string; countryCode: string; timetableName: string
 /**
  * Where to look a place up from: the 5 nearest places in its country with a confirmed
  * slug, one per slug, and the country's nearest major hub if it isn't one of them.
- * Nearest first.
+ * Nearest first, after `first`, a place to ask from whatever its distance.
  */
 export function neighboursOf(
   place: Place,
   places: readonly CoveragePlace[],
   entryOf: (placeId: string) => NameEntry | undefined,
+  first?: string,
 ): Neighbour[] {
   const bySlug = new Map<string, Neighbour & { hub: boolean }>();
   for (const { place: other } of places) {
@@ -131,7 +143,8 @@ export function neighboursOf(
   const sorted = [...bySlug.values()].sort((a, b) => a.km - b.km);
   const nearestHub = sorted.find((n) => n.hub);
   return sorted
-    .filter((n, index) => index < NEAREST || n === nearestHub)
+    .filter((n, index) => index < NEAREST || n === nearestHub || n.id === first)
+    .sort((a, b) => Number(b.id === first) - Number(a.id === first))
     .map(({ id, countryCode, timetableName, slug, km }) => ({ id, countryCode, timetableName, slug, km }));
 }
 

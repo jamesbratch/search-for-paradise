@@ -1,7 +1,7 @@
 // Recent flight prices for flight legs, from /api/flights. Only cards of legs shown
 // as flights ask, once each is on screen.
 
-import type { FlightAirport } from "@/lib/flights/airports";
+import type { Far, FlightAirport } from "@/lib/flights/airports";
 import { type FlightPreview, NO_FLIGHT_PREVIEW } from "@/lib/flights/preview";
 
 const UNAVAILABLE: FlightPreview = { ...NO_FLIGHT_PREVIEW, status: "unavailable" };
@@ -16,11 +16,22 @@ const airport = (value: unknown): FlightAirport | null => {
   return typeof iata === "string" && /^[A-Z]{3}$/.test(iata) && typeof name === "string" ? { iata, name } : null;
 };
 
+const far = (value: unknown): Far | undefined => (value === "road" || value === "sea" ? value : undefined);
+
 function readAirports(value: unknown): FlightPreview["airports"] {
   const a = (value ?? {}) as Record<string, unknown>;
   const [from, to] = [airport(a.from), airport(a.to)];
   if (!from || !to) return null;
-  return { from, to, fromReplaced: a.fromReplaced === true, toReplaced: a.toReplaced === true, several: a.several === true };
+  const [fromFar, toFar] = [far(a.fromFar), far(a.toFar)];
+  return {
+    from,
+    to,
+    fromReplaced: a.fromReplaced === true,
+    toReplaced: a.toReplaced === true,
+    several: a.several === true,
+    ...(fromFar && { fromFar }),
+    ...(toFar && { toFar }),
+  };
 }
 
 /** Keeps only what the card uses, in the shape it expects. */

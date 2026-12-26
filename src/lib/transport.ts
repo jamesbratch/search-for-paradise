@@ -3,9 +3,12 @@
 
 import { z } from "zod";
 import rawOverrides from "../data/airport-overrides.json";
+import rawFar from "../data/far-airports.json";
+import rawLand from "../data/landmasses.json";
 import rawOthers from "../data/other-airports.json";
 import rawAirports from "../data/place-airports.json";
 import { type FlightEnd, flightEnds } from "./flights/airports";
+import { crossesWater } from "./islands";
 import { NO_TRANSPORT, type PlaceTransport } from "./legs";
 import { getPlace } from "./place-index";
 import { mergeLearnedNames, readLearnedNames } from "./timetable/learned-names";
@@ -29,10 +32,25 @@ const airports = z
 /** The other airports within 80 km (or chosen by hand), nearest first. */
 const otherAirports = z.record(z.string(), z.array(airportSchema).min(1)).parse(rawOthers);
 
-/** Where to search flights for a place, best first; none when it has no airport. */
+/** For places without one: the airports within 300 km, nearest first (long legs only). */
+const farAirports = z.record(z.string(), z.array(airportSchema.extend({ lat: z.number(), lng: z.number() })).min(1)).parse(rawFar);
+const land: { places: Record<string, string>; airports: Record<string, string> } = rawLand;
+
+/**
+ * Where to search flights for a place, best first. Without an airport of its own, the
+ * ones further away, marked so; none when there are none of those either.
+ */
 export function flightEndsFor(placeId: string): FlightEnd[] {
   const airport = airports[placeId];
-  return airport ? flightEnds([airport, ...(otherAirports[placeId] ?? [])]) : [];
+  if (airport) return flightEnds([airport, ...(otherAirports[placeId] ?? [])]);
+  // "" is no place: whether this place is cut off from everywhere else.
+  const cutOff = crossesWater({ id: placeId }, { id: "" });
+  return flightEnds(
+    (farAirports[placeId] ?? []).map((a) => ({
+      ...a,
+      far: !cutOff && land.airports[a.iata] === land.places[placeId] ? "road" : "sea",
+    })),
+  );
 }
 
 /** data/12go-names.json with the slugs learned while running, as at server start. */
@@ -42,8 +60,9 @@ export function transportFor(placeId: string): PlaceTransport {
   const airport = airports[placeId] ?? null;
   const names = knownNames.get(placeId);
   const slug = names?.status === "ok" ? names.slug : null;
-  if (!airport && !slug) return NO_TRANSPORT;
-  return { airport, twelveGoSlug: slug };
+  const landmass = land.places[placeId];
+  if (!airport && !slug && !landmass) return NO_TRANSPORT;
+  return { airport, twelveGoSlug: slug, landmass, hasFarAirport: !airport && placeId in farAirports };
 }
 
 /** Transport for each id that has any, keyed by place id. */
