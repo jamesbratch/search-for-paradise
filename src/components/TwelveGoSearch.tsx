@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatTravelDay } from "@/lib/format";
+import { AffiliateTag } from "./Affiliate";
 import { EMBED_HEIGHT_MESSAGE, formEmbedSrc, LEG_SUB_ID } from "@/lib/twelve-go-form";
 
 /** What the frame may do: run 12Go's script and open its search in a new tab. No same-origin. */
@@ -18,29 +19,40 @@ export const travelDayNote = (date: string) => `Set the date to ${formatTravelDa
 export const QUIET_SEARCH_PROMPT = "Ferry or bus instead?";
 export const QUIET_SEARCH_ACTION = "Search on 12Go";
 
+/** 12Go on a local trip, which few book ahead: plain text, not a button in bold. */
+export const QUIET_LINK = "text-slate-600 underline underline-offset-2 group-hover:text-slate-900";
+export const MAIN_LINK = "text-sm font-semibold text-teal-800 group-hover:underline";
+
+const ROW = "group -mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-1.5 px-3 text-left";
+
 /**
  * "Search this leg on 12Go": on tap, 12Go's own search form, prefilled with both
- * places, in a sandboxed frame. Nothing from 12Go loads until the tap. `quiet`
- * (flight legs): "Ferry or bus instead? Search on 12Go", opening the same form.
+ * places, in a sandboxed frame. Nothing from 12Go loads until the tap. `quiet` opens the
+ * same form from a lighter line: "Ferry or bus instead? Search on 12Go" on flight legs,
+ * the same words as plain text on local trips.
  */
-export function TwelveGoSearch({ from, to, date, quiet = false }: { from: string; to: string; date: string; quiet?: boolean }) {
+export function TwelveGoSearch({ from, to, date, quiet }: { from: string; to: string; date: string; quiet?: "flight" | "local" }) {
   const [open, setOpen] = useState(false);
   if (open) return <TwelveGoForm from={from} to={to} date={date} subId={LEG_SUB_ID} />;
-  return quiet ? (
+  return quiet === "flight" ? (
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="-mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center px-3 text-left text-slate-600"
+      className={`${ROW} text-slate-600`}
     >
-      {QUIET_SEARCH_PROMPT}&nbsp;<span className="font-semibold text-teal-800 hover:underline">{QUIET_SEARCH_ACTION}</span>
+      <span>
+        {QUIET_SEARCH_PROMPT}&nbsp;<span className="font-semibold text-teal-800 group-hover:underline">{QUIET_SEARCH_ACTION}</span>
+      </span>
+      <AffiliateTag />
     </button>
   ) : (
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="-mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center px-3 text-left text-sm font-semibold text-teal-800 hover:underline"
+      className={ROW}
     >
-      Search this leg on 12Go
+      <span className={quiet === "local" ? QUIET_LINK : MAIN_LINK}>Search this leg on 12Go</span>
+      <AffiliateTag />
     </button>
   );
 }

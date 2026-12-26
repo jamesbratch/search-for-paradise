@@ -34,6 +34,8 @@ export type LegTransport = {
   roadDistanceKm?: number;
   driveTimeMin?: number;
   source: "12go" | "rough-guide";
+  /** By road and under BUS_ROAD_KM: few book ahead, so the 12Go link is a quiet one. */
+  local: boolean;
   primaryCta: TwelveGoCta;
   secondaryCta?: PartnerCta;
 };
@@ -50,8 +52,8 @@ const BUS_MODES = [mode("🚌", "Bus"), mode("🚐", "Van")];
 
 /** By road, from this far on, a leg is no local trip. */
 export const BUS_ROAD_KM = 30;
-export const LOCAL_ROAD_TEXT = "Local trip · usually tricycle, taxi or van (rough guide)";
-export const BUS_ROAD_TEXT = "Usually bus or van (rough guide)";
+export const LOCAL_ROAD_TEXT = "Local trip · usually tricycle, taxi or van";
+export const BUS_ROAD_TEXT = "Usually bus or van";
 
 /**
  * By the road's length. Until that is known, a leg already this long in a straight line is
@@ -60,7 +62,7 @@ export const BUS_ROAD_TEXT = "Usually bus or van (rough guide)";
 const isBusRoad = (leg: Leg, road: RoadInfo | null) => (road?.distanceKm ?? leg.km) >= BUS_ROAD_KM;
 
 export const roadTierText = (transport: LegTransport) => (transport.modes === BUS_MODES ? BUS_ROAD_TEXT : LOCAL_ROAD_TEXT);
-export const BOAT_TIER_TEXT = "Usually by boat (rough guide) · check locally or search 12Go";
+export const BOAT_TIER_TEXT = "Usually by boat · check locally or search 12Go";
 
 export const KLOOK_TRANSFER_LABEL = "Private transfers on Klook";
 
@@ -91,6 +93,7 @@ export function legTransport({
 
   const link = twelveGoLink({ fromSlug: leg.slugs.from, toSlug: leg.slugs.to, date: leg.date, today });
   const route: TwelveGoCta | null = link && { provider: "12go", kind: "route", ...link };
+  const local = leg.byLand && !isFlight && !isBusRoad(leg, road);
   const modes = timetable ? timetableModes(timetable, crossesWater(from, to)) : [];
   if (modes.length > 0) {
     const duration = spanning(modes.flatMap((m) => (m.durationMinutes ? [m.durationMinutes] : [])));
@@ -99,6 +102,7 @@ export function legTransport({
       modes,
       ...(duration && { duration }),
       source: "12go",
+      local,
       primaryCta: route ?? searchForm,
       ...(aviasales && { secondaryCta: aviasales }),
     };
@@ -111,6 +115,7 @@ export function legTransport({
     modes: tier === "road" ? (isBusRoad(leg, road) ? BUS_MODES : LOCAL_MODES) : GUIDE_MODES[tier],
     ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, ...(road.driveTimeMin && { driveTimeMin: road.driveTimeMin }) }),
     source: "rough-guide",
+    local,
     primaryCta: checking && !isFlight && route ? route : searchForm,
     ...(secondaryCta && { secondaryCta }),
   };

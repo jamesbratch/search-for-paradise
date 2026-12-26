@@ -41,7 +41,7 @@ describe("loadFlights", () => {
   });
 
   it("keeps the change and total time of connecting flights, only in the expected shape", async () => {
-    const stops = { priceUsd: 108, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 190, longest: 790 } };
+    const stops = { priceUsd: 108, tickets: 2, transfers: 1, otherTransfers: 2, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 190, longest: 790, cheapest: 790 } };
     api.mockResolvedValueOnce(Response.json({ status: "ok", withStops: { ...stops, extra: 1 }, liveUrl: null }));
     expect((await loadFlights("a", "b", "2027-02-04", 2)).withStops).toEqual(stops);
     api.mockResolvedValueOnce(

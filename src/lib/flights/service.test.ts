@@ -123,7 +123,7 @@ describe("flight preview wording", () => {
     expect(flightPreviewText({ ...base, direct: { priceUsd: 31, durationMinutes: 75 } }, DAY)).toBe(
       "Direct flights found · about 1 h 15 min · from US$31",
     );
-    expect(flightPreviewText({ ...base, withStops: { priceUsd: 58, transfers: 1, via: null, totalMinutes: null } }, DAY)).toBe(
+    expect(flightPreviewText({ ...base, withStops: { priceUsd: 58, tickets: 3, transfers: 1, via: null, totalMinutes: null } }, DAY)).toBe(
       "No direct flights found in recent searches · usually 1 stop · from US$58",
     );
     expect(flightPreviewText({ ...base, status: "none" }, DAY)).toBeNull();
@@ -138,7 +138,7 @@ describe("flight preview wording", () => {
         airports: null,
         liveUrl: null,
         direct: null,
-        withStops: { priceUsd: 108, transfers: 1, via: null, totalMinutes: null, ...stops },
+        withStops: { priceUsd: 108, tickets: 3, transfers: 1, via: null, totalMinutes: null, ...stops },
       }, DAY);
     const start = "No direct flights found in recent searches · usually";
     const via = ["Ho Chi Minh City"];
@@ -147,11 +147,26 @@ describe("flight preview wording", () => {
     );
     expect(text({ via })).toBe(`${start} 1 stop via Ho Chi Minh City · from US$108`);
     expect(text({ totalMinutes: { shortest: 240, longest: 260 } })).toBe(`${start} 1 stop · about 4 h 10 min · from US$108`);
-    // Far apart: both ends, never one figure that hides the overnight wait.
-    expect(text({ via, totalMinutes: { shortest: 190, longest: 790 } })).toBe(
-      `${start} 1 stop via Ho Chi Minh City · 3 h 10 min to 13 h 10 min · from US$108`,
-    );
+    // Far apart: the fastest, and the cheapest one's own time, which may have an overnight wait.
+    const wide = { shortest: 190, longest: 790 };
+    const fastest = `${start} 1 stop via Ho Chi Minh City · fastest 3 h 10 min · from US$108`;
+    expect(text({ via, totalMinutes: { ...wide, cheapest: 790 } })).toBe(`${fastest}, taking 13 h 10 min`);
+    expect(text({ via, totalMinutes: { ...wide, cheapest: 191 } })).toBe(fastest);
+    expect(text({ via, totalMinutes: wide })).toBe(fastest);
     expect(text({ transfers: 2, via: ["Iloilo", "Singapore"] })).toBe(`${start} 2 stops via Iloilo and Singapore · from US$108`);
+  });
+
+  it("says 'usually' only from three tickets on, else how many searches it is from", () => {
+    const text = (stops: object, month = "2027-02") =>
+      flightPreviewText({
+        status: "ok", month, airports: null, liveUrl: null, direct: null,
+        withStops: { priceUsd: 108, tickets: 3, transfers: 1, via: null, totalMinutes: null, ...stops },
+      }, DAY)!.replace("No direct flights found in recent searches · ", "");
+    expect(text({})).toBe("usually 1 stop · from US$108");
+    expect(text({ tickets: 2 })).toBe("1 stop · from US$108 · from 2 recent searches");
+    expect(text({ tickets: 1, via: ["Hanoi"] })).toBe("1 stop via Hanoi · from US$108 · from 1 recent search");
+    expect(text({ tickets: 2, otherTransfers: 2, via: ["Hanoi"] })).toBe("1 or 2 stops · from US$108 · from 2 recent searches");
+    expect(text({ tickets: 1 }, "2027-03")).toBe("1 stop · from US$108 · from 1 recent search in March 2027");
   });
 
   it("names the month the prices are for", () => {
@@ -187,13 +202,18 @@ describe("summarise", () => {
     expect(summarise([ticket(80, 2), ticket(60, 1), ticket(70, 1)] as never)).toEqual({
       status: "ok",
       direct: null,
-      withStops: { priceUsd: 60, transfers: 1, via: null, totalMinutes: null },
+      withStops: { priceUsd: 60, tickets: 3, transfers: 1, via: null, totalMinutes: null },
     });
   });
 
-  it("gives the whole trip's time, of the tickets with the usual number of stops only", () => {
+  it("says when the only two tickets have different numbers of stops", () => {
+    expect(summarise([ticket(80, 2), ticket(60, 1)] as never).withStops).toMatchObject({ tickets: 2, transfers: 1, otherTransfers: 2 });
+    expect(summarise([ticket(80, 1), ticket(60, 1)] as never).withStops).not.toHaveProperty("otherTransfers");
+  });
+
+  it("gives the whole trip's time, of every ticket and of the cheapest", () => {
     const tickets = [ticket(80, 2, 300, { duration: 2000 }), ticket(60, 1, 125, { duration: 650 }), ticket(70, 1, 130, { duration: 190 })];
-    expect(summarise(tickets as never).withStops?.totalMinutes).toEqual({ shortest: 190, longest: 650 });
+    expect(summarise(tickets as never).withStops?.totalMinutes).toEqual({ shortest: 190, longest: 2000, cheapest: 650 });
     // Not longer than the time in the air: not the whole trip.
     expect(summarise([ticket(60, 1, 125, { duration: 125 })] as never).withStops?.totalMinutes).toBeNull();
     expect(summarise([ticket(60, 1, 125, { duration: undefined })] as never).withStops?.totalMinutes).toBeNull();
@@ -353,9 +373,10 @@ describe("createFlightService", () => {
       const { fetchFn, preview } = await lookUp([on("2027-03-04", 110)], { routes: () => graphql([changing("SGN")]) });
       expect(preview.withStops).toEqual({
         priceUsd: 110,
+        tickets: 1,
         transfers: 1,
         via: ["Ho Chi Minh City"],
-        totalMinutes: { shortest: 350, longest: 350 },
+        totalMinutes: { shortest: 350, longest: 350, cheapest: 350 },
       });
       expect(String(routeCalls(fetchFn)[0][1]?.body)).toContain('depart_months:\\"2027-03-01\\"');
     });
@@ -496,9 +517,10 @@ describe("createFlightService", () => {
       const [a, b] = await Promise.all([getFlightPreview(QUERY), getFlightPreview(QUERY)]);
       expect(a.withStops).toEqual({
         priceUsd: 108,
+        tickets: 1,
         transfers: 1,
         via: ["Ho Chi Minh City"],
-        totalMinutes: { shortest: 250, longest: 250 },
+        totalMinutes: { shortest: 250, longest: 250, cheapest: 250 },
       });
       expect(b).toEqual(a);
       await getFlightPreview({ ...QUERY, date: "2027-02-20" });
@@ -537,7 +559,7 @@ describe("createFlightService", () => {
         const { getFlightPreview } = createFlightService({ env: ENV, fetchFn, now: () => time });
         expect(await getFlightPreview(QUERY)).toMatchObject({
           status: "ok",
-          withStops: { priceUsd: 108, via: null, totalMinutes: { shortest: 250, longest: 250 } },
+          withStops: { priceUsd: 108, via: null, totalMinutes: { shortest: 250, longest: 250, cheapest: 250 } },
         });
         fail = false;
         await getFlightPreview(QUERY);

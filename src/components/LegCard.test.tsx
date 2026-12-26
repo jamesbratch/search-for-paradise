@@ -31,6 +31,8 @@ const leg = (fromId: string, toId: string, withTransport = true) =>
     date: "2027-01-05",
   });
 
+const ROUGH_GUIDE = '<span class="text-slate-600"> (rough guide)</span>';
+
 type CardProps = Omit<Parameters<typeof LegCardView>[0], "transport"> & { today?: string | null };
 /** The view with the transport object LegCard makes for it. */
 const Card = ({ today = null, ...props }: CardProps) => (
@@ -69,10 +71,9 @@ describe("LegCardView", () => {
 
   it("shows a road leg without a timetable as a local trip, with no distance or time", () => {
     const html = render("area-loboc", "area-panglao");
-    expect(html).toContain(`<p>${LOCAL_ROAD_TEXT}</p>`);
+    expect(html).toContain(`<p>${LOCAL_ROAD_TEXT}${ROUGH_GUIDE}</p>`);
     expect(html).not.toMatch(/\d+ (km|min|h)\b/);
     expect(html).toContain("Private transfers on Klook");
-    expect(html).toContain("Affiliate link: we may earn a commission at no extra cost to you.");
     expect(render("area-sidemen", "area-lovina")).not.toMatch(/klook/i);
     expect(renderToStaticMarkup(<Card leg={leg("area-loboc", "area-panglao")} checking />)).not.toMatch(/klook/i);
   });
@@ -80,14 +81,55 @@ describe("LegCardView", () => {
   it("shows a road distance and drive time once a routing provider gives them", () => {
     const road = leg("area-loboc", "area-panglao");
     const transport = legTransport({ leg: road, road: { distanceKm: 41, driveTimeMin: 65 } });
-    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 5 min without traffic (rough guide)");
+    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain(`<p>Usually bus or van</p><p>41 km by road · about 1 h 5 min without traffic${ROUGH_GUIDE}</p>`);
     const noTime = legTransport({ leg: road, road: { distanceKm: 83 } });
-    expect(renderToStaticMarkup(<LegCardView leg={road} transport={noTime} />)).toContain("<p>83 km by road (rough guide)</p>");
+    expect(renderToStaticMarkup(<LegCardView leg={road} transport={noTime} />)).toContain(`<p>83 km by road${ROUGH_GUIDE}</p>`);
+  });
+
+  it("says 'rough guide' once a card, after the last rough line", () => {
+    const road = leg("area-loboc", "area-panglao");
+    const cards = [
+      render("area-loboc", "area-panglao"),
+      render("area-gili-trawangan", "area-gili-air"),
+      render("agoda-1622", "area-el-nido"),
+      renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} expanded />),
+      renderToStaticMarkup(<LegCardView leg={road} transport={legTransport({ leg: road, road: { distanceKm: 25, driveTimeMin: 40 } })} />),
+    ];
+    for (const html of cards) expect(html.split("(rough guide)")).toHaveLength(2);
+  });
+
+  it("tags every partner link and 12Go search 'Affiliate', with no sentence on the card", () => {
+    const flights: FlightPreview = { status: "none", month: null, airports: null, direct: null, withStops: null, liveUrl: "https://tp.media/r?x=1" };
+    const cards: [string, number][] = [
+      [render("area-loboc", "area-panglao"), 2], // 12Go's form and Klook
+      [renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />), 1],
+      [renderToStaticMarkup(<Card leg={leg("agoda-1622", "area-el-nido")} flights={flights} />), 2],
+    ];
+    for (const [html, links] of cards) {
+      expect(html.split(">Affiliate</span>")).toHaveLength(links + 1);
+      expect((html.match(/<a |Search this leg|Search on 12Go/g) ?? [])).toHaveLength(links);
+      expect(html).not.toContain("commission");
+    }
+  });
+
+  it("shows 12Go as a quiet text link on a local trip under 30 km, else as the main one", () => {
+    const road = leg("area-loboc", "area-panglao");
+    const at = (distanceKm: number) => renderToStaticMarkup(<LegCardView leg={road} transport={legTransport({ leg: road, road: { distanceKm } })} />);
+    const search = (html: string) => /<span class="([^"]*)">Search this leg on 12Go/.exec(html)![1];
+    expect(search(at(29))).toContain("underline-offset-2");
+    expect(search(at(29))).not.toContain("font-semibold");
+    expect(search(at(30))).toContain("font-semibold");
+    expect(search(render("area-gili-trawangan", "area-gili-air"))).toContain("font-semibold"); // by boat
+    // With 12Go's own times, its route page.
+    const local = { ...road, km: 20, slugs: { from: "loboc", to: "panglao" } };
+    const route = (html: string) => /data-link-source="12go"[^>]*><span class="([^"]*)"/.exec(html)![1];
+    expect(route(renderToStaticMarkup(<Card leg={local} timetable={timetable} />))).not.toContain("font-semibold");
+    expect(route(renderToStaticMarkup(<Card leg={{ ...local, km: 40 }} timetable={timetable} />))).toContain("font-semibold");
   });
 
   it("shows an island leg without a timetable as a boat trip, with no distance or time", () => {
     const html = render("area-gili-trawangan", "area-gili-air");
-    expect(html).toContain(`<p>${BOAT_TIER_TEXT}</p>`);
+    expect(html).toContain(`<p>${BOAT_TIER_TEXT}${ROUGH_GUIDE}</p>`);
     expect(html).not.toMatch(/\d+ (km|min|h)\b|drive/);
     expect(html).toContain("Search this leg on 12Go");
   });
@@ -274,7 +316,7 @@ describe("LegCardView", () => {
 
   it("adds a summary and a collapsed 'Typical timetable' expander", () => {
     const html = renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />);
-    expect(html).toContain("⛴ Ferry · US$12–1051 · 45 min–1 day 2 h 5 min");
+    expect(html).toContain("⛴ Ferry · from US$12 · 45 min–1 day 2 h 5 min");
     expect(html).toContain("🚕 Taxi · US$300–450 · 3 h");
     expect(html).not.toContain("Checking 12Go");
     expect(html).toContain('aria-expanded="false"');
@@ -301,7 +343,7 @@ describe("LegCardView", () => {
     expect(html).toContain(TIMETABLE_NOTE);
     expect(html).toContain("Speedboat &amp; Van");
     expect(html).toContain("06:30, 07:05, 14:00");
-    expect(html).toContain("US$12–1051");
+    expect(html).toContain("US$12–1,051");
     expect(html).toContain("45 min–1 day 2 h 5 min");
     expect(html).not.toMatch(/[^S]\$\d/); // every price says US$
     // The card's one route link, not one per route.
@@ -369,17 +411,17 @@ describe("LegCardView on a flight leg", () => {
   });
 
   it("says no direct flights were found in recent searches, never that none exist", () => {
-    const html = view({ flights: preview({ withStops: { priceUsd: 58.4, transfers: 1, via: null, totalMinutes: null } }) });
+    const html = view({ flights: preview({ withStops: { priceUsd: 58.4, tickets: 3, transfers: 1, via: null, totalMinutes: null } }) });
     expect(html).toContain("No direct flights found in recent searches · usually 1 stop · from US$58");
     expect(html).toContain(SOURCE_NOTE);
-    expect(view({ flights: preview({ withStops: { priceUsd: 90, transfers: 2, via: null, totalMinutes: null } }) })).toContain(
+    expect(view({ flights: preview({ withStops: { priceUsd: 90, tickets: 9, transfers: 2, via: null, totalMinutes: null } }) })).toContain(
       "usually 2 stops · from US$90",
     );
     expect(html).not.toMatch(/no direct flights exist|not exist/i);
   });
 
   it("says where connecting flights change and how long the whole trip takes", () => {
-    const withStops = { priceUsd: 108, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 250, longest: 250 } };
+    const withStops = { priceUsd: 108, tickets: 4, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 250, longest: 250 } };
     const html = view({ flights: preview({ withStops }) });
     expect(html).toContain("usually 1 stop via Ho Chi Minh City · about 4 h 10 min · from US$108");
     expect(html).toContain(SOURCE_NOTE);
@@ -405,7 +447,7 @@ describe("LegCardView on a flight leg", () => {
   });
 
   it("labels prices from another month than the leg's", () => {
-    const withStops = { priceUsd: 110, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 350, longest: 350 } };
+    const withStops = { priceUsd: 110, tickets: 3, transfers: 1, via: ["Ho Chi Minh City"], totalMinutes: { shortest: 350, longest: 350 } };
     const html = view({ flights: preview({ month: "2027-03", withStops }) });
     expect(html).toContain(
       "usually 1 stop via Ho Chi Minh City · about 5 h 50 min · from US$110 · from recent searches in March 2027",
@@ -437,20 +479,20 @@ describe("LegCardView on a flight leg", () => {
     expect(html).not.toContain("See live flights");
   });
 
-  it("links to the live search through the partner link, in a new tab, with the affiliate line", () => {
+  it("links to the live search through the partner link, in a new tab, tagged as an affiliate link", () => {
     const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 } }) });
     expect(html).toContain(`href="${LIVE.replaceAll("&", "&amp;")}"`);
     expect(html).toContain("See live flights");
-    expect(html).toMatch(/data-link-source="aviasales"[^>]*>See live flights/);
+    expect(html).toMatch(/data-link-source="aviasales"[^>]*><span[^>]*>See live flights/);
     expect(html).toMatch(/href="https:\/\/tp\.media[^"]*" target="_blank" rel="sponsored noopener noreferrer"/);
-    expect(html).toContain("Affiliate link: we may earn a commission at no extra cost to you.");
+    expect(html).toMatch(/See live flights.*?>Affiliate<\/span><\/a>/);
   });
 
   it("hides the button when there is no partner link, never showing a plain Aviasales link", () => {
     const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 }, liveUrl: null }) });
     expect(html).not.toContain("See live flights");
     expect(html).not.toContain("aviasales.com");
-    expect(html).not.toContain("Affiliate link");
+    expect(html.split(">Affiliate<")).toHaveLength(2); // 12Go's only
   });
 
   it("leaves ground legs as they were", () => {

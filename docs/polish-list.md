@@ -1,10 +1,19 @@
 # Polish list
 
-Small jobs agreed on but not started. Remove one when it is done.
+Small jobs agreed on. Tick one when it is done.
 
-- [ ] **Merge duplicate places**, like the earlier place clean-up: Agoda lists each of
-  these twice.
-  - Pagadian City (`agoda-512930`) and Pagadian (`agoda-512911`), about 1.5 km apart; both use 12Go's `pagadian`.
-  - Tanjong Malim (Perak) (`agoda-212144`) and Tanjong Malim (Selangor) (`agoda-716262`), about 4 km apart; both use `tanjong-malim`.
-  - Phu Tho (`agoda-215124`) and Phu Tho (Phu Tho) (`agoda-669666`), about 30 km apart. Neither has a 12Go
-    name: decide which one 12Go's `phu-tho` (links to Hanoi and Gia Lam) is when merging.
+- [ ] **Merge the two Phu Tho places** (`agoda-215124` and `agoda-669666`, "Phu Tho (Phu Tho)"), about
+  30 km apart. Neither has a 12Go name: decide which one 12Go's `phu-tho` (links to Hanoi and
+  Gia Lam) is when merging.
+
+## Done
+
+- [x] **Merge duplicate places** (2026-12-26): Pagadian City and Pagadian are now "Pagadian"
+  (`agoda-512930`); Tanjong Malim (Perak) and (Selangor) are now "Tanjong Malim" (`agoda-212144`).
+  Older trip links open the one that is left.
+- [x] **"(rough guide)" once a card**, after the last rough line (2026-12-26).
+- [x] **"Affiliate" tag on each partner link**, with one full sentence at the end of the route list (2026-12-26).
+- [x] **Flight lines**: "usually" from three tickets on, "fastest" in place of wide time ranges (2026-12-26).
+- [x] **Taller route list on phones**, shorter price ranges on leg cards, and the "now split" note in
+  the Edit form (2026-12-26).
+- [x] **Quiet 12Go link** on local trips under 30 km (2026-12-26).

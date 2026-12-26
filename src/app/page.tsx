@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { PlacePicker } from "@/components/PlacePicker";
-import { getPlace, isKnownPlace, placeEntries } from "@/lib/place-index";
+import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
 import { suggestPlaces } from "@/lib/suggest-places";
 import { parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
 
@@ -50,6 +50,7 @@ async function Picker({ searchParams }: { searchParams: SearchParams }) {
       key={params.toString()}
       trip={trip}
       tripPlaces={tripPlaces}
+      splits={splitsFor(tripPlaces.map((p) => p.id))}
       initialSuggestions={suggestPlaces(placeEntries, tripPlaces)}
       popular={suggestPlaces(placeEntries, [])}
     />

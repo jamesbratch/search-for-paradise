@@ -6,7 +6,7 @@ import rawPlaces from "../data/places.json";
 import rawRetiredAreas from "../data/retired-areas.json";
 import { destinations, fullGuidePlaces } from "./destinations";
 import type { SearchEntry } from "./place-search";
-import { MOVED_PLACES, type RegionKind, REGIONS, regionOf } from "./regions";
+import { isPickerOnly, MERGED_NAMES, MOVED_PLACES, type RegionKind, REGIONS, regionOf } from "./regions";
 import { agodaPlacesSchema, areasSchema } from "./schemas";
 import type { AreaRecord, CountryCode, Place } from "./types";
 
@@ -17,6 +17,11 @@ const retiredAreas = areasSchema.parse(rawRetiredAreas);
 
 const hotelCountByCity = new Map(
   agodaPlaces.map((p) => [p.agodaCityId, p.hotelCount]),
+);
+/** The Agoda cities folded into another place, by its id. */
+const mergedCityIds = Map.groupBy(
+  agodaPlaces.filter((p) => p.id in MOVED_PLACES).map((p) => p.agodaCityId),
+  (cityId) => MOVED_PLACES[`agoda-${cityId}`],
 );
 const guideCityIds = new Set(destinations.map((d) => d.agodaCityId));
 
@@ -39,12 +44,12 @@ export const placeEntries: SearchEntry[] = [
     .map(({ hotelCount, ...place }) => ({
       place: {
         ...place,
-        name: displayName(place.name, place.countryCode),
+        name: MERGED_NAMES[place.id] ?? displayName(place.name, place.countryCode),
         kind: "agoda",
         coverage: "map-hotels",
       } as const,
       searchName: place.name,
-      hotelCount,
+      hotelCount: hotelCount + (mergedCityIds.get(place.id) ?? []).reduce((sum, id) => sum + (hotelCountByCity.get(id) ?? 0), 0),
     })),
   ...[...areas, ...retiredAreas].map(areaEntry),
 ];
@@ -80,9 +85,10 @@ const extraCityIds = new Map(
   areas.map((area) => [area.id, area.extraAgodaCityIds ?? []]),
 );
 
-/** Other Agoda cities an area's hotels come from as well as its parent's. */
-export const extraAgodaCityIdsOf = (placeId: string): number[] =>
-  extraCityIds.get(placeId) ?? [];
+/** Other Agoda cities a place's hotels come from: an area's, or a duplicate's merged into it. */
+export const extraAgodaCityIdsOf = (placeId: string): number[] => [
+  ...new Set([...(extraCityIds.get(placeId) ?? []), ...(mergedCityIds.get(placeId) ?? [])]),
+];
 
 /** The current areas of an Agoda city (not retired ones), e.g. Bali's beach towns. */
 export const areasIn = (agodaCityId: number): Place[] =>
@@ -117,6 +123,10 @@ const pickers = new Map(
 
 /** The picker for a region, or undefined for an ordinary place. */
 export const regionPicker = (id: string): RegionPicker | undefined => pickers.get(id);
+
+/** Those of a trip's places that are regions since split up ("Palawan", in older links), with their towns. */
+export const splitsFor = (ids: string[]): Record<string, RegionPicker> =>
+  Object.fromEntries(ids.filter(isPickerOnly).map((id) => [id, pickers.get(id)!]));
 
 const cityByAgodaId = new Map(
   placeEntries

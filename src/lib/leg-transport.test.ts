@@ -108,9 +108,9 @@ describe("tier 2a: a road goes all the way", () => {
 
   it("is worded by the road's length: a local trip under 30 km, else a bus or van", () => {
     const at = (distanceKm: number) => legTransport({ leg: leg(LOBOC, PANGLAO), road: { distanceKm, driveTimeMin: 60 } });
-    expect(roadTierText(at(29))).toBe("Local trip · usually tricycle, taxi or van (rough guide)");
+    expect(roadTierText(at(29))).toBe("Local trip · usually tricycle, taxi or van");
     expect(at(29).modes.map((m) => m.label)).toEqual(["Tricycle", "Taxi", "Van"]);
-    expect(roadTierText(at(30))).toBe("Usually bus or van (rough guide)");
+    expect(roadTierText(at(30))).toBe("Usually bus or van");
     expect(at(30).modes.map((m) => m.label)).toEqual(["Bus", "Van"]);
   });
 
@@ -139,7 +139,7 @@ describe("tier 2b: no road goes there", () => {
       expect(transport).not.toHaveProperty("driveTimeMin");
       expect(transport).not.toHaveProperty("roadDistanceKm");
     }
-    expect(BOAT_TIER_TEXT).toBe("Usually by boat (rough guide) · check locally or search 12Go");
+    expect(BOAT_TIER_TEXT).toBe("Usually by boat · check locally or search 12Go");
   });
 
   it("never claims a road it doesn't know of", () => {

@@ -17,7 +17,7 @@ import { createRateLimiter, createStoredLimiter } from "../rate-limit";
 import { createMemoryStore, type Store } from "../store";
 import type { FlightEnd } from "./airports";
 import { flightCity } from "./cities";
-import { aviasalesSearchUrl, FLIGHT_SUB_ID, type FlightAirports, type FlightPreview } from "./preview";
+import { aviasalesSearchUrl, FLIGHT_SUB_ID, type FlightAirports, type FlightPreview, USUAL_TICKETS } from "./preview";
 
 const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
 const GRAPHQL_URL = "https://api.travelpayouts.com/graphql/v1/query";
@@ -160,17 +160,23 @@ export function summarise(
   }
   const transfers = mostCommon(tickets.map((t) => t.transfers));
   // Never shorter than the flying time: that would not be the whole trip.
-  const totals = tickets
-    .filter((t) => t.transfers === transfers && (t.duration ?? 0) > (t.duration_to ?? 0))
-    .map((t) => t.duration!);
+  const timed = tickets.filter((t) => (t.duration ?? 0) > (t.duration_to ?? 0));
+  const totals = timed.map((t) => t.duration!);
+  const priceUsd = Math.min(...tickets.map((t) => t.price));
+  const cheapest = timed.filter((t) => t.price === priceUsd).map((t) => t.duration!);
+  const other = tickets.length < USUAL_TICKETS ? tickets.find((t) => t.transfers !== transfers) : undefined;
   return {
     status: "ok",
     direct: null,
     withStops: {
-      priceUsd: Math.min(...tickets.map((t) => t.price)),
+      priceUsd,
+      tickets: tickets.length,
       transfers,
+      ...(other && { otherTransfers: other.transfers }),
       via: usualChanges(changes, transfers),
-      totalMinutes: totals.length ? { shortest: Math.min(...totals), longest: Math.max(...totals) } : null,
+      totalMinutes: totals.length
+        ? { shortest: Math.min(...totals), longest: Math.max(...totals), ...(cheapest.length && { cheapest: Math.min(...cheapest) }) }
+        : null,
     },
   };
 }

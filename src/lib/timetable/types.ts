@@ -70,12 +70,21 @@ export function formatMinutes(minutes: number): string {
 export const formatDurationRange = ({ min, max }: Range) =>
   min === max ? formatMinutes(min) : `${formatMinutes(min)}–${formatMinutes(max)}`;
 
-/** "US$13–57", rounded outwards so the range never looks narrower than 12Go's. */
+const usd = new Intl.NumberFormat("en-GB");
+
+/** "US$13–57", "US$12–1,051", rounded outwards so the range never looks narrower than 12Go's. */
 export function formatPriceRange({ min, max }: Range): string {
   const low = Math.floor(min);
   const high = Math.ceil(max);
-  return low === high ? `US$${low}` : `US$${low}–${high}`;
+  return low === high ? `US$${usd.format(low)}` : `US$${usd.format(low)}–${usd.format(high)}`;
 }
+
+/** Past this many times the lowest price, the top one (a private boat, say) says little. */
+const WIDE_PRICE = 3;
+
+/** On the card's summary lines: a wide range is only "from US$12". The timetable keeps it whole. */
+export const formatPriceSummary = (range: Range) =>
+  range.max > range.min * WIDE_PRICE ? `from US$${usd.format(Math.floor(range.min))}` : formatPriceRange(range);
 
 /** From the lowest to the highest of them all; null for none. */
 export const spanning = (ranges: Range[]): Range | null =>
@@ -142,8 +151,8 @@ export function timetableModes(timetable: Timetable, crossesWater = false): Mode
   });
 }
 
-/** "⛴ Ferry · US$13–57 · 50 min–4 h 15", "🚐 Van · US$20–47 · 2 h 45–4 h 30". */
+/** "⛴ Ferry · from US$13 · 50 min–4 h 15", "🚐 Van · US$20–47 · 2 h 45–4 h 30". */
 export const modeLine = ({ icon, label, priceUsd, durationMinutes }: ModeSummary): string =>
-  [`${icon} ${label}`, priceUsd && formatPriceRange(priceUsd), durationMinutes && formatDurationRange(durationMinutes)]
+  [`${icon} ${label}`, priceUsd && formatPriceSummary(priceUsd), durationMinutes && formatDurationRange(durationMinutes)]
     .filter(Boolean)
     .join(" · ");

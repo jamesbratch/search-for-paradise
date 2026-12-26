@@ -22,6 +22,7 @@ import type { Place, PlannedTrip, TripStop } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { useDndContext } from "@dnd-kit/core";
 import type { ReactNode } from "react";
+import { AffiliateNote } from "./Affiliate";
 import { LegCard } from "./LegCard";
 import { NightsBadge } from "./NightsBadge";
 import { RoadCredit } from "./RoadCredit";
@@ -90,7 +91,7 @@ export function ItineraryPanel({
     <section
       ref={panelRef}
       aria-label="Itinerary"
-      className={`absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-slate-200 md:shadow-none ${expanded ? "h-[55dvh]" : ""}`}
+      className={`absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-slate-200 md:shadow-none ${expanded ? "h-[70dvh]" : ""}`}
     >
       <div
         aria-hidden="true"
@@ -219,6 +220,8 @@ export function ItineraryPanel({
           </ol>
         </SortableList>
         <RoadCredit places={places} />
+        {/* A lone region still to be split has no links out. */}
+        {(trip.stops.length > 1 || !splits[stopIds[0]]) && <AffiliateNote />}
       </div>
 
       <footer
@@ -231,12 +234,6 @@ export function ItineraryPanel({
         >
           See hotels for each stop
         </Link>
-        {trip.stops.length > 1 && (
-          <p className="mt-1 text-center text-[11px] leading-4 text-slate-600">
-            Transport links go to 12Go, and flight links to Aviasales. Affiliate
-            links: we may earn a commission at no extra cost to you.
-          </p>
-        )}
       </footer>
     </section>
   );

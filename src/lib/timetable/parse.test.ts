@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseDuration, parsePrice, parseTimetable, plainText, safeTwelveGoLink } from "./parse";
-import { boatsFirst, formatDurationRange, formatMinutes, formatPriceRange, modeLine, timetableModes, type TransportType } from "./types";
+import { boatsFirst, formatDurationRange, formatMinutes, formatPriceRange, formatPriceSummary, modeLine, timetableModes, type TransportType } from "./types";
 
 const timetableSummary = (...args: Parameters<typeof timetableModes>) => timetableModes(...args).map(modeLine);
 
@@ -144,6 +144,13 @@ describe("formatting", () => {
     expect(formatDurationRange({ min: 50, max: 255 })).toBe("50 min–4 h 15");
     expect(formatPriceRange({ min: 13.14, max: 56.95 })).toBe("US$13–57");
     expect(formatPriceRange({ min: 20, max: 20 })).toBe("US$20");
+    expect(formatPriceRange({ min: 12, max: 1050.2 })).toBe("US$12–1,051");
+  });
+
+  it("shortens a wide price range on the summary lines to its lowest", () => {
+    expect(formatPriceSummary({ min: 12.7, max: 1051 })).toBe("from US$12");
+    expect(formatPriceSummary({ min: 20, max: 60 })).toBe("US$20–60");
+    expect(formatPriceSummary({ min: 1200, max: 5000 })).toBe("from US$1,200");
   });
 
   it("summarises one kind of transport with its times", () => {
@@ -154,7 +161,7 @@ describe("formatting", () => {
   it("gives each kind of transport its own ranges", () => {
     const several = parseTimetable(SAMPLE, { fromSlugs: ["sunny-bay"], toSlugs: ["palm-island"] })!;
     expect(timetableSummary(several)).toEqual([
-      "⛴ Ferry · US$12–1051 · 45 min–1 day 2 h 5 min",
+      "⛴ Ferry · from US$12 · 45 min–1 day 2 h 5 min",
       "✈ Flight · 1 h 05", // its price was not in US dollars
       "🚕 Taxi · US$300–450 · 3 h",
     ]);

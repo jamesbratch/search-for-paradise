@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { TwelveGoSearch } from "./TwelveGoSearch";
+import { AffiliateTag } from "./Affiliate";
+import { MAIN_LINK, QUIET_LINK, TwelveGoSearch } from "./TwelveGoSearch";
 import {
   farAirportLines,
   FLIGHT_CHECKING,
@@ -15,7 +16,6 @@ import {
   ticketAirportsText,
 } from "@/lib/flights/preview";
 import { boatNote, crossesWater } from "@/lib/islands";
-import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
 import { BOAT_TIER_TEXT, type LegTransport, type PartnerCta, roadTierText } from "@/lib/leg-transport";
 import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
 import {
@@ -44,6 +44,9 @@ export const TIMETABLE_UNAVAILABLE = "Typical times unavailable right now: check
 /** While the timetable is asked for, and once that has taken a few seconds: 12Go can need 30. */
 export const TIMETABLE_CHECKING = "Checking 12Go…";
 export const TIMETABLE_STILL_CHECKING = "Still checking 12Go…";
+
+/** Once a card, after the last line of our own guesses. */
+const ROUGH_GUIDE = <span className="text-slate-600"> (rough guide)</span>;
 
 /**
  * A leg card's content, from its LegTransport (leg-transport.ts). It sits under the
@@ -90,24 +93,19 @@ export function LegCardView({
   // On flight legs flights lead: no 12Go status lines, and its search is a quieter line.
   const status = isFlight || hasTimetable ? null : checking ? (slow ? TIMETABLE_STILL_CHECKING : TIMETABLE_CHECKING) : unavailable ? TIMETABLE_UNAVAILABLE : null;
   // A ground leg's form waits for 12Go's answer, which may bring the route's own page.
+  const hasRoad = transport.roadDistanceKm !== undefined;
   const showForm = primaryCta.kind === "search-form" && (isFlight || !checking);
   return (
     <>
       <p>
-        {tier === "road" ? (
-          roadTierText(transport)
-        ) : tier === "boat" ? (
-          BOAT_TIER_TEXT
-        ) : (
-          <>
-            {kmFormat.format(leg.km)} km · {guideText(leg)} <span className="text-slate-600">(rough guide)</span>
-          </>
-        )}
+        {tier === "road" ? roadTierText(transport) : tier === "boat" ? BOAT_TIER_TEXT : `${kmFormat.format(leg.km)} km · ${guideText(leg)}`}
+        {!hasRoad && ROUGH_GUIDE}
       </p>
       {transport.roadDistanceKm !== undefined && (
         <p>
           {kmFormat.format(transport.roadDistanceKm)} km by road
-          {transport.driveTimeMin !== undefined && ` · about ${formatFlightTime(transport.driveTimeMin)} without traffic`} (rough guide)
+          {transport.driveTimeMin !== undefined && ` · about ${formatFlightTime(transport.driveTimeMin)} without traffic`}
+          {ROUGH_GUIDE}
         </p>
       )}
       {isFlight && (
@@ -133,7 +131,7 @@ export function LegCardView({
       {hasTimetable && (
         <div className="-mx-3 flex flex-wrap items-center justify-between">
           {primaryCta.kind === "route" ? (
-            <PartnerLink cta={primaryCta} leg={leg} className="pr-1 pl-3" />
+            <PartnerLink cta={primaryCta} leg={leg} quiet={transport.local} stacked className="pr-1 pl-3" />
           ) : (
             <span />
           )}
@@ -142,20 +140,17 @@ export function LegCardView({
             onClick={onToggle}
             aria-expanded={expanded}
             aria-controls={panelId}
-            className="flex h-11 cursor-pointer items-center pr-3 pl-1 font-semibold text-teal-800"
+            className="flex h-11 cursor-pointer items-center px-3 font-semibold text-teal-800"
           >
             Typical timetable
             <span aria-hidden="true">&nbsp;{expanded ? "▴" : "▾"}</span>
           </button>
         </div>
       )}
-      {!hasTimetable && primaryCta.kind === "route" && <PartnerLink cta={primaryCta} leg={leg} className="-mx-3 px-3" />}
-      {showForm && <TwelveGoSearch from={primaryCta.from} to={primaryCta.to} date={leg.date} quiet={isFlight} />}
+      {!hasTimetable && primaryCta.kind === "route" && <PartnerLink cta={primaryCta} leg={leg} quiet={transport.local} className="-mx-3 px-3" />}
+      {showForm && <TwelveGoSearch from={primaryCta.from} to={primaryCta.to} date={leg.date} quiet={isFlight ? "flight" : transport.local ? "local" : undefined} />}
       {secondaryCta?.provider === "klook" && !checking && (
-        <>
-          <PartnerLink cta={secondaryCta} leg={leg} className="-mx-3 px-3" />
-          <p className="-mt-1.5 mb-1.5 text-[11px] leading-4 text-slate-600">{AFFILIATE_DISCLOSURE}</p>
-        </>
+        <PartnerLink cta={secondaryCta} leg={leg} className="-mx-3 px-3" />
       )}
       {!hasTimetable && !showForm && primaryCta.kind !== "route" && <div className="h-1.5" />}
       {hasTimetable && expanded && (
@@ -198,21 +193,37 @@ export function LegCardView({
   );
 }
 
-/** A link out to 12Go, Aviasales or Klook, in a new tab. */
-function PartnerLink({ cta, leg, className }: { cta: { provider: string; href: string; label: string }; leg: Leg; className: string }) {
+/** A link out to 12Go, Aviasales or Klook, in a new tab. `quiet`: 12Go's on a local trip. */
+function PartnerLink({
+  cta,
+  leg,
+  quiet = false,
+  stacked = false,
+  className,
+}: {
+  cta: { provider: string; href: string; label: string };
+  leg: Leg;
+  quiet?: boolean;
+  /** The tag under the words, to leave room for a button beside them. */
+  stacked?: boolean;
+  className: string;
+}) {
   return (
     <a
       href={cta.href}
       target="_blank"
       rel="sponsored noopener noreferrer"
       data-link-source={cta.provider}
-      className={`flex h-11 items-center text-sm font-semibold text-teal-800 hover:underline ${className}`}
+      className={`group flex h-11 ${stacked ? "flex-col items-start justify-center" : "items-center gap-1.5"} ${className}`}
     >
-      {cta.label}
-      <span aria-hidden="true">&nbsp;↗</span>
-      <span className="sr-only">
-        : {leg.from.name} to {leg.to.name} (opens in a new tab)
+      <span className={quiet ? QUIET_LINK : MAIN_LINK}>
+        {cta.label}
+        <span aria-hidden="true">&nbsp;↗</span>
+        <span className="sr-only">
+          : {leg.from.name} to {leg.to.name} (opens in a new tab)
+        </span>
       </span>
+      <AffiliateTag />
     </a>
   );
 }
@@ -285,12 +296,7 @@ function FlightLines({
             {line}
           </p>
         ))}
-      {cta && !checking && (
-        <>
-          <PartnerLink cta={cta} leg={leg} className="-mx-3 px-3" />
-          <p className="-mt-1.5 mb-1 text-[11px] leading-4 text-slate-600">{AFFILIATE_DISCLOSURE}</p>
-        </>
-      )}
+      {cta && !checking && <PartnerLink cta={cta} leg={leg} className="-mx-3 px-3" />}
     </>
   );
 }
