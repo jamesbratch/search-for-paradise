@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TripPlanner } from "@/components/TripPlanner";
+import { saveStateFor } from "@/lib/accounts/save-state";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { klookDestinationsFor } from "@/lib/klook-data";
 import { getPlace, isKnownPlace, type RegionPicker, regionPicker } from "@/lib/place-index";
-import { platform } from "@/lib/platform";
 import { isPickerOnly } from "@/lib/regions";
 import { transportForPlaces } from "@/lib/transport";
 import {
@@ -32,10 +32,8 @@ export default function TripPage({ searchParams }: PageProps<"/trip">) {
 
 /** Looks up the trip's places here because the full list stays on the server. */
 async function Trip({ searchParams }: { searchParams: SearchParams }) {
-  const trip = parseTripParams(
-    toUrlSearchParams(await searchParams),
-    isKnownPlace,
-  );
+  const params = toUrlSearchParams(await searchParams);
+  const trip = parseTripParams(params, isKnownPlace);
   if (!trip) redirect(INVALID_TRIP_PATH);
 
   const ids = trip.stops.map((s) => s.destinationId);
@@ -52,7 +50,7 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
       splits={splits}
       transport={transportForPlaces(placeIds)}
       klook={klookDestinationsFor(placeIds)}
-      canSave={platform.accounts !== null}
+      save={await saveStateFor(params)}
     />
   );
 }

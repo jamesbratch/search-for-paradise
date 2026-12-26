@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SaveTrip } from "@/components/SaveTrip";
+import { pageSession } from "@/lib/accounts/page-session";
 import { readTrip } from "@/lib/accounts/paths";
 import { formatDates, formatDatesWithYear, formatNights } from "@/lib/format";
 import { getPlace } from "@/lib/place-index";
@@ -17,10 +19,14 @@ export const metadata: Metadata = {
 
 /** Read-only: the trip's name and route, and nothing about whose it is. */
 export default async function SharedTripPage({ params }: PageProps<"/shared/[token]">) {
-  const shared = await platform.accounts?.trips.shared((await params).token);
+  const { token } = await params;
+  const shared = await platform.accounts?.trips.shared(token);
   const trip = shared && readTrip(shared.tripUrl);
   if (!trip) notFound();
 
+  const session = await pageSession();
+  const ownId = session && (await platform.accounts!.trips.ownShared(session.userId, token));
+  const text = serializeTrip(trip);
   const dates = stopDates(trip.startDate, trip.stops);
   return (
     <main className="mx-auto min-h-dvh max-w-xl px-4 pt-8 pb-8">
@@ -40,12 +46,13 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
         ))}
       </ol>
       <Link
-        href={`/trip?${serializeTrip(trip)}`}
+        href={`/trip?${text}${ownId ? `&saved=${ownId}` : "&copy=1"}`}
         prefetch={false}
         className="mt-6 flex h-12 items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
       >
-        Open a copy in the planner
+        {ownId ? "Open in the planner" : "Open a copy in the planner"}
       </Link>
+      {session && !ownId && <SaveTrip trip={text} copy />}
     </main>
   );
 }

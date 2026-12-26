@@ -41,7 +41,11 @@ The cron run deletes sessions and links past their time.
 - Limits: 5 links a minute per visitor, 5 an hour per address (counted under a keyed hash in
   SharedState), 30 other requests a minute per visitor.
 - After sign-in, `next` can only lead to My trips or to a trip rebuilt by `parseTripParams`.
-- Saving an edited trip adds a new one; it doesn't change the one saved before.
+- A trip opened from My trips has `&saved=<id>` in its address, which stays through edits, "Edit"
+  and the hotels screen. Its owner gets "Save changes" and "Save as new trip"; for anyone else
+  with that address it is an ordinary trip. A share link shows the changes too.
+- From someone else's share link, a signed-in person gets "Save a copy"; a guest gets "Save trip"
+  in the planner.
 - Deleting the account needs a sign-in in the last 15 minutes and removes every row above.
 
 ## Checks

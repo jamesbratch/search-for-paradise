@@ -90,9 +90,24 @@ export function serializeTrip(trip: Omit<PlannedTrip, "id">): string {
   return `start=${trip.startDate}&end=${trip.endDate}&stops=${stops}&adults=${trip.adults}&currency=${trip.currency}`;
 }
 
-/** The hotels screen for one stop, numbered from 1 as on the map. */
-export const hotelsPath = (trip: PlannedTrip, stopNumber: number) =>
-  `/trip/hotels?${serializeTrip(trip)}&stop=${stopNumber}`;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/**
+ * What a trip link may say about where the trip came from: "saved", its id in My trips,
+ * or "copy", when it was opened from a share link. `text` goes after serializeTrip's, on
+ * every link that stays with the same trip. An id proves nothing: the server looks up
+ * whose it is.
+ */
+export function keptParams(params: URLSearchParams): { savedId: string | null; copy: boolean; text: string } {
+  const id = params.get("saved");
+  if (id && UUID.test(id)) return { savedId: id, copy: false, text: `&saved=${id}` };
+  const copy = params.get("copy") === "1";
+  return { savedId: null, copy, text: copy ? "&copy=1" : "" };
+}
+
+/** The hotels screen for one stop, numbered from 1 as on the map. `kept` is keptParams' text. */
+export const hotelsPath = (trip: PlannedTrip, stopNumber: number, kept = "") =>
+  `/trip/hotels?${serializeTrip(trip)}&stop=${stopNumber}${kept}`;
 
 /** The stop in a hotels link; anything missing or out of range means the first. */
 export function parseStopNumber(

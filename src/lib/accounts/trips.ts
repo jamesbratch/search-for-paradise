@@ -53,6 +53,21 @@ export function createTripStore(db: Database, now = () => new Date().toISOString
       return results;
     },
 
+    async get(userId: string, tripId: string): Promise<{ id: string; title: string; tripUrl: string } | null> {
+      return db.prepare("SELECT id, title, trip_url AS tripUrl FROM trips WHERE id = ? AND user_id = ?").bind(tripId, userId).first();
+    },
+
+    /** "same" when another saved trip already is this one; null when the user has no such trip. */
+    async update(userId: string, tripId: string, title: string, tripUrl: string): Promise<"saved" | "same" | null> {
+      // IGNORE: the unique index on a user's trips leaves the row as it was.
+      const { meta } = await db
+        .prepare("UPDATE OR IGNORE trips SET title = ?, trip_url = ?, updated = ? WHERE id = ? AND user_id = ?")
+        .bind(title, tripUrl, now(), tripId, userId)
+        .run();
+      if (meta.changes > 0) return "saved";
+      return (await this.get(userId, tripId)) ? "same" : null;
+    },
+
     /** False when the user has no such trip. */
     async rename(userId: string, tripId: string, title: string): Promise<boolean> {
       const { meta } = await db
@@ -96,6 +111,15 @@ export function createTripStore(db: Database, now = () => new Date().toISOString
         .prepare(`SELECT title, trip_url AS tripUrl FROM share_links JOIN trips ON trips.id = trip_id WHERE token = ? AND ${ACTIVE}`)
         .bind(token, now())
         .first();
+    },
+
+    /** The trip behind a share link, when it is the user's own. */
+    async ownShared(userId: string, token: string): Promise<string | null> {
+      const trip = await db
+        .prepare("SELECT trips.id FROM share_links JOIN trips ON trips.id = trip_id WHERE token = ? AND user_id = ?")
+        .bind(token, userId)
+        .first<{ id: string }>();
+      return trip?.id ?? null;
     },
   };
 }

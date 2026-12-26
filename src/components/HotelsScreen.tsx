@@ -59,12 +59,15 @@ function useHotels(placeId: string): HotelList {
 export function HotelsScreen({
   trip,
   stopNumber,
+  kept = "",
   place,
   cid,
 }: {
   trip: PlannedTrip;
   /** Counted from 1. */
   stopNumber: number;
+  /** keptParams' text, for the links back to the trip. */
+  kept?: string;
   place: Place;
   cid: string;
 }) {
@@ -125,13 +128,13 @@ export function HotelsScreen({
       <header className="border-b border-slate-200 px-4 pb-2 md:border-r">
         <div className="flex h-11 items-center justify-between">
           <Link
-            href={`/trip?${serializeTrip(trip)}`}
+            href={`/trip?${serializeTrip(trip)}${kept}`}
             prefetch={false}
             className="-ml-2 flex h-11 items-center px-2 font-medium text-teal-800"
           >
             <span aria-hidden="true">‹&nbsp;</span>Trip
           </Link>
-          <StopLinks trip={trip} stopNumber={stopNumber} />
+          <StopLinks trip={trip} stopNumber={stopNumber} kept={kept} />
         </div>
         <h1 className="text-lg leading-tight font-semibold">
           Hotels in {place.name}
@@ -251,9 +254,11 @@ export function HotelsScreen({
 function StopLinks({
   trip,
   stopNumber,
+  kept,
 }: {
   trip: PlannedTrip;
   stopNumber: number;
+  kept: string;
 }) {
   const count = trip.stops.length;
   const linkClass =
@@ -262,7 +267,7 @@ function StopLinks({
     <nav aria-label="Stops" className="-mr-2 flex items-center text-sm">
       {stopNumber > 1 && (
         <Link
-          href={hotelsPath(trip, stopNumber - 1)}
+          href={hotelsPath(trip, stopNumber - 1, kept)}
           prefetch={false}
           aria-label="Hotels for the previous stop"
           className={linkClass}
@@ -275,7 +280,7 @@ function StopLinks({
       </span>
       {stopNumber < count ? (
         <Link
-          href={hotelsPath(trip, stopNumber + 1)}
+          href={hotelsPath(trip, stopNumber + 1, kept)}
           prefetch={false}
           aria-label="Hotels for the next stop"
           className={linkClass}
