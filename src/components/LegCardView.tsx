@@ -104,9 +104,10 @@ export function LegCardView({
           </>
         )}
       </p>
-      {transport.roadDistanceKm !== undefined && transport.driveTimeMin !== undefined && (
+      {transport.roadDistanceKm !== undefined && (
         <p>
-          {kmFormat.format(transport.roadDistanceKm)} km by road · about {formatFlightTime(transport.driveTimeMin)} without traffic (rough guide)
+          {kmFormat.format(transport.roadDistanceKm)} km by road
+          {transport.driveTimeMin !== undefined && ` · about ${formatFlightTime(transport.driveTimeMin)} without traffic`} (rough guide)
         </p>
       )}
       {isFlight && (

@@ -20,8 +20,8 @@ export function loadRoad(fromId: string, toId: string): Promise<void> {
       .then((r) => (r.ok ? r.json() : null))
       .then((body: { road?: Partial<RoadInfo> | null } | null) => {
         const { distanceKm, driveTimeMin } = body?.road ?? {};
-        if (!positive(distanceKm) || !positive(driveTimeMin)) return;
-        loaded = new Map(loaded).set(key, { distanceKm, driveTimeMin });
+        if (!positive(distanceKm)) return;
+        loaded = new Map(loaded).set(key, { distanceKm, ...(positive(driveTimeMin) && { driveTimeMin }) });
         listeners.forEach((listener) => listener());
       })
       .catch(() => {});

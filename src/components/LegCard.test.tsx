@@ -81,6 +81,8 @@ describe("LegCardView", () => {
     const road = leg("area-loboc", "area-panglao");
     const transport = legTransport({ leg: road, road: { distanceKm: 41, driveTimeMin: 65 } });
     expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 5 min without traffic (rough guide)");
+    const noTime = legTransport({ leg: road, road: { distanceKm: 83 } });
+    expect(renderToStaticMarkup(<LegCardView leg={road} transport={noTime} />)).toContain("<p>83 km by road (rough guide)</p>");
   });
 
   it("shows an island leg without a timetable as a boat trip, with no distance or time", () => {

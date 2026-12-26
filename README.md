@@ -367,7 +367,11 @@ or flight legs: the route refuses them (`isRoadLeg`).
   stored it asks nothing. Each is a line in the Worker's **Logs**: search for `[roads]`.
 - Ferries are avoided, and the nearest road may be up to 5 km from the place's point.
 - Only the two places' coordinates are sent. The key stays on the server, in a header.
-- While a drive time shows, the route list ends with "Road distances and times: ©
+- A drive time whose average speed is over the country's cap (`src/lib/roads/speed.ts`: 85
+  km/h in Thailand, Malaysia and Singapore, 65 in Vietnam and Cambodia, 55 elsewhere, the
+  lower one across a border) is left out: the card says "83 km by road (rough guide)". It
+  stays stored as it came; times are never adjusted.
+- While a road distance shows, the route list ends with "Road distances and times: ©
   openrouteservice by HeiGIT | Data from OpenStreetMap". Results are CC BY-SA 4.0.
 
 Setup: `ORS_API_KEY` in `.env.local` and as a secret on the Worker. Without it nothing is

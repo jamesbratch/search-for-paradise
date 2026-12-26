@@ -66,6 +66,14 @@ describe("a route's drive times and their credit", () => {
     expect(text.endsWith(CREDIT)).toBe(true);
   });
 
+  it("show the distance and the credit when the time is left out", async () => {
+    answers.road = { distanceKm: 83 };
+    const text = await show("area-loboc", "area-panglao");
+    expect(text).toContain("Usually bus or van (rough guide)83 km by road (rough guide)");
+    expect(text).not.toMatch(/without traffic|about \d/);
+    expect(text.endsWith(CREDIT)).toBe(true);
+  });
+
   it("leave the card whole, without a drive time or a credit, when the lookup is off or fails", async () => {
     for (const road of [null, "fail", { distanceKm: "41" }]) {
       resetRoadInfo();
