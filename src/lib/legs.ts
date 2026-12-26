@@ -86,6 +86,15 @@ export const shortAirportName = (name: string) =>
 export const flightAirportsText = (from: Airport, to: Airport) =>
   `Nearest airports: ${shortAirportName(from.name)} (${from.iata}) and ${shortAirportName(to.name)} (${to.iata})`;
 
+/** One line on how to get there, from the same facts as the leg card, for a place not yet in the trip. */
+export function legHint(leg: Leg): string {
+  if (isFlightLeg(leg)) return LEG_GUIDE_TEXT.flight;
+  if (leg.guide === "local") return LEG_GUIDE_TEXT.local;
+  if (leg.byLand) return BY_LAND_TEXT;
+  // The same airport at both ends is no flight.
+  return leg.guide === "flight" ? LEG_GUIDE_TEXT.long : LEG_GUIDE_TEXT[leg.guide];
+}
+
 export type TwelveGoLink = { href: string; label: string };
 
 /** Adds the travel date to a 12Go link unless it has passed (or `today` is unknown: keep it). */

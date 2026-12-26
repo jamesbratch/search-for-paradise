@@ -76,13 +76,21 @@ async function outside(request) {
   if (url.hostname === "generativelanguage.googleapis.com") {
     sent.gemini++;
     await wait(50);
+    const reply = (answer) => MfResponse.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(answer) }] } }] });
+    const asked = await request.text();
+    if (asked.includes("mentions")) {
+      return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });
+    }
+    if (asked.includes("goingTo")) {
+      return reply({ ideas: [{ placeId: "agoda-105961", reason: "Volcanoes and waterfalls." }, { placeId: "agoda-1", reason: "Not ours." }] });
+    }
     const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
       title,
       summary: "Beaches.",
       seasonNote: null,
       stops: [["phuket", "krabi-ao-nang"], ["koh-lanta", "koh-lipe"], ["phuket", "koh-lanta"], ["koh-phi-phi", "koh-lipe"]][i].map((placeId, n) => ({ placeId, nights: 10 + n })),
     }));
-    return MfResponse.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ options }) }] } }] });
+    return reply({ options });
   }
   sent.unexpected.push(url.origin + url.pathname);
   return new MfResponse("unexpected", { status: 599 });
@@ -252,6 +260,17 @@ check("AI suggestions: 5 visitors at once share one call", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await post("/api/suggest", IDEAS)).json()));
   for (const a of answers) assert.ok(a.options?.length > 0, JSON.stringify(a).slice(0, 200));
   assert.equal(sent.gemini, 1);
+});
+check("a trip in words: understood, then ideas from our list, each asked for once", async () => {
+  const before = sent.gemini;
+  const ask = async (body) => (await Promise.all(Array.from({ length: 2 }, async () => (await post("/api/ideas", body)).json())))[1];
+  const { understood } = await ask({ text: "I'd like to go to Siargao Island, can you suggest other places I can go" });
+  assert.deepEqual(understood.anchors.map((p) => p.id), ["agoda-18041"]);
+  const { ideas } = await ask({ anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [] });
+  assert.equal(ideas.length, 4);
+  assert.ok(ideas.some((i) => i.place.id === "agoda-105961" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
+  assert.equal(sent.gemini, before + 2);
+  assert.ok(!logs.some((line) => line.includes("Siargao Island, can you")));
 });
 check("timetable: 5 visitors at once share one request", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));

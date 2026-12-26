@@ -19,6 +19,7 @@ import { useToday } from "@/lib/use-today";
 import { ChosenPlaces } from "./ChosenPlaces";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
 import { PlaceSearch } from "./PlaceSearch";
+import { TripIdeas } from "./TripIdeas";
 
 const DATE_ERRORS = {
   "invalid-date": "Choose your arrive and leave dates.",
@@ -52,6 +53,8 @@ export function PlacePicker({
   const [previous, setPrevious] = useState(trip?.stops ?? []);
   const [adults, setAdults] = useState(trip?.adults ?? DEFAULT_ADULTS);
   const [currency, setCurrency] = useState(trip?.currency ?? DEFAULT_CURRENCY);
+  /** The trip described in words whose ideas are shown. Never put in the URL. */
+  const [ideasFor, setIdeasFor] = useState<string | null>(null);
   const chosenIds = chosen.map((p) => p.id);
   const suggestions = useSuggestions(
     chosenIds,
@@ -116,7 +119,12 @@ export function PlacePicker({
             }),
           )
         }
+        ideasFor={ideasFor}
+        onDescribe={setIdeasFor}
       />
+      {ideasFor !== null && (
+        <TripIdeas key={ideasFor} text={ideasFor} chosenIds={chosenIds} onAdd={addPlace} onClose={() => setIdeasFor(null)} />
+      )}
 
       <div className="mt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">

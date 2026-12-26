@@ -67,4 +67,22 @@ export const platform: Platform = {
       return { ok: false, error: "failed" };
     }
   },
+
+  async understand(text, visitor) {
+    try {
+      return await shared("suggest").understand(text, visitor);
+    } catch (error) {
+      failed("suggest", error);
+      return { ok: false, error: "failed" };
+    }
+  },
+
+  async ideas(request, visitor) {
+    try {
+      return await shared("suggest").ideas(request, visitor);
+    } catch (error) {
+      failed("suggest", error);
+      return { ok: false, error: "failed" };
+    }
+  },
 };

@@ -26,8 +26,18 @@ const COUNTRIES: (CountryEntry & { aliases: string[] })[] = [
 /** Typing this much of a country's name is enough; less would get in the way. */
 const MIN_COUNTRY_QUERY = 3;
 
+export const COUNTRY_CHOICES: { code: CountryCode; name: string }[] = COUNTRIES.map(({ countryCode, name }) => ({ code: countryCode, name }));
+
 export const countryName = (code: CountryCode) =>
   COUNTRIES.find((c) => c.countryCode === code)!.name;
+
+/** Countries named in full in a text, as whole words. */
+export function countriesNamedIn(text: string): CountryCode[] {
+  const said = ` ${normalizeWords(text).join(" ")} `;
+  return COUNTRIES.filter(({ name, aliases }) =>
+    [name, ...aliases].some((n) => said.includes(` ${normalizeWords(n).join(" ")} `)),
+  ).map((c) => c.countryCode);
+}
 
 /** Countries whose name, or a word of it, starts with the query. */
 export function searchCountries(query: string): CountryEntry[] {

@@ -47,7 +47,7 @@ export const hasPriceOrDuration = (text: string) =>
   CURRENCY.test(text) || DURATION.test(text);
 
 /** Cuts text at a word boundary, adding "…", when the model ignored a limit. */
-function clip(text: string, max: number): string {
+export function clip(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   const cut = clean.slice(0, max - 1);

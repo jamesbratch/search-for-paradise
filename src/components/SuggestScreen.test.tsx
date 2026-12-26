@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getPlace } from "@/lib/place-index";
+import { ERROR_BY_STATUS } from "@/lib/suggest/errors";
 import type { SuggestedRoute } from "@/lib/suggest/service";
-import { ERROR_BY_STATUS, ERRORS, OptionCard, refreshRequest, routeFacts, SuggestResults } from "./SuggestScreen";
+import { ERRORS, OptionCard, refreshRequest, routeFacts, SuggestResults } from "./SuggestScreen";
 
 const route = (title: string, ids: [string, number][]): SuggestedRoute => ({
   title,

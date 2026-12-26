@@ -9,6 +9,7 @@ import { createMemoryStore, type Store } from "../store";
 import { nightsBetween } from "../trip-logic";
 import type { Place } from "../types";
 import { buildCandidates } from "./candidates";
+import type { SuggestError } from "./errors";
 import { stopRange, type SuggestRequest } from "./options";
 import { buildPrompt, responseSchema } from "./prompt";
 import { validateSuggestions } from "./validate";
@@ -35,10 +36,9 @@ const PICKER_REGIONS = REGIONS.filter((r) => !r.addable).map((r) => ({
   optionIds: r.optionIds,
 }));
 
-/** "failed" may work next time; "unavailable" won't until we fix something, e.g. a missing key. */
 export type SuggestResult =
   | { ok: true; generatedBy: string; options: SuggestedRoute[] }
-  | { ok: false; error: "busy" | "failed" | "unavailable" | "no-options" | "too-few-places" };
+  | { ok: false; error: SuggestError };
 
 /**
  * A request's cache key: the same answer suits any dates in the same month.
@@ -53,6 +53,15 @@ export const dailyCapFrom = (setting: string | undefined) => {
   const cap = Number(setting);
   return cap > 0 ? cap : DEFAULT_DAILY_CAP;
 };
+
+/**
+ * 30 requests a day per visitor, and the daily cap on AI calls for everyone. Services
+ * given the same store count together.
+ */
+export const createSuggestionLimits = (store: Store, dailyCap: number) => ({
+  perVisitor: createStoredLimiter(store, "suggest-visitor", 30, DAY_MS),
+  everyone: createStoredLimiter(store, "suggest-all", dailyCap, DAY_MS),
+});
 
 /**
  * Suggestions with limits on cost: 30 a day per address and a daily cap on AI calls
@@ -71,8 +80,7 @@ export function createSuggestionService({
   /** Finished answers (`idea:`) and both daily counts. */
   store?: Store;
 }) {
-  const perDay = createStoredLimiter(store, "suggest-visitor", 30, DAY_MS);
-  const everyone = createStoredLimiter(store, "suggest-all", dailyCap, DAY_MS);
+  const { perVisitor, everyone } = createSuggestionLimits(store, dailyCap);
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
   const inFlight = new Map<string, Promise<SuggestResult>>();
 
@@ -91,7 +99,7 @@ export function createSuggestionService({
       .filter((route) => route.length > 0);
     let raw: unknown;
     try {
-      raw = await provider.suggestRoutes({
+      raw = await provider.askForJson({
         ...buildPrompt(request, nights, candidates, stops, avoid),
         responseSchema: responseSchema(stops),
       });
@@ -123,7 +131,7 @@ export function createSuggestionService({
   }
 
   return async function suggest(request: SuggestRequest, clientKey: string, now = Date.now()): Promise<SuggestResult> {
-    if (!perDay(clientKey, now)) {
+    if (!perVisitor(clientKey, now)) {
       return { ok: false, error: "busy" };
     }
     const range = nightsBetween(request.startDate, request.endDate);

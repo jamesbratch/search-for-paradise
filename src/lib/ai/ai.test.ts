@@ -37,14 +37,14 @@ describe("getAiProvider", () => {
     const provider = getAiProvider({ GEMINI_API_KEY: KEY });
     expect(provider?.label).toBe("Google Gemini");
     generateContent.mockResolvedValue({ text: "{}" });
-    await provider!.suggestRoutes(INPUT);
+    await provider!.askForJson(INPUT);
     expect(GoogleGenAI).toHaveBeenCalledWith({ apiKey: KEY });
     expect(generateContent.mock.calls[0][0].model).toBe(DEFAULT_GEMINI_MODEL);
   });
 
   it("uses GEMINI_MODEL when set", async () => {
     generateContent.mockResolvedValue({ text: "{}" });
-    await getAiProvider({ AI_PROVIDER: "GEMINI", GEMINI_API_KEY: KEY, GEMINI_MODEL: "other-model" })!.suggestRoutes(INPUT);
+    await getAiProvider({ AI_PROVIDER: "GEMINI", GEMINI_API_KEY: KEY, GEMINI_MODEL: "other-model" })!.askForJson(INPUT);
     expect(generateContent.mock.calls[0][0].model).toBe("other-model");
   });
 
@@ -59,7 +59,7 @@ describe("Gemini provider", () => {
 
   it("asks for JSON matching the schema, with a 15-second limit", async () => {
     generateContent.mockResolvedValue({ text: '{"options":[]}' });
-    expect(await provider().suggestRoutes(INPUT)).toEqual({ options: [] });
+    expect(await provider().askForJson(INPUT)).toEqual({ options: [] });
     const { contents, config } = generateContent.mock.calls[0][0];
     expect(contents).toBe("{}");
     expect(config).toMatchObject({
@@ -73,13 +73,13 @@ describe("Gemini provider", () => {
 
   it("retries a server error once", async () => {
     generateContent.mockRejectedValueOnce(apiError(503)).mockResolvedValue({ text: "{}" });
-    expect(await provider().suggestRoutes(INPUT)).toEqual({});
+    expect(await provider().askForJson(INPUT)).toEqual({});
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
   it("gives up after a second server error", async () => {
     generateContent.mockRejectedValue(apiError(500));
-    await expect(provider().suggestRoutes(INPUT)).rejects.toMatchObject({ kind: "failed", code: "500" });
+    await expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind: "failed", code: "500" });
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
@@ -89,14 +89,14 @@ describe("Gemini provider", () => {
     [429, "busy"],
   ])("does not retry a %s", async (status, kind) => {
     generateContent.mockRejectedValue(apiError(status));
-    await expect(provider().suggestRoutes(INPUT)).rejects.toMatchObject({ kind, code: String(status) });
+    await expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind, code: String(status) });
     expect(generateContent).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith("Gemini request failed", { status, attempt: 1 });
   });
 
   it("does not retry a timeout", async () => {
     generateContent.mockRejectedValue(new DOMException("slow", "TimeoutError"));
-    await expect(provider().suggestRoutes(INPUT)).rejects.toMatchObject({ kind: "failed", code: "TimeoutError" });
+    await expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind: "failed", code: "TimeoutError" });
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
@@ -105,6 +105,6 @@ describe("Gemini provider", () => {
     ["not JSON", { text: "Sure! Here are" }, "invalid-json"],
   ])("fails on a reply that is %s", async (_, reply, code) => {
     generateContent.mockResolvedValue(reply);
-    await expect(provider().suggestRoutes(INPUT)).rejects.toMatchObject({ kind: "failed", code });
+    await expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind: "failed", code });
   });
 });

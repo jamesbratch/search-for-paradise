@@ -3,7 +3,8 @@
 Mobile-first island-hopping trip planner for Southeast Asia. So far: pick dates and
 search for places at `/`, then adjust the route, order and nights on a map at `/trip`,
 and see each stop's hotels with live Agoda prices at `/trip/hotels`. Typing a country
-in search offers AI route suggestions at `/suggest`.
+in search offers AI route suggestions at `/suggest`; describing the trip in words offers
+places to add, on the same page.
 
 The trip lives only in the URL, so a refresh keeps it:
 `/trip?start=2027-11-03&end=2027-11-17&stops=agoda-9395:5,koh-lanta:5,area-ubud:4&adults=2&currency=USD`
@@ -496,4 +497,24 @@ To add another provider, write a file like `src/lib/ai/gemini.ts` that implement
 `AiProvider` and list it in `src/lib/ai/index.ts`.
 
 On Gemini's free tier, Google may use the prompts to improve its products. The prompts
-hold nothing personal, but use a paid tier if that matters.
+of the country flow hold nothing personal, but a trip described in words is sent as
+typed (the search box says so). Use a paid tier if that matters.
+
+## Describe your trip in words
+
+A description in the search box ("two quiet weeks near Siargao"), or text no place
+matches, offers "✨ Get ideas". `POST /api/ideas` then answers in two steps, one AI call
+each (`src/lib/suggest/understand.ts` and `ideas.ts`):
+
+1. `{ text }`, at most 200 characters, returns what was understood: places, country,
+   length, month and interests, shown as chips to correct. The words are sent as quoted
+   data, and the reply is checked: a place counts only if it is named in the text and is
+   ours; one that fits several places is asked about; others are "Not covered yet".
+2. Those chips, as our own ids and choices, return 4 to 6 places near the named ones. The
+   words never reach this prompt. The AI picks from at most 24 of our places and gives
+   a reason each; other ids are rejected, and reasons with prices, times, distances or
+   availability are dropped. Distances and how to get there come from our own data.
+
+Both steps share the country flow's limits (5 a minute and 30 a day per address, and
+`SUGGEST_DAILY_CAP`) and its 24-hour cache. The words are never logged, and only a
+SHA-256 fingerprint of them is stored.

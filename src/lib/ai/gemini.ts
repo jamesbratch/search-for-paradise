@@ -1,7 +1,7 @@
 // SERVER ONLY: uses GEMINI_API_KEY.
 
 import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { AiError, type AiProvider, type RouteSuggestionInput } from "./types";
+import { AiError, type AiProvider, type AiRequest } from "./types";
 
 /**
  * A stable model on the free tier. Google's newest Flash models (gemini-3.8-flash and
@@ -29,7 +29,7 @@ export function createGeminiProvider({
 }): AiProvider {
   const client = new GoogleGenAI({ apiKey });
 
-  async function attempt({ instructions, prompt, responseSchema }: RouteSuggestionInput) {
+  async function attempt({ instructions, prompt, responseSchema }: AiRequest) {
     const started = Date.now();
     const response = await client.models.generateContent({
       model,
@@ -65,7 +65,7 @@ export function createGeminiProvider({
 
   return {
     label: "Google Gemini",
-    async suggestRoutes(input) {
+    async askForJson(input) {
       // One retry for a server error; none for anything else.
       for (let tries = 1; ; tries++) {
         try {

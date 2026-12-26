@@ -2,6 +2,8 @@ import type { FlightPreview } from "../flights/preview";
 import type { FlightQuery } from "../flights/service";
 import type { RoadInfo } from "../leg-transport";
 import type { SuggestRequest } from "../suggest/options";
+import type { IdeasRequest } from "../suggest/describe";
+import type { IdeasResult, UnderstandResult } from "../suggest/ideas";
 import type { SuggestResult } from "../suggest/service";
 import type { AdminView, LegTimetable } from "../timetable/twelve-go";
 import type { Place } from "../types";
@@ -30,4 +32,7 @@ export interface Platform {
   road(from: Place, to: Place): Promise<RoadInfo | null>;
   flightPreview(query: FlightQuery): Promise<FlightPreview>;
   suggest(request: SuggestRequest, visitor: string): Promise<SuggestResult>;
+  /** What a trip described in words says; then places for it. Both count with `suggest`. */
+  understand(text: string, visitor: string): Promise<UnderstandResult>;
+  ideas(request: IdeasRequest, visitor: string): Promise<IdeasResult>;
 }

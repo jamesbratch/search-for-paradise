@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { formatDates, formatNights } from "@/lib/format";
 import { CURRENCIES } from "@/lib/schemas";
+import { ERROR_BY_STATUS, type SuggestError } from "@/lib/suggest/errors";
 import {
   parseSuggestParams,
   routeTripPath,
@@ -46,23 +47,15 @@ const DATE_ERRORS = {
   "too-long": `Trips can be up to ${MAX_TRIP_NIGHTS} nights.`,
 };
 
-type ErrorKind = "busy" | "failed" | "unavailable" | "no-options" | "too-few-places";
-
 const BUSY = "Suggestions are busy right now. Try again shortly, or pick places yourself.";
 /** "Try again" only where that can help. */
-export const ERRORS: Record<ErrorKind, string> = {
+export const ERRORS: Record<SuggestError, string> = {
   busy: BUSY,
   failed: "Suggestions aren’t working right now. Try again, or pick places yourself.",
   unavailable: "Suggestions aren’t available at the moment. Pick places yourself.",
   "no-options":
     "We couldn’t put together routes for these choices. Try other interests, or pick places yourself.",
   "too-few-places": "We don’t know enough places here to suggest routes yet. Pick places yourself.",
-};
-export const ERROR_BY_STATUS: Record<number, ErrorKind> = {
-  429: "busy",
-  501: "unavailable",
-  502: "no-options",
-  422: "too-few-places",
 };
 
 type Results = {
@@ -86,7 +79,7 @@ export function refreshRequest(
   };
 }
 
-const REFRESH_ERRORS: Record<ErrorKind, string> = {
+const REFRESH_ERRORS: Record<SuggestError, string> = {
   busy: "Suggestions are busy right now. Try again shortly.",
   failed: "Couldn’t get new ideas right now. Try again shortly.",
   unavailable: "New ideas aren’t available at the moment.",
@@ -131,7 +124,7 @@ export function SuggestScreen({
   const [values, setValues] = useState<Values>(initial);
   const [interests, setInterests] = useState<Interest[]>(initial.interests);
   const [pace, setPace] = useState<Pace>(initial.pace);
-  const [error, setError] = useState<ErrorKind | null>(
+  const [error, setError] = useState<SuggestError | null>(
     canSuggest ? null : "too-few-places",
   );
   const [results, setResults] = useState<Results | null>(null);
@@ -241,7 +234,7 @@ export function SuggestScreen({
     }
   }
 
-  async function showDifferentIdeas(): Promise<ErrorKind | null> {
+  async function showDifferentIdeas(): Promise<SuggestError | null> {
     const body = request && shown ? refreshRequest(request, refreshesUsed, shownSets) : null;
     if (!body || !shown) return null;
     try {
@@ -402,12 +395,12 @@ export function SuggestResults({
   onBack: () => void;
   refreshesLeft: number;
   /** Resolves with an error, or null once the new ideas are shown. */
-  onRefresh: () => Promise<ErrorKind | null>;
+  onRefresh: () => Promise<SuggestError | null>;
 }) {
   const { values, options, generatedBy } = results;
   const nights = options[0].stops.reduce((sum, s) => sum + s.nights, 0);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState<ErrorKind | null>(null);
+  const [refreshError, setRefreshError] = useState<SuggestError | null>(null);
 
   async function refresh() {
     setRefreshing(true);
