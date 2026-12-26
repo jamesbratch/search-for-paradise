@@ -19,6 +19,7 @@ export const KEYS = [
   "TRAVELPAYOUTS_TOKEN",
   "TRAVELPAYOUTS_MARKER",
   "TRAVELPAYOUTS_TRS",
+  "ORS_API_KEY",
 ];
 /** Settings with a default, so only declared when .env.local has them. */
 export const OPTIONAL_SETTINGS = ["AI_PROVIDER", "GEMINI_MODEL", "SUGGEST_DAILY_CAP"];
@@ -71,6 +72,7 @@ export default defineConfig(({ mode }) => ({
       LIMIT_TIMETABLE: perMinute("1003", REQUESTS_PER_MINUTE.timetable),
       LIMIT_HOTELS: perMinute("1004", REQUESTS_PER_MINUTE.hotels),
       LIMIT_SUGGEST: perMinute("1005", REQUESTS_PER_MINUTE.suggest),
+      LIMIT_ROADS: perMinute("1007", REQUESTS_PER_MINUTE.roads),
       // MAX_FAILED_LOGINS in src/lib/preview-lock.ts. Not imported: `vite dev` can't load a
       // file in the Worker once this one has imported it.
       LIMIT_LOGIN: perMinute("1006", 10),

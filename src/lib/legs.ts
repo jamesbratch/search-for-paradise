@@ -152,6 +152,9 @@ export type Leg = {
 /** Usually flown: recent flight prices are asked for, and lead the card. */
 export const isFlightLeg = (leg: Pick<Leg, "flight" | "farFlight">) => leg.flight !== null || leg.farFlight;
 
+/** By road all the way and not usually flown: the only legs a road distance is looked up for. */
+export const isRoadLeg = (leg: Pick<Leg, "flight" | "farFlight" | "byLand">) => leg.byLand && !isFlightLeg(leg);
+
 export function buildLeg({
   from,
   to,

@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FlightPreview } from "@/lib/flights/preview";
 import { legTransport } from "@/lib/leg-transport";
 import { buildLeg, isFlightLeg, type PlaceTransport } from "@/lib/legs";
 import type { Place } from "@/lib/types";
 import { loadFlights } from "./flight-info";
-import { type LegInfo, loadLeg, NO_LEG_INFO } from "./leg-info";
+import { type LegInfo, legKey, loadLeg, NO_LEG_INFO } from "./leg-info";
 import { LegCardView } from "./LegCardView";
+import { loadedRoadInfo, loadRoad, noRoadInfoOnServer, subscribeRoadInfo } from "./road-info";
 
 /** After this long the card says it is still checking, so it doesn't look stuck. */
 export const SLOW_MS = 5000;
@@ -90,6 +91,14 @@ export function LegCard({
     };
   }, [from.id, to.id, isFlight, date, adults]);
 
+  const road = useSyncExternalStore(subscribeRoadInfo, loadedRoadInfo, noRoadInfoOnServer).get(legKey(from.id, to.id));
+  const transport = legTransport({ leg, timetable, checking, today, liveFlightsUrl: flightPreview?.liveUrl, road });
+  // Only once 12Go has answered without a timetable: with one, the card has no use for it.
+  const wantsRoad = !checking && transport.tier === "road";
+  useEffect(() => {
+    if (wantsRoad) loadRoad(from.id, to.id);
+  }, [wantsRoad, from.id, to.id]);
+
   useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(() => setSlowKey(key), SLOW_MS);
@@ -107,7 +116,7 @@ export function LegCard({
     >
       <LegCardView
         leg={leg}
-        transport={legTransport({ leg, timetable, checking, today, liveFlightsUrl: flightPreview?.liveUrl })}
+        transport={transport}
         timetable={timetable}
         unavailable={loaded?.key === key && info.status === "unavailable"}
         checking={checking}

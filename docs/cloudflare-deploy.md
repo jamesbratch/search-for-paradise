@@ -55,6 +55,7 @@ dashboard edit, even a new secret).
 | `GEMINI_API_KEY` | No AI route ideas |
 | `TRAVELPAYOUTS_TOKEN` | No flight prices |
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | No "See live flights" button |
+| `ORS_API_KEY` | No road distances or drive times |
 
 Optional: `GEMINI_MODEL`, `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200),
 `AI_PROVIDER` (default `gemini`).

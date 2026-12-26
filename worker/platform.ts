@@ -9,6 +9,7 @@ const limiters: Record<LimitedRoute, RateLimit> = {
   prices: env.LIMIT_PRICES,
   flights: env.LIMIT_FLIGHTS,
   timetable: env.LIMIT_TIMETABLE,
+  roads: env.LIMIT_ROADS,
   hotels: env.LIMIT_HOTELS,
   suggest: env.LIMIT_SUGGEST,
 };
@@ -39,6 +40,15 @@ export const platform: Platform = {
 
   // Left to fail: an export that looked empty could be saved over the real file.
   twelveGoExport: async (view) => shared("12go").twelveGoExport(view),
+
+  async road(from, to) {
+    try {
+      return await shared("roads").road(from.id, to.id);
+    } catch (error) {
+      failed("roads", error);
+      return null;
+    }
+  },
 
   async flightPreview(query) {
     try {

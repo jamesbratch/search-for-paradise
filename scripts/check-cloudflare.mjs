@@ -29,8 +29,9 @@ const SECRETS = {
   TRAVELPAYOUTS_TOKEN: "fake-travelpayouts-token",
   TRAVELPAYOUTS_MARKER: "11111",
   TRAVELPAYOUTS_TRS: "22222",
+  ORS_API_KEY: "fake-ors-key",
 };
-const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, gemini: 0, unexpected: [] };
+const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, gemini: 0, roads: 0, unexpected: [] };
 let twelveGoBlocks = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const slug = (name) => name.toLowerCase();
@@ -65,6 +66,12 @@ async function outside(request) {
       success: true,
       data: Array.from({ length: 30 }, (_, i) => ({ origin_airport: q.get("origin"), destination_airport: q.get("destination"), price: 31 + i, transfers: 0, duration_to: 90 })),
     });
+  }
+  if (url.hostname === "api.heigit.org") {
+    sent.roads++;
+    assert.equal(request.headers.get("authorization"), SECRETS.ORS_API_KEY);
+    await wait(50);
+    return MfResponse.json({ routes: [{ summary: { distance: 41_300, duration: 3_950 } }] });
   }
   if (url.hostname === "generativelanguage.googleapis.com") {
     sent.gemini++;
@@ -137,6 +144,7 @@ const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString()
 const TRIP = `start=${day(40)}&end=${day(54)}&stops=agoda-9395:5,koh-lanta:5,koh-lipe:4&adults=2&currency=USD`;
 const FLIGHT = `/api/flights?from=agoda-1622&to=agoda-4001&date=${day(40)}&adults=2`;
 const LEG = "/api/timetable?from=phuket&to=koh-phi-phi";
+const ROAD = "/api/road?from=area-loboc&to=area-panglao";
 const IDEAS = { countryCode: "TH", startDate: day(40), endDate: day(61), interests: ["beaches"], pace: "balanced" };
 const PRICES = { hotelIds: Array.from({ length: 20 }, (_, i) => i + 1), checkIn: day(40), checkOut: day(43), adults: 2, currency: "USD" };
 
@@ -250,6 +258,12 @@ check("timetable: 5 visitors at once share one request", async () => {
   for (const a of answers) assert.deepEqual([a.status, a.slugs], ["ok", { from: "phuket", to: "koh-phi-phi" }]);
   assert.equal(sent["12go"], 1);
 });
+check("roads: 5 visitors at once share one lookup, and island legs have none", async () => {
+  const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(ROAD)).json()));
+  for (const a of answers) assert.deepEqual(a, { road: { distanceKm: 41, driveTimeMin: 65 } });
+  assert.equal((await get("/api/road?from=area-gili-trawangan&to=area-gili-air")).status, 404);
+  assert.equal(sent.roads, 1);
+});
 check("the cron run looks up one 12Go name, and the export has it, behind the password", async () => {
   assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
   const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
@@ -308,6 +322,7 @@ check("a 12Go block stops every request, and outlives a restart, like the caches
   assert.equal((await (await get(other)).json()).status, "unavailable");
   assert.equal((await (await get(LEG)).json()).status, "ok");
   assert.equal((await (await get(FLIGHT)).json()).status, "ok");
+  assert.equal((await (await get(ROAD)).json()).road.distanceKm, 41);
   assert.equal((await post("/api/suggest", IDEAS)).status, 200);
   assert.deepEqual({ ...sent }, before);
 });
