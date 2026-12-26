@@ -4,11 +4,11 @@ import {
   CACHE_MS,
   createTimetableService,
   notFound,
-  FAILURE_CACHE_MS,
   TIMETABLE_TIMEOUT_MS,
   timetableUrl,
 } from "./service";
 
+import { createBlockGate } from "./block-gate";
 import { timetablePage } from "./fixtures/page";
 import { createNameStore } from "./name-store";
 
@@ -254,14 +254,11 @@ describe("createTimetableService", () => {
     expect(urls).toHaveLength(2);
   });
 
-  it("fails gracefully on errors and keeps failures for 10 minutes", async () => {
-    let now = 0;
+  it("fails gracefully on errors and never keeps one", async () => {
     const { fetchFn, urls } = fakeService({ "Sunny-Bay/Koh-Palm-Island": { status: 503, body: "busy" } });
-    const { getTimetable } = createTimetableService({ fetchFn, now: () => now, log: silent });
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent });
     expect(await getTimetable(SUNNY, PALM)).toEqual({ status: "error", reason: "http" });
-    await getTimetable(SUNNY, PALM);
-    expect(urls).toHaveLength(1);
-    now = FAILURE_CACHE_MS + 1;
+    expect(urls).toHaveLength(1); // only a timeout is tried again at once
     await getTimetable(SUNNY, PALM);
     expect(urls).toHaveLength(2);
   });
@@ -283,8 +280,71 @@ describe("createTimetableService", () => {
     expect(await garbage.getTimetable(SUNNY, PALM)).toEqual({ status: "none", reason: "no-routes" });
   });
 
-  it("times out (20 seconds by default)", async () => {
-    expect(TIMETABLE_TIMEOUT_MS).toBe(20_000);
+  it("keeps 12Go's answer that it has no routes for the day", async () => {
+    const { fetchFn, urls } = fakeService({ "Alpha/Beta": { status: 200, body: "<style>x</style>" } });
+    const { getTimetable } = createTimetableService({ fetchFn, log: silent });
+    for (let i = 0; i < 2; i++) {
+      expect(await getTimetable(place("a", "Alpha"), place("b", "Beta"))).toEqual({ status: "none", reason: "no-routes" });
+    }
+    expect(urls).toHaveLength(1);
+  });
+
+  describe("after a timeout", () => {
+    const [A, B] = [place("a", "Alpha"), place("b", "Beta")];
+    /** The first request hangs until it times out; `then` answers the rest. */
+    const slowOnce = (then: () => Response) => {
+      let calls = 0;
+      const fetchFn = vi.fn((_: unknown, init?: RequestInit) =>
+        ++calls > 1
+          ? Promise.resolve(then())
+          : new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason))),
+      );
+      return fetchFn as unknown as typeof fetch & typeof fetchFn;
+    };
+
+    it("tries once more, and uses that answer", async () => {
+      const fetchFn = slowOnce(() => new Response(timetablePage("alpha", "beta")));
+      const { getTimetable } = createTimetableService({ fetchFn, log: silent, timeoutMs: 20 });
+      expect(await getTimetable(A, B)).toMatchObject({ status: "ok" });
+      await getTimetable(A, B);
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives up after the second, keeps nothing, and asks again next time", async () => {
+      const { fetchFn, urls } = fakeService({ "Alpha/Beta": "hang" });
+      const { getTimetable } = createTimetableService({ fetchFn, log: silent, timeoutMs: 20 });
+      expect(await getTimetable(A, B)).toEqual({ status: "error", reason: "timeout" });
+      expect(urls).toHaveLength(2);
+      await getTimetable(A, B);
+      expect(urls).toHaveLength(4);
+    });
+
+    it("sends no second request once 12Go has blocked another, or over the limit", async () => {
+      const gate = createBlockGate({ log: silent });
+      const blocked = fakeService({ "Alpha/Beta": "hang" });
+      const service = createTimetableService({ fetchFn: blocked.fetchFn, log: silent, timeoutMs: 20, gate });
+      const answer = service.getTimetable(A, B);
+      gate.block("HTTP 403");
+      expect(await answer).toEqual({ status: "error", reason: "blocked" });
+      expect(blocked.urls).toHaveLength(1);
+
+      const limited = fakeService({ "Alpha/Beta": "hang" });
+      const busy = createTimetableService({ fetchFn: limited.fetchFn, log: silent, timeoutMs: 20, upstreamPerMinute: 1 });
+      expect(await busy.getTimetable(A, B)).toEqual({ status: "error", reason: "busy" });
+      expect(limited.urls).toHaveLength(1);
+    });
+
+    it("closes the shared gate when the second try is blocked", async () => {
+      const gate = createBlockGate({ log: silent });
+      const fetchFn = slowOnce(() => new Response("no", { status: 403 }));
+      const { getTimetable } = createTimetableService({ fetchFn, log: silent, timeoutMs: 20, gate });
+      expect(await getTimetable(A, B)).toEqual({ status: "error", reason: "blocked" });
+      expect(gate.isOpen()).toBe(false);
+    });
+  });
+
+  it("times out (30 seconds by default)", async () => {
+    expect(TIMETABLE_TIMEOUT_MS).toBe(30_000);
     const { getTimetable } = createTimetableService({
       fetchFn: fakeService({ "Sunny-Bay/Koh-Palm-Island": "hang" }).fetchFn,
       log: silent,

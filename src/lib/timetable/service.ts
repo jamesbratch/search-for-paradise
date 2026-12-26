@@ -21,11 +21,9 @@ export { notFound };
 import { parseTimetable } from "./parse";
 import type { Timetable } from "./types";
 
-/** 12Go can take over 8 s for a route's first request; about 4 s once warm. */
-export const TIMETABLE_TIMEOUT_MS = 20_000;
+/** 12Go often takes 21 to 25 s for a route's first request; about 5 s once warm. */
+export const TIMETABLE_TIMEOUT_MS = 30_000;
 export const CACHE_MS = 24 * 60 * 60 * 1000;
-/** Failures are kept briefly, so a slow or broken service is not asked again at once. */
-export const FAILURE_CACHE_MS = 10 * 60 * 1000;
 /** The most requests to 12Go for one leg while working out the names. */
 export const MAX_REQUESTS_PER_LEG = 4;
 /** Across the whole server, to stay polite whatever our visitors do. */
@@ -137,6 +135,7 @@ export function createTimetableService({
     };
     const isUnknown = (name: string) => isUnknownName(country, name);
     let requests = 0;
+    let retried = false;
     let sawRoutesPage = false;
 
     for (const fromName of fromNames) {
@@ -145,7 +144,14 @@ export function createTimetableService({
         if (isUnknown(toName) || fromName === toName) continue;
         if (requests === MAX_REQUESTS_PER_LEG) break;
         requests++;
-        const attempt = await request(country, fromName, toName);
+        let attempt = await request(country, fromName, toName);
+        // Once more: 12Go goes on working on a slow route, and is then quick to answer.
+        // request() checks the block gate and the rate limit again.
+        if (attempt.kind === "error" && attempt.reason === "timeout" && !retried && requests < MAX_REQUESTS_PER_LEG) {
+          retried = true;
+          requests++;
+          attempt = await request(country, fromName, toName);
+        }
         if (attempt.kind === "error") return { status: "error", reason: attempt.reason };
         if (attempt.kind === "unknown-name") {
           // 12Go names the place its own way: "Destination 'koh pha ngan' not found"
@@ -189,11 +195,10 @@ export function createTimetableService({
     if (pending) return pending;
 
     const promise = lookUp(from, to).then((outcome) => {
-      // Busy and blocked are about us, not the leg: ask again once they're over.
-      if (!(outcome.status === "error" && (outcome.reason === "busy" || outcome.reason === "blocked"))) {
-        const ttl = outcome.status === "error" ? FAILURE_CACHE_MS : CACHE_MS;
-        store.set(`leg:${key}`, outcome, now() + ttl);
-        if (namesKnown) store.set(`leg-named:${key}`, true, now() + ttl);
+      // An error is about now, not the leg: never kept. "No routes" is an answer, and is.
+      if (outcome.status !== "error") {
+        store.set(`leg:${key}`, outcome, now() + CACHE_MS);
+        if (namesKnown) store.set(`leg-named:${key}`, true, now() + CACHE_MS);
       }
       log(describe(from, to, outcome));
       return outcome;

@@ -68,8 +68,33 @@ describe("LegCardView", () => {
     expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
   });
 
+  describe("a leg from an island", () => {
+    const land = (className: string) => ({
+      routes: [{
+        name: "Koh Rong - Kep",
+        link: null,
+        rows: [{ type: "van" as const, priceUsd: { min: 26, max: 27 }, durationMinutes: { min: 270, max: 310 }, classes: [{ name: className, departures: [] }] }],
+      }],
+    });
+    const html = (className: string, fromId = "agoda-711920", expanded = false) =>
+      renderToStaticMarkup(<LegCardView leg={leg(fromId, "agoda-18910")} timetable={land(className)} expanded={expanded} />);
+
+    it("shows the boat 12Go's data names, in the summary and the timetable", () => {
+      const card = html("Van + Ferry", undefined, true);
+      expect(card.match(/Boat \+ van · US\$26–27/g)).toHaveLength(2);
+      expect(card).not.toContain("is an island");
+    });
+
+    it("says the trip starts with a boat when the data names none", () => {
+      expect(html("Minivan")).toContain("Koh Rong is an island: this trip starts with a boat to the mainland.");
+      expect(html("Minivan")).toContain("Van · US$26–27");
+      expect(html("Minivan", "agoda-4816")).not.toContain("is an island"); // Phnom Penh
+    });
+  });
+
   it("says when 12Go has no typical times for a linked leg", () => {
     const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lanta", "krabi-ao-nang")} gap="none" />);
+    expect(TIMETABLE_NONE).toBe("No typical times for this leg on 12Go.");
     expect(html).toContain(TIMETABLE_NONE);
     expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
   });

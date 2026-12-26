@@ -8,6 +8,9 @@ import { loadFlights } from "./flight-info";
 import { type LegInfo, loadLeg, NO_LEG_INFO } from "./leg-info";
 import { LegCardView } from "./LegCardView";
 
+/** After this long the card says it is still checking, so it doesn't look stuck. */
+export const SLOW_MS = 5000;
+
 /**
  * Getting from one stop to the next: a rough guide and a link to 12Go. 12Go's
  * typical timetable, and recent flight prices on a flight leg, are asked for only
@@ -40,6 +43,7 @@ export function LegCard({
   /** Set once the card is on screen and the request has started. */
   const [requested, setRequested] = useState<string | null>(null);
   const checking = requested === key && loaded?.key !== key;
+  const [slowKey, setSlowKey] = useState<string | null>(null);
 
   const leg = buildLeg({
     from,
@@ -87,6 +91,15 @@ export function LegCard({
     };
   }, [from.id, to.id, isFlight, isLocal, date, adults]);
 
+  useEffect(() => {
+    if (!checking) return;
+    const timer = setTimeout(() => setSlowKey(key), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlowKey(null);
+    };
+  }, [checking, key]);
+
   return (
     <section
       ref={ref}
@@ -98,6 +111,7 @@ export function LegCard({
         timetable={timetable}
         gap={loaded?.key === key && info.status !== "ok" ? info.status : null}
         checking={checking}
+        slow={slowKey === key}
         flights={flightPreview}
         flightsChecking={flightsChecking}
         expanded={expanded}

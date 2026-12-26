@@ -9,6 +9,7 @@ import { type CSSProperties, useEffect, useRef, useSyncExternalStore } from "rea
 import { createMap } from "@/lib/create-map";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { distanceKm } from "@/lib/geo";
+import { crossesWater } from "@/lib/islands";
 import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
@@ -123,6 +124,7 @@ export default function RouteMap({
         guide: legGuide(km, !!airports.from && !!airports.to, isLocalTrip(from, to, km)),
         airports,
         timetable: legInfo.get(legKey(from.id, to.id))?.timetable ?? null,
+        crossesWater: crossesWater(from, to),
       });
       return new Marker({ element: createModeIcon(mode) })
         .setLngLat(arcMiddle(from, to))

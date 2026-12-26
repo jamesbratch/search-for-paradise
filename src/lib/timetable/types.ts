@@ -83,15 +83,44 @@ const spanning = (ranges: Range[]): Range | null =>
     : null;
 
 const ROAD: TransportType[] = ["bus", "van", "taxi"];
+const LAND: TransportType[] = [...ROAD, "train"];
+
+const BOAT_WORDS = /ferry|boat|catamaran|hydrofoil|long.?tail/i;
+const LAND_WORDS = /van|bus|taxi|train|\bcar\b|[+&/]/i;
+
+/**
+ * How a row travels. 12Go files a trip with a boat in it under its land part, and only
+ * the class names say so: "Van + Ferry" beside "Minivan" for Koh Rong to Kep, "Boat 7pax"
+ * under a van. `crossesWater`: no road goes there, so one class naming a boat speaks for
+ * the row; elsewhere every class must, as the others may well go by land all the way.
+ */
+export function rowMode(row: TimetableRow, crossesWater = false): { icon: string; label: string; boat: boolean } {
+  const plain = { icon: TRANSPORT_ICON[row.type], label: TRANSPORT_LABEL[row.type], boat: row.type === "ferry" };
+  if (!LAND.includes(row.type)) return plain;
+  const boats = row.classes.filter((c) => BOAT_WORDS.test(c.name));
+  if (boats.length === 0 || (boats.length < row.classes.length && !crossesWater)) return plain;
+  if (boats.length === row.classes.length && boats.every((c) => !LAND_WORDS.test(c.name))) {
+    return { icon: TRANSPORT_ICON.ferry, label: "Boat", boat: true };
+  }
+  return { icon: TRANSPORT_ICON.ferry + plain.icon, label: `Boat + ${plain.label.toLowerCase()}`, boat: true };
+}
+
+/** Whether the leg's own route has land transport and no boat anywhere in it. */
+export function listsNoBoat(timetable: Timetable, crossesWater = false): boolean {
+  const rows = timetable.routes[0]?.rows ?? [];
+  return rows.some((r) => LAND.includes(r.type)) && !rows.some((r) => rowMode(r, crossesWater).boat);
+}
 
 /**
  * A route's rows in the order to show them: boats first when it has both boats and
  * road transport, otherwise 12Go's own order. Sorted when shown, not when parsed, so
  * timetables already in the cache get it too.
  */
-export function boatsFirst(rows: TimetableRow[]): TimetableRow[] {
+export function boatsFirst(rows: TimetableRow[], crossesWater = false): TimetableRow[] {
   if (!rows.some((r) => ROAD.includes(r.type))) return rows;
-  return [...rows.filter((r) => r.type === "ferry"), ...rows.filter((r) => r.type !== "ferry")];
+  const boat = (r: TimetableRow) => rowMode(r, crossesWater).boat;
+  const first = rows.filter((r) => r.type === "ferry");
+  return [...first, ...rows.filter((r) => r.type !== "ferry" && boat(r)), ...rows.filter((r) => !boat(r))];
 }
 
 /**
@@ -99,15 +128,18 @@ export function boatsFirst(rows: TimetableRow[]): TimetableRow[] {
  * each with its own price and duration ranges, e.g.
  * "⛴ Ferry · US$13–57 · 50 min–4 h 15" and "🚐 Van · US$20–47 · 2 h 45–4 h 30".
  */
-export function timetableSummary(timetable: Timetable): string[] {
-  const rows = boatsFirst(timetable.routes[0]?.rows ?? []);
-  const types = [...new Set(rows.map((r) => r.type))];
-  return types.map((type) => {
-    const ofType = rows.filter((r) => r.type === type);
+export function timetableSummary(timetable: Timetable, crossesWater = false): string[] {
+  const rows = boatsFirst(timetable.routes[0]?.rows ?? [], crossesWater);
+  const modeOf = (r: TimetableRow) => {
+    const { icon, label } = rowMode(r, crossesWater);
+    return `${icon} ${label}`;
+  };
+  return [...new Set(rows.map(modeOf))].map((mode) => {
+    const ofType = rows.filter((r) => modeOf(r) === mode);
     const price = spanning(ofType.flatMap((r) => (r.priceUsd ? [r.priceUsd] : [])));
     const duration = spanning(ofType.flatMap((r) => (r.durationMinutes ? [r.durationMinutes] : [])));
     return [
-      `${TRANSPORT_ICON[type]} ${TRANSPORT_LABEL[type]}`,
+      mode,
       price && formatPriceRange(price),
       duration && formatDurationRange(duration),
     ]

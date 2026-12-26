@@ -13,16 +13,17 @@ import {
   replacedAirportLines,
   ticketAirportsText,
 } from "@/lib/flights/preview";
+import { boatNote, crossesWater } from "@/lib/islands";
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
 import { flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
 import {
   boatsFirst,
   formatDurationRange,
   formatPriceRange,
+  listsNoBoat,
+  rowMode,
   type Timetable,
   timetableSummary,
-  TRANSPORT_ICON,
-  TRANSPORT_LABEL,
 } from "@/lib/timetable/types";
 
 const kmFormat = new Intl.NumberFormat("en-GB");
@@ -38,8 +39,11 @@ export const SEASONAL_BOATS_NOTE = "Seasonal boats may not appear here: check yo
 
 /** 12Go's timetable couldn't be had (blocked, timeout, error): never left unsaid. */
 export const TIMETABLE_UNAVAILABLE = "Typical times unavailable right now: check 12Go for live times.";
+/** While the timetable is asked for, and once that has taken a few seconds: 12Go can need 30. */
+export const TIMETABLE_CHECKING = "Checking 12Go…";
+export const TIMETABLE_STILL_CHECKING = "Still checking 12Go…";
 /** Both ends have 12Go slugs and 12Go has no typical timetable for the leg. */
-export const TIMETABLE_NONE = "No typical times for this leg: check 12Go for options.";
+export const TIMETABLE_NONE = "No typical times for this leg on 12Go.";
 
 /** One or both ends have no 12Go slug yet, so we can't say whether 12Go runs the leg. */
 export const notMatchedText = (places: { name: string }[]) =>
@@ -58,6 +62,7 @@ export function LegCardView({
   timetable = null,
   gap = null,
   checking = false,
+  slow = false,
   expanded = false,
   onToggle,
   today = null,
@@ -70,6 +75,8 @@ export function LegCardView({
   gap?: TimetableGap | null;
   /** While 12Go's timetable is being asked for. */
   checking?: boolean;
+  /** It has been asked for some seconds. */
+  slow?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
   today?: string | null;
@@ -81,7 +88,10 @@ export function LegCardView({
   const panelId = useId();
   const { from, to, flight, link } = leg;
   const route = `${from.name} to ${to.name}`;
-  const lines = timetable ? timetableSummary(timetable) : [];
+  const byBoat = crossesWater(from, to);
+  const lines = timetable ? timetableSummary(timetable, byBoat) : [];
+  const mayFly = flight !== null || (timetable?.routes[0]?.rows.some((r) => r.type === "flight") ?? false);
+  const islandNote = timetable && listsNoBoat(timetable, byBoat) ? boatNote(from, to, mayFly) : null;
   const summary = lines.length > 0;
   // On flight legs flights lead: 12Go's status lines and search button give way to
   // one quieter line, and its route link shows only with a typical timetable.
@@ -96,7 +106,7 @@ export function LegCardView({
       {flight && <FlightLines leg={leg} flights={flights} checking={flightsChecking} />}
       {checking && !isFlight && (
         <p role="status" className="mt-0.5 text-slate-600">
-          Checking 12Go…
+          {slow ? TIMETABLE_STILL_CHECKING : TIMETABLE_CHECKING}
         </p>
       )}
       {!isFlight && !checking && !summary && gap === "unavailable" && (
@@ -120,6 +130,7 @@ export function LegCardView({
               <li key={line}>{line}</li>
             ))}
           </ul>
+          {islandNote && <p>{islandNote}</p>}
           <p className="text-[11px] leading-4 text-slate-600">{SEASONAL_BOATS_NOTE}</p>
         </>
       )}
@@ -159,16 +170,16 @@ export function LegCardView({
       {summary && timetable && expanded && (
         <div id={panelId} className="border-t border-slate-200 pt-2 pb-1">
           <p className="rounded bg-amber-50 px-2 py-1 text-amber-950">{TIMETABLE_NOTE}</p>
-          {timetable.routes.map((r) => (
+          {timetable.routes.map((r, n) => (
             <div key={r.name} className="mt-2">
               <h3 className="font-semibold text-slate-900">{r.name}</h3>
               <ul className="mt-1 space-y-1.5">
-                {boatsFirst(r.rows).map((row, i) => (
+                {boatsFirst(r.rows, n === 0 && byBoat).map((row, i) => (
                   <li key={i}>
                     <p className="font-medium text-slate-900">
-                      <span aria-hidden="true">{TRANSPORT_ICON[row.type]} </span>
+                      <span aria-hidden="true">{rowMode(row, n === 0 && byBoat).icon} </span>
                       {[
-                        TRANSPORT_LABEL[row.type],
+                        rowMode(row, n === 0 && byBoat).label,
                         row.priceUsd && formatPriceRange(row.priceUsd),
                         row.durationMinutes && formatDurationRange(row.durationMinutes),
                       ]
