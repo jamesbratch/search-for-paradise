@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseDuration, parsePrice, parseTimetable, plainText, safeTwelveGoLink } from "./parse";
-import { boatsFirst, formatDurationRange, formatMinutes, formatPriceRange, timetableSummary, type TransportType } from "./types";
+import { boatsFirst, formatDurationRange, formatMinutes, formatPriceRange, modeLine, timetableModes, type TransportType } from "./types";
+
+const timetableSummary = (...args: Parameters<typeof timetableModes>) => timetableModes(...args).map(modeLine);
 
 const SAMPLE = readFileSync(new URL("./fixtures/timetable-sample.html", import.meta.url), "utf8");
 

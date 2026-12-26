@@ -9,8 +9,9 @@ import rawOthers from "../data/other-airports.json";
 import rawAirports from "../data/place-airports.json";
 import { type FlightEnd, flightEnds } from "./flights/airports";
 import { crossesWater } from "./islands";
-import { NO_TRANSPORT, type PlaceTransport } from "./legs";
+import { AIRPORT_TOWN_KM, NO_TRANSPORT, type PlaceTransport } from "./legs";
 import { getPlace } from "./place-index";
+import { MAJOR_HUBS } from "./timetable/coverage";
 import { mergeLearnedNames, readLearnedNames } from "./timetable/learned-names";
 import { fileNames } from "./timetable/name-store";
 
@@ -53,6 +54,8 @@ export function flightEndsFor(placeId: string): FlightEnd[] {
   );
 }
 
+const majorHubs = new Set(MAJOR_HUBS);
+
 /** data/12go-names.json with the slugs learned while running, as at server start. */
 const knownNames = mergeLearnedNames(fileNames, readLearnedNames((id) => getPlace(id)?.name));
 
@@ -62,7 +65,13 @@ export function transportFor(placeId: string): PlaceTransport {
   const slug = names?.status === "ok" ? names.slug : null;
   const landmass = land.places[placeId];
   if (!airport && !slug && !landmass) return NO_TRANSPORT;
-  return { airport, twelveGoSlug: slug, landmass, hasFarAirport: !airport && placeId in farAirports };
+  return {
+    airport,
+    twelveGoSlug: slug,
+    landmass,
+    hasFarAirport: !airport && placeId in farAirports,
+    transferHub: majorHubs.has(placeId) || (airport !== null && airport.distanceKm <= AIRPORT_TOWN_KM),
+  };
 }
 
 /** Transport for each id that has any, keyed by place id. */

@@ -27,12 +27,15 @@ const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 const CACHE_FILE = "reports/coverage-flights.jsonl";
 const DAY_MS = 86_400_000;
 
+/** The card's tiers without a 12Go timetable (leg-transport.ts). */
+export const TIERS = ["flight", "road", "boat"];
+
 /**
  * Every pair of places in one country within 300 km, and every pair within 1,500 km in
  * any countries with an airport at both ends. `flight` is the card's own test (buildLeg);
  * `ends` is where the app searches, best first (flightEndsFor).
  */
-export function legsOf(places, { buildLeg, transportFor, flightEndsFor, distanceKm }) {
+export function legsOf(places, { buildLeg, legTransport, transportFor, flightEndsFor, distanceKm }) {
   const legs = [];
   for (const [i, a] of places.entries()) {
     for (const b of places.slice(i + 1)) {
@@ -41,13 +44,20 @@ export function legsOf(places, { buildLeg, transportFor, flightEndsFor, distance
       const near = a.place.countryCode === b.place.countryCode && km <= NEAR_KM;
       const flown = fromTransport.airport && toTransport.airport && km <= FLIGHT_KM;
       if (!near && !flown) continue;
-      const { flight, guide } = buildLeg({ from: a.place, to: b.place, fromTransport, toTransport, date: "2027-01-01", today: null });
+      const leg = buildLeg({ from: a.place, to: b.place, fromTransport, toTransport, date: "2027-01-01" });
+      const { flight, guide } = leg;
+      const { tier, secondaryCta } = legTransport({ leg });
       const names = Number(fromTransport.twelveGoSlug !== null) + Number(toTransport.twelveGoSlug !== null);
       legs.push({
         a,
         b,
         km,
         twelveGo: guide === "local" ? "local trip" : ["neither", "one end", "timetable possible"][names],
+        // What the card shows unless 12Go has a timetable, which only asking it can tell.
+        tier,
+        klook: secondaryCta?.provider === "klook",
+        // 12Go's timetables take one country per route; a missing name is still tried by its spellings.
+        timetable: a.place.countryCode !== b.place.countryCode ? "never" : names === 2 ? "names known" : "name missing",
         ends: flight && [flightEndsFor(a.place.id), flightEndsFor(b.place.id)],
       });
     }
@@ -193,10 +203,10 @@ const flightLabel = (row, month) =>
 
 export function csvRows(rows, month, cityOf) {
   return [
-    ["from_id", "from", "from_country", "to_id", "to", "to_country", "km", "twelve_go", "airports", "instead_of_nearest", "flight", "flight_type", "flight_month", "change_at", "from_usd", "from_hotels", "to_hotels", "overall"],
+    ["from_id", "from", "from_country", "to_id", "to", "to_country", "km", "twelve_go", "timetable", "tier_without", "airports", "instead_of_nearest", "flight", "flight_type", "flight_month", "change_at", "from_usd", "from_hotels", "to_hotels", "overall"],
     ...rows.map((r) => [
       r.a.place.id, r.a.place.name, r.a.place.countryCode, r.b.place.id, r.b.place.name, r.b.place.countryCode, Math.round(r.km),
-      r.twelveGo, r.search?.key ?? "", r.search?.replaced.join(" "), flightLabel(r, month),
+      r.twelveGo, r.timetable, r.tier, r.search?.key ?? "", r.search?.replaced.join(" "), flightLabel(r, month),
       r.prices.month ? r.prices.status : "", r.prices.month, r.prices.via?.map(cityOf).join(" + "), r.prices.price,
       ...r.hotels, r.overall,
     ]),
@@ -247,6 +257,16 @@ ${byGroup(rows, ["good", "partial", "empty", ...unrated], (r) => r.overall, "Cou
 ## 12Go names
 
 ${byGroup(rows, ["timetable possible", "one end", "neither", "local trip"], (r) => r.twelveGo, "Country")}
+
+## Card tiers
+
+A card shows 12Go's timetable when there is one, else the tier it falls in. Which legs have one is known only when 12Go is asked: likeliest with both names known, possible with one missing (the app tries its spellings), never between two countries.
+
+${table(["Without a timetable", "Legs", "Names known", "Name missing", "Two countries", "Klook link"], TIERS.map((tier) => {
+    const list = rows.filter((r) => r.tier === tier);
+    const count = (timetable) => list.filter((r) => r.timetable === timetable).length;
+    return [tier, list.length, count("names known"), count("name missing"), count("never"), list.filter((r) => r.klook).length];
+  }))}
 
 ## Flight prices, on the legs the app shows as flights
 
@@ -372,6 +392,7 @@ async function main() {
   const load = async (file) => (await runnerImport(path.resolve(file), { configFile: false })).module;
   const { coveragePlaces } = await load("src/lib/timetable/coverage.ts");
   const { buildLeg } = await load("src/lib/legs.ts");
+  const { legTransport } = await load("src/lib/leg-transport.ts");
   const { flightEndsFor, transportFor } = await load("src/lib/transport.ts");
   const { distanceKm } = await load("src/lib/geo.ts");
   const { nearbyMonths } = await load("src/lib/flights/service.ts");
@@ -379,7 +400,7 @@ async function main() {
   const { getHotels } = await load("src/lib/hotels.ts");
 
   const places = coveragePlaces.filter((p) => p.traveller);
-  const legs = legsOf(places, { buildLeg, transportFor, flightEndsFor, distanceKm });
+  const legs = legsOf(places, { buildLeg, legTransport, transportFor, flightEndsFor, distanceKm });
   await mkdir("reports", { recursive: true });
   const { answers, unknown, sentToday } = readCache(await readFile(CACHE_FILE, "utf8").catch(() => ""), now);
   const token = process.env.TRAVELPAYOUTS_TOKEN;

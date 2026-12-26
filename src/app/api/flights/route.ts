@@ -41,7 +41,6 @@ export async function GET(request: NextRequest) {
     fromTransport: transportFor(from.id),
     toTransport: transportFor(to.id),
     date,
-    today: null,
   });
   if (!flight && !farFlight) return Response.json({ error: "Not a flight leg" }, { status: 404 });
 

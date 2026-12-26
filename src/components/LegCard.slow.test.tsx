@@ -55,8 +55,17 @@ describe("a leg card while 12Go is slow", () => {
     expect(text()).not.toMatch(/unavailable|No typical/);
 
     await act(async () => { answer({ status: "none", timetable: null, slugs: {} }); await vi.advanceTimersByTimeAsync(0); });
-    expect(text()).toContain("No typical times for this leg on 12Go.");
-    expect(text()).not.toMatch(/checking|unavailable/i);
+    expect(text()).toContain("Usually by boat (rough guide)");
+    expect(text()).toContain("Search this leg on 12Go");
+    expect(text()).not.toMatch(/checking|unavailable|No typical/i);
+  });
+
+  it("asks 12Go about a short local leg too", async () => {
+    const known = { ...NO_TRANSPORT, landmass: "bali" };
+    await act(async () =>
+      root.render(<LegCard from={getPlace("area-canggu")!} to={getPlace("area-uluwatu")!} fromTransport={known} toTransport={known} date="2027-02-06" today={null} adults={2} />),
+    );
+    expect(vi.mocked(fetch)).toHaveBeenLastCalledWith("/api/timetable?from=area-canggu&to=area-uluwatu");
   });
 
   it("says unavailable, not 'no typical times', when 12Go couldn't be had", async () => {

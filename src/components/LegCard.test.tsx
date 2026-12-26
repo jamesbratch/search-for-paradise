@@ -13,7 +13,8 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { LegCardView, notMatchedText, SEASONAL_BOATS_NOTE, TIMETABLE_NONE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
+import { BOAT_TIER_TEXT, legTransport, ROAD_TIER_TEXT } from "@/lib/leg-transport";
+import { LegCardView, SEASONAL_BOATS_NOTE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
   new URL("../lib/timetable/fixtures/timetable-sample.html", import.meta.url),
@@ -28,50 +29,86 @@ const leg = (fromId: string, toId: string, withTransport = true) =>
     fromTransport: withTransport ? transportFor(fromId) : NO_TRANSPORT,
     toTransport: withTransport ? transportFor(toId) : NO_TRANSPORT,
     date: "2027-01-05",
-    today: "2026-12-21",
   });
 
-const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<LegCardView leg={leg(...args)} />);
+type CardProps = Omit<Parameters<typeof LegCardView>[0], "transport"> & { today?: string | null };
+/** The view with the transport object LegCard makes for it. */
+const Card = ({ today = null, ...props }: CardProps) => (
+  <LegCardView
+    {...props}
+    transport={legTransport({ leg: props.leg, timetable: props.timetable, checking: props.checking, today, liveFlightsUrl: props.flights?.liveUrl })}
+  />
+);
+/** Every way to 12Go on a card: links, and buttons that open its form. */
+const twelveGoLinks = (html: string) =>
+  (html.match(/href="https:\/\/12go/g) ?? []).length + (html.match(/Search this leg on 12Go|Search on 12Go/g) ?? []).length;
+
+const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<Card leg={leg(...args)} />);
 
 describe("LegCardView", () => {
   it("offers 12Go's search form only when there is no typical timetable", () => {
     const button = "Search this leg on 12Go";
-    const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
-      renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} {...props} />);
-    expect(view({ gap: "unavailable" })).toContain(button);
-    expect(view({ gap: "none" })).toContain(button);
-    // No slug at one end: the server says "none", and the card still offers the form.
-    expect(renderToStaticMarkup(<LegCardView leg={leg("area-kuta-lombok", "area-gili-trawangan")} gap="none" />)).toContain(button);
-    expect(view({ gap: "unavailable", checking: true })).not.toContain(button);
-    expect(view({})).not.toContain(button);
-    expect(view({ timetable: parseTimetable(SAMPLE), gap: null })).not.toContain(button);
+    const view = (props: Partial<CardProps>) => renderToStaticMarkup(<Card leg={leg("koh-lipe", "koh-lanta")} {...props} />);
+    expect(view({ unavailable: true })).toContain(button);
+    expect(view({})).toContain(button);
+    expect(view({ checking: true })).not.toContain(button);
+    expect(view({ timetable: parseTimetable(SAMPLE) })).not.toContain(button);
     // Nothing from 12Go's form is on the page before the tap.
-    expect(view({ gap: "none" })).not.toContain("trainbusferry");
-    expect(view({ gap: "none" })).not.toContain("<iframe");
-    // The deep link stays where both slugs are known.
-    expect(view({ gap: "unavailable" })).toContain('href="https://12go.asia/en/travel/koh-lipe/koh-lanta');
+    expect(view({})).not.toMatch(/trainbusferry|<iframe/);
+  });
+
+  it("never has two ways to 12Go on one card", () => {
+    const noLink = { routes: timetable.routes.map((r) => ({ ...r })) };
+    for (const [from, to] of [["phuket", "koh-phi-phi"], ["area-loboc", "area-panglao"], ["area-canggu", "area-uluwatu"], ["agoda-1622", "area-el-nido"]]) {
+      for (const props of [{}, { unavailable: true }, { timetable: noLink }, { timetable: noLink, expanded: true }]) {
+        expect(twelveGoLinks(renderToStaticMarkup(<Card leg={leg(from, to)} {...props} />)), `${from} ${Object.keys(props)}`).toBe(1);
+      }
+      expect(twelveGoLinks(renderToStaticMarkup(<Card leg={leg(from, to)} checking />))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("shows a road leg without a timetable as a local trip, with no distance or time", () => {
+    const html = render("area-loboc", "area-panglao");
+    expect(html).toContain(`<p>${ROAD_TIER_TEXT}</p>`);
+    expect(html).not.toMatch(/\d+ (km|min|h)\b/);
+    expect(html).toContain("Private transfers on Klook");
+    expect(html).toContain("Affiliate link: we may earn a commission at no extra cost to you.");
+    expect(render("area-sidemen", "area-lovina")).not.toMatch(/klook/i);
+    expect(renderToStaticMarkup(<Card leg={leg("area-loboc", "area-panglao")} checking />)).not.toMatch(/klook/i);
+  });
+
+  it("shows a road distance and drive time once a routing provider gives them", () => {
+    const road = leg("area-loboc", "area-panglao");
+    const transport = legTransport({ leg: road, road: { distanceKm: 41, driveTimeMin: 65 } });
+    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 05 drive");
+  });
+
+  it("shows an island leg without a timetable as a boat trip, with no distance or time", () => {
+    const html = render("area-gili-trawangan", "area-gili-air");
+    expect(html).toContain(`<p>${BOAT_TIER_TEXT}</p>`);
+    expect(html).not.toMatch(/\d+ (km|min|h)\b|drive/);
+    expect(html).toContain("Search this leg on 12Go");
   });
 
   it("says so when 12Go's timetable can't be had (blocked, timeout, error), never silently", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" />);
+    const html = renderToStaticMarkup(<Card leg={leg("koh-lipe", "koh-lanta")} unavailable />);
     expect(TIMETABLE_UNAVAILABLE).toBe("Typical times unavailable right now: check 12Go for live times.");
     expect(html).toContain(TIMETABLE_UNAVAILABLE);
     expect(html).toContain('role="status"');
-    // The route link stays, so the traveller can check live times.
-    expect(html).toContain('href="https://12go.asia/en/travel/koh-lipe/koh-lanta');
+    expect(html).toContain("Search this leg on 12Go");
     expect(html).not.toContain(TYPICAL_LABEL);
   });
 
   it("says 'checking', not 'unavailable', while still asking", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" checking />);
+    const html = renderToStaticMarkup(<Card leg={leg("koh-lipe", "koh-lanta")} unavailable checking />);
     expect(html).toContain("Checking 12Go…");
     expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
   });
 
   describe("a long leg from a place without an airport", () => {
     const SAGADA = "agoda-688616";
-    const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
-      renderToStaticMarkup(<LegCardView leg={leg(SAGADA, "agoda-18041")} {...props} />);
+    const view = (props: Partial<CardProps>) =>
+      renderToStaticMarkup(<Card leg={leg(SAGADA, "agoda-18041")} {...props} />);
     const flights: FlightPreview = {
       status: "ok",
       month: "2027-01",
@@ -100,11 +137,6 @@ describe("LegCardView", () => {
     });
   });
 
-  it("says bus or van where a road goes all the way", () => {
-    expect(render("agoda-175256", "agoda-688616")).toContain("Usually bus or van"); // La Union to Sagada
-    expect(render("phuket", "koh-phi-phi")).toContain("Usually ferry, boat, bus or van");
-  });
-
   describe("a leg from an island", () => {
     const land = (className: string) => ({
       routes: [{
@@ -114,7 +146,7 @@ describe("LegCardView", () => {
       }],
     });
     const html = (className: string, fromId = "agoda-711920", expanded = false) =>
-      renderToStaticMarkup(<LegCardView leg={leg(fromId, "agoda-18910")} timetable={land(className)} expanded={expanded} />);
+      renderToStaticMarkup(<Card leg={leg(fromId, "agoda-18910")} timetable={land(className)} expanded={expanded} />);
 
     it("shows the boat 12Go's data names, in the summary and the timetable", () => {
       const card = html("Van + Ferry", undefined, true);
@@ -129,59 +161,16 @@ describe("LegCardView", () => {
     });
   });
 
-  it("says when 12Go has no typical times for a linked leg", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lanta", "krabi-ao-nang")} gap="none" />);
-    expect(TIMETABLE_NONE).toBe("No typical times for this leg on 12Go.");
-    expect(html).toContain(TIMETABLE_NONE);
-    expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
-  });
-
-  it("says 'no typical times' only when 12Go knows both ends", () => {
-    const both = buildLeg({
-      from: getPlace("koh-lanta")!,
-      to: getPlace("krabi-ao-nang")!,
-      fromTransport: { airport: null, twelveGoSlug: "koh-lanta" },
-      toTransport: { airport: null, twelveGoSlug: "ao-nang" },
-      date: "2027-01-05",
-      today: null,
-    });
-    expect(both.unmatched).toEqual([]);
-    const html = renderToStaticMarkup(<LegCardView leg={both} gap="none" />);
-    expect(html).toContain(TIMETABLE_NONE);
-    expect(html).not.toContain("haven&#x27;t matched");
-  });
-
-  it("says which place isn't matched to 12Go yet, never 'no typical times'", () => {
-    const samui = getPlace("agoda-17198")!;
-    const phangan = getPlace("agoda-17402")!;
-    const oneEnd = buildLeg({
-      from: samui,
-      to: phangan,
-      fromTransport: { airport: null, twelveGoSlug: "koh-samui" },
-      toTransport: NO_TRANSPORT,
-      date: "2027-01-05",
-      today: null,
-    });
-    expect(notMatchedText(oneEnd.unmatched)).toBe(`We haven't matched ${phangan.name} to 12Go yet: search this leg below.`);
-    const html = renderToStaticMarkup(<LegCardView leg={oneEnd} gap="none" />);
-    expect(html).toContain(`We haven&#x27;t matched ${phangan.name} to 12Go yet: search this leg below.`);
-    expect(html).not.toContain(TIMETABLE_NONE);
-    expect(html).toContain("Search this leg on 12Go");
-
-    const neither = buildLeg({ from: samui, to: phangan, fromTransport: NO_TRANSPORT, toTransport: NO_TRANSPORT, date: "2027-01-05", today: null });
-    expect(renderToStaticMarkup(<LegCardView leg={neither} gap="none" />)).toContain(
-      `We haven&#x27;t matched ${samui.name} and ${phangan.name} to 12Go yet: search this leg below.`,
-    );
-  });
-
-  it("shows neither message once the timetable is there", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={parseTimetable(SAMPLE)} />);
-    expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
-    expect(html).not.toContain(TIMETABLE_NONE);
+  it("is never a dead end without a timetable", () => {
+    for (const [from, to] of [["koh-lanta", "krabi-ao-nang"], ["agoda-17198", "agoda-17402"], ["area-canggu", "area-lovina"]]) {
+      const html = render(from, to);
+      expect(html).not.toMatch(/No typical times|matched|unavailable/);
+      expect(html).toContain("Search this leg on 12Go");
+    }
   });
 
   it("says it is checking 12Go while the timetable loads", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} checking />);
+    const html = renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} checking />);
     expect(html).toContain('role="status"');
     expect(html).toContain("Checking 12Go…");
   });
@@ -202,7 +191,7 @@ describe("LegCardView", () => {
 
   it("keeps 12Go's typical timetable and route link on a flight leg when 12Go has one", () => {
     const html = renderToStaticMarkup(
-      <LegCardView leg={leg("agoda-1622", "area-el-nido")} timetable={parseTimetable(SAMPLE)} />,
+      <Card leg={leg("agoda-1622", "area-el-nido")} timetable={parseTimetable(SAMPLE)} />,
     );
     expect(html).toContain(TYPICAL_LABEL);
     expect(html).toContain(
@@ -212,21 +201,19 @@ describe("LegCardView", () => {
   });
 
   it("hides 12Go's status lines and big search button on flight legs, never on ground legs", () => {
-    const flightLeg = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
-      renderToStaticMarkup(<LegCardView leg={leg("agoda-1622", "area-el-nido")} {...props} />);
+    const flightLeg = (props: Partial<CardProps>) =>
+      renderToStaticMarkup(<Card leg={leg("agoda-1622", "area-el-nido")} {...props} />);
     for (const html of [
-      flightLeg({ gap: "unavailable" }),
-      flightLeg({ gap: "none" }),
+      flightLeg({ unavailable: true }),
+      flightLeg({}),
       flightLeg({ checking: true }),
     ]) {
       expect(html).not.toContain(TIMETABLE_UNAVAILABLE);
-      expect(html).not.toContain(TIMETABLE_NONE);
-      expect(html).not.toContain("We haven&#x27;t matched");
       expect(html).not.toContain("Checking 12Go…");
       expect(html).not.toContain("Search this leg on 12Go");
     }
     // Ground legs are unchanged.
-    const ground = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} gap="unavailable" />);
+    const ground = renderToStaticMarkup(<Card leg={leg("koh-lipe", "koh-lanta")} unavailable />);
     expect(ground).toContain(TIMETABLE_UNAVAILABLE);
     expect(ground).toContain("Search this leg on 12Go");
     expect(ground).not.toContain("Ferry or bus instead?");
@@ -240,66 +227,33 @@ describe("LegCardView", () => {
     expect(html).not.toContain("Airport to");
   });
 
-  it("shows distance and rough guide only when 12Go knows neither place", () => {
-    const html = render("agoda-1622", "area-el-nido", false);
-    expect(html).toContain("Long journey: check options");
-    expect(html).not.toContain("✈");
-    expect(html).not.toContain("12Go");
-    expect(html).not.toContain("<a ");
-
-  });
-
-  it("shows a leg under 25 km as a local trip: no 12Go, no flight, no airports", () => {
-    const html = render("area-canggu", "area-uluwatu");
-    expect(html).toContain("Short local trip · taxi or ride-hailing");
-    expect(html).toContain("(rough guide)");
-    expect(html).not.toMatch(/12go|✈|Checking|matched|<a /i);
-  });
-
-  it("never names a parent island or another place as the destination", () => {
-    // Canggu was "bali" on 12Go; it has no slug now.
-    const html = render("area-nusa-lembongan", "area-canggu");
-    expect(html).toContain("Search 12Go for trips from Nusa Lembongan");
-    expect(html).not.toMatch(/via |from Bali|\/bali/);
-  });
-
   it("states no times or prices of its own without a timetable", () => {
     const html = render("phuket", "koh-phi-phi");
-    expect(html).toContain("Usually ferry, boat, bus or van");
+    expect(html).toContain(BOAT_TIER_TEXT);
     expect(html).not.toMatch(/\d+\s*(h|hr|hours?|min)\b|[$฿£€]/);
     expect(html).not.toContain("Typical timetable");
   });
 
-  it("searches 12Go when a slug is not known, never guessing one", () => {
+  it("opens 12Go's form when a slug is not known, never guessing one", () => {
     const html = renderToStaticMarkup(
-      <LegCardView
-        leg={buildLeg({
-          from: getPlace("phuket")!,
-          to: getPlace("koh-phi-phi")!,
-          fromTransport: transportFor("phuket"),
-          toTransport: NO_TRANSPORT,
-          date: "2027-01-05",
-          today: "2026-12-21",
-        })}
-      />,
-    )
-    expect(html).toContain('data-link-source="search"');
-    expect(html).toContain('href="https://12go.asia/en/?z=17995494&amp;sub_id=sfp-deeplink"');
+      <Card leg={{ ...leg("phuket", "koh-phi-phi"), slugs: { from: "phuket", to: null } }} timetable={timetable} />,
+    );
+    expect(html).toContain("Search this leg on 12Go");
     expect(html).not.toContain("/travel/");
   });
 
   it("lists boats before road transport, in the summary and in the open timetable", () => {
     const row = (type: "taxi" | "ferry") => ({ type, priceUsd: { min: 10, max: 10 }, durationMinutes: null, classes: [] });
     const both = { routes: [{ name: "A - B", link: null, rows: [row("taxi"), row("ferry")] }] };
-    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={both} expanded />);
+    const html = renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={both} expanded />);
     const order = [...html.matchAll(/(Ferry|Taxi) · US\$10/g)].map((m) => m[1]);
     expect(order).toEqual(["Ferry", "Taxi", "Ferry", "Taxi"]);
   });
 
   it("says once, under every typical timetable, that seasonal boats may be missing", () => {
     expect(SEASONAL_BOATS_NOTE).toBe("Seasonal boats may not appear here: check your date on 12Go.");
-    const view = (from: string, to: string, props: Partial<Parameters<typeof LegCardView>[0]>) =>
-      renderToStaticMarkup(<LegCardView leg={leg(from, to)} {...props} />);
+    const view = (from: string, to: string, props: Partial<CardProps>) =>
+      renderToStaticMarkup(<Card leg={leg(from, to)} {...props} />);
     const roadOnly = parseTimetable(SAMPLE)!; // a van only
     for (const html of [
       view("phuket", "koh-phi-phi", { timetable }),
@@ -311,13 +265,13 @@ describe("LegCardView", () => {
       expect(html.indexOf(SEASONAL_BOATS_NOTE)).toBeGreaterThan(html.indexOf("Typical on 12Go"));
     }
     // Without a timetable there is nothing for it to qualify.
-    for (const props of [{}, { checking: true }, { gap: "none" }, { gap: "unavailable" }] as const) {
+    for (const props of [{}, { checking: true }, { unavailable: true }] as const) {
       expect(view("krabi-ao-nang", "koh-lanta", props)).not.toContain(SEASONAL_BOATS_NOTE);
     }
   });
 
   it("adds a summary and a collapsed 'Typical timetable' expander", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />);
+    const html = renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />);
     expect(html).toContain("⛴ Ferry · US$12–1051 · 45 min–1 day 2 h 5 min");
     expect(html).toContain("🚕 Taxi · US$300–450 · 3 h");
     expect(html).not.toContain("Checking 12Go");
@@ -329,7 +283,7 @@ describe("LegCardView", () => {
   });
 
   it("labels the transport lines as typical prices from 12Go, not live", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />);
+    const html = renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />);
     expect(html).toContain(TYPICAL_LABEL);
     expect(TYPICAL_LABEL).toBe("Typical prices from 12Go · not live");
     // Above the lines it describes.
@@ -340,7 +294,7 @@ describe("LegCardView", () => {
 
   it("lists the rows when expanded, labelled as typical, never as live", () => {
     const html = renderToStaticMarkup(
-      <LegCardView leg={leg("phuket", "koh-phi-phi")} timetable={timetable} expanded today="2026-12-21" />,
+      <Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} expanded today="2026-12-21" />,
     );
     expect(html).toContain(TIMETABLE_NOTE);
     expect(html).toContain("Speedboat &amp; Van");
@@ -348,9 +302,9 @@ describe("LegCardView", () => {
     expect(html).toContain("US$12–1051");
     expect(html).toContain("45 min–1 day 2 h 5 min");
     expect(html).not.toMatch(/[^S]\$\d/); // every price says US$
-    expect(html).toContain(
-      'href="https://12go.asia/en/travel/harbour-town/palm-island?z=17995494&amp;curr=USD&amp;date=2027-01-05"',
-    );
+    // The card's one route link, not one per route.
+    expect(html).not.toContain("harbour-town");
+    expect(html).not.toContain("More info");
     // "live" only ever appears in "not live" and "check live times on 12Go".
     expect(html.match(/live/gi)).toHaveLength(2);
   });
@@ -364,22 +318,21 @@ describe("LegCardView: Kuta (Lombok) to Gili Trawangan", () => {
       fromTransport: transportFor("area-kuta-lombok"),
       toTransport: { ...transportFor("area-gili-trawangan"), twelveGoSlug: toSlug },
       date: "2027-01-05",
-      today: "2026-12-21",
     });
 
-  it("has no 12Go slug for Kuta (Lombok), and with none for either place shows the rough guide only", () => {
+  it("has no 12Go slug for Kuta (Lombok), so offers nothing until 12Go answers, then the form", () => {
     expect(transportFor("area-kuta-lombok").twelveGoSlug).toBeNull();
-    const html = renderToStaticMarkup(<LegCardView leg={kutaGili(null)} checking />);
+    const html = renderToStaticMarkup(<Card leg={kutaGili("gili-trawangan")} checking />);
     expect(html).toContain("(rough guide)");
     expect(html).toContain("Checking 12Go…");
-    expect(html).not.toContain("<a ");
+    expect(html).not.toMatch(/<a |<button/);
+    expect(renderToStaticMarkup(<Card leg={kutaGili("gili-trawangan")} />)).toContain("Search this leg on 12Go");
   });
 
-  it("shows the one-end link while still checking, once Gili Trawangan's slug is known", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={kutaGili("gili-trawangan")} checking />);
+  it("offers the route's page while still checking when both slugs are known", () => {
+    const html = renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} checking />);
     expect(html).toContain("Checking 12Go…");
-    expect(html).toContain("Search 12Go for trips to Gili Trawangan");
-    expect(html).toContain('href="https://12go.asia/en/?z=17995494&amp;sub_id=sfp-deeplink"');
+    expect(html).toContain('href="https://12go.asia/en/travel/phuket/koh-phi-phi?');
   });
 });
 
@@ -394,8 +347,8 @@ describe("LegCardView on a flight leg", () => {
     liveUrl: LIVE,
     ...p,
   });
-  const view = (props: Partial<Parameters<typeof LegCardView>[0]>) =>
-    renderToStaticMarkup(<LegCardView leg={leg("agoda-1622", "area-el-nido")} {...props} />);
+  const view = (props: Partial<CardProps>) =>
+    renderToStaticMarkup(<Card leg={leg("agoda-1622", "area-el-nido")} {...props} />);
   // The prices are for the leg's whole month, and the card says so.
   const SOURCE_NOTE = "From recent searches in January 2027 on Aviasales, not live.";
   const AIRPORTS = "Nearest airports: Ninoy Aquino (MNL) and El Nido (ENI)";
@@ -499,7 +452,7 @@ describe("LegCardView on a flight leg", () => {
   });
 
   it("leaves ground legs as they were", () => {
-    const html = renderToStaticMarkup(<LegCardView leg={leg("koh-lipe", "koh-lanta")} flights={preview({ direct: { priceUsd: 31, durationMinutes: 90 } })} />);
+    const html = renderToStaticMarkup(<Card leg={leg("koh-lipe", "koh-lanta")} flights={preview({ direct: { priceUsd: 31, durationMinutes: 90 } })} />);
     expect(html).not.toContain("Direct flights");
     expect(html).not.toContain("See live flights");
   });

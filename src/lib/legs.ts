@@ -24,6 +24,8 @@ export type PlaceTransport = {
   landmass?: string;
   /** No airport within 80 km, but one within 300 km: used on legs over FAR_AIRPORT_LEG_KM. */
   hasFarAirport?: boolean;
+  /** An airport town (AIRPORT_TOWN_KM) or a major hub: private transfers are sold there. */
+  transferHub?: boolean;
 };
 
 export const NO_TRANSPORT: PlaceTransport = { airport: null, twelveGoSlug: null };
@@ -34,8 +36,11 @@ export const SHORT_LEG_KM = 250;
 /** Over this, a place without an airport uses one up to 300 km away: a long trip there still pays. */
 export const FAR_AIRPORT_LEG_KM = 500;
 
-/** Below this, and with no water or border between, a leg is a local ride: nothing to look up. */
+/** Below this, and with no water or border between, a leg is a local ride. */
 export const LOCAL_TRIP_KM = 25;
+
+/** A place this close to its airport is an airport town. */
+export const AIRPORT_TOWN_KM = 15;
 
 export type LegGuide = "local" | "short" | "flight" | "long";
 
@@ -81,9 +86,7 @@ export const shortAirportName = (name: string) =>
 export const flightAirportsText = (from: Airport, to: Airport) =>
   `Nearest airports: ${shortAirportName(from.name)} (${from.iata}) and ${shortAirportName(to.name)} (${to.iata})`;
 
-export type LinkSource = "known-slugs" | "search";
-
-export type TwelveGoLink = { href: string; label: string; source: LinkSource };
+export type TwelveGoLink = { href: string; label: string };
 
 /** Adds the travel date to a 12Go link unless it has passed (or `today` is unknown: keep it). */
 export function withTravelDate(href: string, date: string, today: string | null): string {
@@ -101,41 +104,26 @@ export function withTravelDate(href: string, date: string, today: string | null)
 }
 
 /**
- * The route page when 12Go's slugs for both places are known (resolved through
- * the Timetable Service, never guessed), 12Go's search page when only one is
- * ("Search 12Go for trips to El Nido", naming the end 12Go knows), and no link at
- * all when neither is. A slug is only ever the place itself, never a
- * parent region, so there is nothing to explain about where the ticket goes. A
- * wrong slug gives a 404 on 12Go. The date is left out when it has passed. `today`
- * is null while rendering on the server, which cannot know the user's date.
+ * 12Go's page for the route, when its slugs for both places are known (resolved through
+ * the Timetable Service, never guessed: a wrong slug gives a 404 on 12Go); else null. A
+ * slug is only ever the place itself, never a parent region, so there is nothing to
+ * explain about where the ticket goes. The date is left out when it has passed.
  */
 export function twelveGoLink({
   fromSlug,
   toSlug,
-  fromName,
-  toName,
   date,
   today,
 }: {
   fromSlug: string | null;
   toSlug: string | null;
-  fromName: string;
-  toName: string;
   date: string;
   today: string | null;
 }): TwelveGoLink | null {
-  if (fromSlug && toSlug && fromSlug !== toSlug) {
-    return {
-      href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}?sub_id=${DEEPLINK_SUB_ID}`, date, today),
-      label: "See times & book on 12Go",
-      source: "known-slugs",
-    };
-  }
-  if (!fromSlug && !toSlug) return null;
+  if (!fromSlug || !toSlug || fromSlug === toSlug) return null;
   return {
-    href: `${TWELVE_GO}/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}`,
-    label: toSlug ? `Search 12Go for trips to ${toName}` : `Search 12Go for trips from ${fromName}`,
-    source: "search",
+    href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}?sub_id=${DEEPLINK_SUB_ID}`, date, today),
+    label: "See times & book on 12Go",
   };
 }
 
@@ -155,11 +143,14 @@ export type Leg = {
   farFlight: boolean;
   /** Whether a road goes all the way. */
   byLand: boolean;
-  /** Null on a local trip, or when 12Go knows neither place: the card shows the rough guide only. */
-  link: TwelveGoLink | null;
-  /** The ends we have no confirmed 12Go slug for yet. */
-  unmatched: Place[];
+  /** 12Go's confirmed slugs, where known. */
+  slugs: { from: string | null; to: string | null };
+  /** Which ends are an airport town or a major hub. */
+  hubs: { from: boolean; to: boolean };
 };
+
+/** Usually flown: recent flight prices are asked for, and lead the card. */
+export const isFlightLeg = (leg: Pick<Leg, "flight" | "farFlight">) => leg.flight !== null || leg.farFlight;
 
 export function buildLeg({
   from,
@@ -167,14 +158,12 @@ export function buildLeg({
   fromTransport,
   toTransport,
   date,
-  today,
 }: {
   from: Place;
   to: Place;
   fromTransport: PlaceTransport;
   toTransport: PlaceTransport;
   date: string;
-  today: string | null;
 }): Leg {
   const km = Math.round(distanceKm(from, to));
   const a = fromTransport.airport;
@@ -190,17 +179,7 @@ export function buildLeg({
       guide === "long" && km > FAR_AIRPORT_LEG_KM && [fromTransport, toTransport].every((t) => t.airport !== null || t.hasFarAirport === true),
     byLand: isByLand(from, to, fromTransport.landmass, toTransport.landmass, km),
     flight: guide === "flight" && a && b && a.iata !== b.iata ? { from: a, to: b } : null,
-    unmatched: guide === "local" ? [] : [
-      ...(fromTransport.twelveGoSlug ? [] : [from]),
-      ...(toTransport.twelveGoSlug ? [] : [to]),
-    ],
-    link: guide === "local" ? null : twelveGoLink({
-      fromSlug: fromTransport.twelveGoSlug,
-      toSlug: toTransport.twelveGoSlug,
-      fromName: from.name,
-      toName: to.name,
-      date,
-      today,
-    }),
+    slugs: { from: fromTransport.twelveGoSlug, to: toTransport.twelveGoSlug },
+    hubs: { from: fromTransport.transferHub === true, to: toTransport.transferHub === true },
   };
 }
