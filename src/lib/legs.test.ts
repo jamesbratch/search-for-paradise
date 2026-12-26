@@ -36,50 +36,32 @@ describe("legGuide", () => {
 });
 
 describe("twelveGoLink", () => {
-  const verified = { fromSlug: "manila", toSlug: "el-nido", fromName: "Manila", toName: "El Nido" };
+  const verified = { fromSlug: "manila", toSlug: "el-nido" };
 
   it("links to the route with the travel date and affiliate id when both slugs are verified", () => {
     expect(twelveGoLink({ ...verified, date: "2027-01-05", today: "2026-12-21" })).toEqual({
       href: "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494&sub_id=sfp-deeplink",
       label: "See times & book on 12Go",
-      source: "known-slugs",
     });
   });
 
   it("keeps today's date but leaves out a past one", () => {
-    expect(twelveGoLink({ ...verified, date: "2026-12-21", today: "2026-12-21" })?.href).toContain(
-      "date=2026-12-21",
-    );
+    expect(twelveGoLink({ ...verified, date: "2026-12-21", today: "2026-12-21" })?.href).toContain("date=2026-12-21");
     expect(twelveGoLink({ ...verified, date: "2026-12-20", today: "2026-12-21" })?.href).toBe(
       "https://12go.asia/en/travel/manila/el-nido?z=17995494&sub_id=sfp-deeplink",
     );
   });
 
   it("keeps the date while today is unknown (server render)", () => {
-    expect(twelveGoLink({ ...verified, date: "2026-12-20", today: null })?.href).toContain(
-      "date=2026-12-20",
-    );
+    expect(twelveGoLink({ ...verified, date: "2026-12-20", today: null })?.href).toContain("date=2026-12-20");
   });
 
-  it("searches 12Go for trips to or from the one end it knows", () => {
-    const names = { fromName: "Manila", toName: "El Nido" };
-    const date = "2027-01-05";
-    expect(twelveGoLink({ ...names, fromSlug: null, toSlug: "el-nido", date, today: null })).toEqual({
-      href: "https://12go.asia/en/?z=17995494&sub_id=sfp-deeplink",
-      label: "Search 12Go for trips to El Nido",
-      source: "search",
-    });
-    expect(twelveGoLink({ ...names, fromSlug: "manila", toSlug: null, date, today: null })).toEqual({
-      href: "https://12go.asia/en/?z=17995494&sub_id=sfp-deeplink",
-      label: "Search 12Go for trips from Manila",
-      source: "search",
-    });
-  });
-
-  it("gives no link at all when neither place has a slug", () => {
-    expect(
-      twelveGoLink({ fromSlug: null, toSlug: null, fromName: "Canggu", toName: "Uluwatu", date: "2027-01-05", today: null }),
-    ).toBeNull();
+  it("gives no link unless both slugs are known, and different", () => {
+    const rest = { date: "2027-01-05", today: null };
+    expect(twelveGoLink({ fromSlug: null, toSlug: "el-nido", ...rest })).toBeNull();
+    expect(twelveGoLink({ fromSlug: "manila", toSlug: null, ...rest })).toBeNull();
+    expect(twelveGoLink({ fromSlug: null, toSlug: null, ...rest })).toBeNull();
+    expect(twelveGoLink({ fromSlug: "bali", toSlug: "bali", ...rest })).toBeNull();
   });
 });
 
@@ -104,6 +86,7 @@ describe("transportFor", () => {
       twelveGoSlug: "el-nido",
       landmass: "palawan",
       hasFarAirport: false,
+      transferHub: true,
     });
     expect(transportFor("agoda-17193").twelveGoSlug).toBe("bali");
     expect(transportFor("krabi-ao-nang").twelveGoSlug).toBe("ao-nang");
@@ -142,7 +125,6 @@ describe("buildLeg", () => {
       fromTransport: transport(fromId),
       toTransport: transport(toId),
       date,
-      today: "2026-12-21",
     });
 
   it("shows the flight for a long leg between two airports", () => {
@@ -151,9 +133,7 @@ describe("buildLeg", () => {
     expect(manilaToElNido.guide).toBe("flight");
     expect(manilaToElNido.flight?.from.iata).toBe("MNL");
     expect(manilaToElNido.flight?.to.iata).toBe("ENI");
-    expect(manilaToElNido.link?.href).toBe(
-      "https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494&sub_id=sfp-deeplink",
-    );
+    expect(manilaToElNido.slugs).toEqual({ from: "manila", to: "el-nido" });
   });
 
   it("shows no flight for a short leg, even between airports", () => {
@@ -161,28 +141,24 @@ describe("buildLeg", () => {
     expect(phuketToPhiPhi.km).toBeLessThan(250);
     expect(phuketToPhiPhi.guide).toBe("short");
     expect(phuketToPhiPhi.flight).toBeNull();
-    expect(phuketToPhiPhi.link?.label).toBe("See times & book on 12Go");
   });
 
-  it("never links a parent island's slug: Canggu has none", () => {
+  it("never has a parent island's slug: Canggu has none", () => {
     // Canggu was "bali" on 12Go; its slug was taken away, and Nusa Lembongan has its own.
-    expect(leg("area-nusa-lembongan", "area-canggu").link).toMatchObject({ label: "Search 12Go for trips from Nusa Lembongan" });
-    expect(leg("area-canggu", "area-nusa-lembongan").link).toMatchObject({ label: "Search 12Go for trips to Nusa Lembongan" });
-    // Neither Canggu nor Lovina has a slug: distance and rough guide only.
-    expect(leg("area-canggu", "area-lovina").link).toBeNull();
+    expect(leg("area-nusa-lembongan", "area-canggu").slugs).toEqual({ from: "nusa-lembongan", to: null });
+    expect(leg("area-canggu", "area-lovina").slugs).toEqual({ from: null, to: null });
   });
 
-  it("calls a leg under 25 km a local trip, with nothing to look up", () => {
+  it("calls a leg under 25 km a local trip", () => {
     const local = leg("area-ubud", "area-canggu");
     expect(local.km).toBeLessThan(LOCAL_TRIP_KM);
-    expect(local).toMatchObject({ guide: "local", link: null, flight: null, unmatched: [] });
+    expect(local).toMatchObject({ guide: "local", flight: null });
     expect(leg("area-canggu", "area-sidemen").guide).toBe("short"); // 38 km
   });
 
   it("is never local over water or a border, or from 25 km", () => {
     // Two Gilis, and Samui to Koh Pha-ngan: only boats go.
-    expect(leg("area-gili-trawangan", "area-gili-air")).toMatchObject({ guide: "short", unmatched: [] });
-    expect(leg("area-gili-trawangan", "area-gili-air").link).not.toBeNull();
+    expect(leg("area-gili-trawangan", "area-gili-air")).toMatchObject({ guide: "short" });
     expect(leg("agoda-17198", "agoda-17402").guide).toBe("short");
     const a = { id: "a", countryCode: "TH" } as const;
     expect(isLocalTrip(a, { id: "b", countryCode: "TH" }, 24)).toBe(true);
@@ -194,19 +170,12 @@ describe("buildLeg", () => {
     expect(boatOnlyIds.filter((id) => !getPlace(id))).toEqual([]);
   });
 
-  it("searches 12Go for Jakarta, whose slug was taken away, and links Ha Long by its bay", () => {
-    // Bandung (agoda-18943) has a slug; Jakarta does not.
-    for (const [from, to, label] of [
-      ["agoda-8691", "agoda-18943", "Search 12Go for trips to Bandung"],
-    ]) {
-      const result = leg(from, to);
-      expect(result.link?.label).toBe(label);
-      expect(result.link?.href).not.toMatch(/tangerang|quang-ninh/);
-    }
-    expect(leg("agoda-2758", "agoda-17182").link?.href).toContain("/travel/hanoi/halong-bay?");
+  it("has no slug for Jakarta, whose was taken away, and Ha Long's by its bay", () => {
+    expect(leg("agoda-8691", "agoda-18943").slugs).toEqual({ from: null, to: "bandung" });
+    expect(leg("agoda-2758", "agoda-17182").slugs).toEqual({ from: "hanoi", to: "halong-bay" });
   });
 
-  it("calls a long leg without airports a long journey, with no link when 12Go knows neither end", () => {
+  it("calls a long leg without airports a long journey", () => {
     const noAirport = { ...NO_TRANSPORT };
     const result = buildLeg({
       from: place("agoda-1622"),
@@ -214,11 +183,9 @@ describe("buildLeg", () => {
       fromTransport: noAirport,
       toTransport: noAirport,
       date: "2027-01-05",
-      today: "2026-12-21",
     });
     expect(result.guide).toBe("long");
     expect(result.flight).toBeNull();
-    expect(result.link).toBeNull();
   });
 });
 

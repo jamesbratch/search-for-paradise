@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { boatsFirst, listsNoBoat, rowMode, type TimetableRow, timetableSummary, type TransportType } from "./types";
+import { boatsFirst, listsNoBoat, rowMode, type TimetableRow, modeLine, timetableModes, type TransportType } from "./types";
+
+const timetableSummary = (...args: Parameters<typeof timetableModes>) => timetableModes(...args).map(modeLine);
 
 const row = (type: TransportType, ...classes: string[]): TimetableRow => ({
   type,

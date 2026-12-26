@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FlightPreview } from "@/lib/flights/preview";
-import { buildLeg, type PlaceTransport } from "@/lib/legs";
+import { legTransport } from "@/lib/leg-transport";
+import { buildLeg, isFlightLeg, type PlaceTransport } from "@/lib/legs";
 import type { Place } from "@/lib/types";
 import { loadFlights } from "./flight-info";
 import { type LegInfo, loadLeg, NO_LEG_INFO } from "./leg-info";
@@ -42,7 +43,8 @@ export function LegCard({
   const { timetable } = info;
   /** Set once the card is on screen and the request has started. */
   const [requested, setRequested] = useState<string | null>(null);
-  const checking = requested === key && loaded?.key !== key;
+  const checking = loaded?.key !== key;
+  const waiting = checking && requested === key;
   const [slowKey, setSlowKey] = useState<string | null>(null);
 
   const leg = buildLeg({
@@ -51,11 +53,8 @@ export function LegCard({
     fromTransport: { ...fromTransport, twelveGoSlug: fromTransport.twelveGoSlug ?? info.slugs.from },
     toTransport: { ...toTransport, twelveGoSlug: toTransport.twelveGoSlug ?? info.slugs.to },
     date,
-    today,
   });
-  const isFlight = leg.flight !== null || leg.farFlight;
-  /** A short ride: nothing to ask 12Go or Travelpayouts. */
-  const isLocal = leg.guide === "local";
+  const isFlight = isFlightLeg(leg);
   const flightKey = `${key}|${date}|${adults}`;
   const [flights, setFlights] = useState<{ key: string; preview: FlightPreview } | null>(null);
   const [flightsRequested, setFlightsRequested] = useState<string | null>(null);
@@ -64,7 +63,7 @@ export function LegCard({
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || isLocal) return;
+    if (!element) return;
     let cancelled = false;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -89,16 +88,16 @@ export function LegCard({
       cancelled = true;
       observer.disconnect();
     };
-  }, [from.id, to.id, isFlight, isLocal, date, adults]);
+  }, [from.id, to.id, isFlight, date, adults]);
 
   useEffect(() => {
-    if (!checking) return;
+    if (!waiting) return;
     const timer = setTimeout(() => setSlowKey(key), SLOW_MS);
     return () => {
       clearTimeout(timer);
       setSlowKey(null);
     };
-  }, [checking, key]);
+  }, [waiting, key]);
 
   return (
     <section
@@ -108,15 +107,15 @@ export function LegCard({
     >
       <LegCardView
         leg={leg}
+        transport={legTransport({ leg, timetable, checking, today, liveFlightsUrl: flightPreview?.liveUrl })}
         timetable={timetable}
-        gap={loaded?.key === key && info.status !== "ok" ? info.status : null}
+        unavailable={loaded?.key === key && info.status === "unavailable"}
         checking={checking}
         slow={slowKey === key}
         flights={flightPreview}
         flightsChecking={flightsChecking}
         expanded={expanded}
         onToggle={() => setExpanded((value) => !value)}
-        today={today}
       />
     </section>
   );

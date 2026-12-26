@@ -2,7 +2,6 @@ import { useId } from "react";
 import { TwelveGoSearch } from "./TwelveGoSearch";
 import {
   farAirportLines,
-  FLIGHT_BUTTON,
   FLIGHT_CHECKING,
   FLIGHT_NO_DATA,
   FLIGHT_NO_DATA_SEARCH,
@@ -16,15 +15,17 @@ import {
 } from "@/lib/flights/preview";
 import { boatNote, crossesWater } from "@/lib/islands";
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
-import { flightAirportsText, guideText, type Leg, withTravelDate } from "@/lib/legs";
+import { BOAT_TIER_TEXT, type LegTransport, type PartnerCta, ROAD_TIER_TEXT } from "@/lib/leg-transport";
+import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
 import {
   boatsFirst,
   formatDurationRange,
   formatPriceRange,
+  formatMinutes,
   listsNoBoat,
+  modeLine,
   rowMode,
   type Timetable,
-  timetableSummary,
 } from "@/lib/timetable/types";
 
 const kmFormat = new Intl.NumberFormat("en-GB");
@@ -43,117 +44,98 @@ export const TIMETABLE_UNAVAILABLE = "Typical times unavailable right now: check
 /** While the timetable is asked for, and once that has taken a few seconds: 12Go can need 30. */
 export const TIMETABLE_CHECKING = "Checking 12Go…";
 export const TIMETABLE_STILL_CHECKING = "Still checking 12Go…";
-/** Both ends have 12Go slugs and 12Go has no typical timetable for the leg. */
-export const TIMETABLE_NONE = "No typical times for this leg on 12Go.";
-
-/** One or both ends have no 12Go slug yet, so we can't say whether 12Go runs the leg. */
-export const notMatchedText = (places: { name: string }[]) =>
-  `We haven't matched ${places.map((p) => p.name).join(" and ")} to 12Go yet: search this leg below.`;
-
-/** Why a loaded leg has no timetable. */
-export type TimetableGap = "unavailable" | "none";
 
 /**
- * A leg card's content. It sits under the previous stop, whose check-out date is
- * the travel date in its links. 12Go's timetable, once loaded, adds a summary line per
- * kind of transport and a "Typical timetable" expander.
+ * A leg card's content, from its LegTransport (leg-transport.ts). It sits under the
+ * previous stop, whose check-out date is the travel date in its links. One 12Go button
+ * at most, whatever is known, and one of Aviasales' or Klook's.
  */
 export function LegCardView({
   leg,
+  transport,
   timetable = null,
-  gap = null,
+  unavailable = false,
   checking = false,
   slow = false,
   expanded = false,
   onToggle,
-  today = null,
   flights = null,
   flightsChecking = false,
 }: {
   leg: Leg;
+  transport: LegTransport;
+  /** The one `transport` was made from, for the "Typical timetable" expander. */
   timetable?: Timetable | null;
-  /** Once asked: why there is no timetable, if there isn't one. */
-  gap?: TimetableGap | null;
+  /** 12Go was asked and couldn't answer. */
+  unavailable?: boolean;
   /** While 12Go's timetable is being asked for. */
   checking?: boolean;
   /** It has been asked for some seconds. */
   slow?: boolean;
   expanded?: boolean;
   onToggle?: () => void;
-  today?: string | null;
   /** Recent flight prices from Aviasales, once loaded (flight legs only). */
   flights?: FlightPreview | null;
   /** While they are being asked for. */
   flightsChecking?: boolean;
 }) {
   const panelId = useId();
-  const { from, to, flight, link } = leg;
-  const route = `${from.name} to ${to.name}`;
+  const { from, to, flight } = leg;
+  const { tier, primaryCta, secondaryCta } = transport;
   const byBoat = crossesWater(from, to);
-  const lines = timetable ? timetableSummary(timetable, byBoat) : [];
-  const mayFly = flight !== null || leg.farFlight || (timetable?.routes[0]?.rows.some((r) => r.type === "flight") ?? false);
-  const islandNote = timetable && listsNoBoat(timetable, byBoat) ? boatNote(from, to, mayFly) : null;
-  const summary = lines.length > 0;
-  // On flight legs flights lead: 12Go's status lines and search button give way to
-  // one quieter line, and its route link shows only with a typical timetable.
-  const isFlight = flight !== null || leg.farFlight;
-  const showLink = link !== null && (!isFlight || summary);
+  const hasTimetable = tier === "timetable" && timetable !== null;
+  const isFlight = isFlightLeg(leg);
+  const mayFly = isFlight || (timetable?.routes[0]?.rows.some((r) => r.type === "flight") ?? false);
+  const islandNote = hasTimetable && listsNoBoat(timetable, byBoat) ? boatNote(from, to, mayFly) : null;
+  // On flight legs flights lead: no 12Go status lines, and its search is a quieter line.
+  const status = isFlight || hasTimetable ? null : checking ? (slow ? TIMETABLE_STILL_CHECKING : TIMETABLE_CHECKING) : unavailable ? TIMETABLE_UNAVAILABLE : null;
+  // A ground leg's form waits for 12Go's answer, which may bring the route's own page.
+  const showForm = primaryCta.kind === "search-form" && (isFlight || !checking);
   return (
     <>
       <p>
-        {kmFormat.format(leg.km)} km · {guideText(leg)}{" "}
-        <span className="text-slate-600">(rough guide)</span>
+        {tier === "road" ? (
+          ROAD_TIER_TEXT
+        ) : tier === "boat" ? (
+          BOAT_TIER_TEXT
+        ) : (
+          <>
+            {kmFormat.format(leg.km)} km · {guideText(leg)} <span className="text-slate-600">(rough guide)</span>
+          </>
+        )}
       </p>
-      {isFlight && <FlightLines leg={leg} flights={flights} checking={flightsChecking} />}
-      {checking && !isFlight && (
+      {transport.roadDistanceKm !== undefined && transport.driveTimeMin !== undefined && (
+        <p>
+          {kmFormat.format(transport.roadDistanceKm)} km by road · about {formatMinutes(transport.driveTimeMin)} drive
+        </p>
+      )}
+      {isFlight && (
+        <FlightLines leg={leg} flight={flight} flights={flights} checking={flightsChecking} cta={secondaryCta} />
+      )}
+      {status && (
         <p role="status" className="mt-0.5 text-slate-600">
-          {slow ? TIMETABLE_STILL_CHECKING : TIMETABLE_CHECKING}
+          {status}
         </p>
       )}
-      {!isFlight && !checking && !summary && gap === "unavailable" && (
-        <p role="status" className="mt-0.5 text-slate-600">
-          {TIMETABLE_UNAVAILABLE}
-        </p>
-      )}
-      {!isFlight && !checking && !summary && gap === "none" && (
-        <p className="mt-0.5 text-slate-600">
-          {leg.unmatched.length === 0 ? TIMETABLE_NONE : notMatchedText(leg.unmatched)}
-        </p>
-      )}
-      {!isFlight && !checking && !summary && gap !== null && (
-        <TwelveGoSearch from={from.name} to={to.name} date={leg.date} />
-      )}
-      {summary && (
+      {hasTimetable && (
         <>
           <p className="mt-1 text-[11px] leading-4 text-slate-600">{TYPICAL_LABEL}</p>
           <ul aria-label="Typical on 12Go">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
+            {transport.modes.map((mode) => (
+              <li key={mode.label}>{modeLine(mode)}</li>
             ))}
           </ul>
           {islandNote && <p>{islandNote}</p>}
           <p className="text-[11px] leading-4 text-slate-600">{SEASONAL_BOATS_NOTE}</p>
         </>
       )}
-      {!showLink && !summary && !isFlight && <div className="h-1.5" />}
-      {(showLink || summary) && (
-      <div className="-mx-3 flex flex-wrap items-center justify-between">
-        {showLink && link ? (
-          <a
-            href={link.href}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            data-link-source={link.source}
-            className="flex h-11 items-center pr-1 pl-3 text-sm font-semibold text-teal-800 hover:underline"
-          >
-            {link.label}
-            <span aria-hidden="true">&nbsp;↗</span>
-            <span className="sr-only">: {route} (opens in a new tab)</span>
-          </a>
-        ) : (
-          <span />
-        )}
-        {summary && (
+      {hasTimetable && (
+        <div className="-mx-3 flex flex-wrap items-center justify-between">
+          {primaryCta.kind === "route" ? (
+            <PartnerLink cta={primaryCta} leg={leg} className="pr-1 pl-3" />
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onToggle}
@@ -164,11 +146,18 @@ export function LegCardView({
             Typical timetable
             <span aria-hidden="true">&nbsp;{expanded ? "▴" : "▾"}</span>
           </button>
-        )}
-      </div>
+        </div>
       )}
-      {isFlight && !summary && <TwelveGoSearch from={from.name} to={to.name} date={leg.date} quiet />}
-      {summary && timetable && expanded && (
+      {!hasTimetable && primaryCta.kind === "route" && <PartnerLink cta={primaryCta} leg={leg} className="-mx-3 px-3" />}
+      {showForm && <TwelveGoSearch from={primaryCta.from} to={primaryCta.to} date={leg.date} quiet={isFlight} />}
+      {secondaryCta?.provider === "klook" && !checking && (
+        <>
+          <PartnerLink cta={secondaryCta} leg={leg} className="-mx-3 px-3" />
+          <p className="-mt-1.5 mb-1.5 text-[11px] leading-4 text-slate-600">{AFFILIATE_DISCLOSURE}</p>
+        </>
+      )}
+      {!hasTimetable && !showForm && primaryCta.kind !== "route" && <div className="h-1.5" />}
+      {hasTimetable && expanded && (
         <div id={panelId} className="border-t border-slate-200 pt-2 pb-1">
           <p className="rounded bg-amber-50 px-2 py-1 text-amber-950">{TIMETABLE_NOTE}</p>
           {timetable.routes.map((r, n) => (
@@ -200,23 +189,30 @@ export function LegCardView({
                   </li>
                 ))}
               </ul>
-              {r.link && (
-                <a
-                  href={withTravelDate(r.link, leg.date, today)}
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="-mx-3 flex h-11 items-center px-3 font-semibold text-teal-800 hover:underline"
-                >
-                  More info / Tickets on 12Go
-                  <span aria-hidden="true">&nbsp;↗</span>
-                  <span className="sr-only">: {r.name} (opens in a new tab)</span>
-                </a>
-              )}
             </div>
           ))}
         </div>
       )}
     </>
+  );
+}
+
+/** A link out to 12Go, Aviasales or Klook, in a new tab. */
+function PartnerLink({ cta, leg, className }: { cta: { provider: string; href: string; label: string }; leg: Leg; className: string }) {
+  return (
+    <a
+      href={cta.href}
+      target="_blank"
+      rel="sponsored noopener noreferrer"
+      data-link-source={cta.provider}
+      className={`flex h-11 items-center text-sm font-semibold text-teal-800 hover:underline ${className}`}
+    >
+      {cta.label}
+      <span aria-hidden="true">&nbsp;↗</span>
+      <span className="sr-only">
+        : {leg.from.name} to {leg.to.name} (opens in a new tab)
+      </span>
+    </a>
   );
 }
 
@@ -228,19 +224,21 @@ export function LegCardView({
  */
 function FlightLines({
   leg,
+  flight,
   flights,
   checking,
+  cta,
 }: {
   leg: Leg;
+  flight: Leg["flight"];
   flights: FlightPreview | null;
   checking: boolean;
+  /** Aviasales' live search. */
+  cta?: PartnerCta;
 }) {
-  const { flight } = leg;
   // On a leg with a far airport nothing is named before the prices say which one.
   const airports = (flights && ticketAirportsText(flights)) ?? (flight && flightAirportsText(flight.from, flight.to));
   const text = flights ? flightPreviewText(flights, leg.date) : null;
-  const liveUrl = flights?.liveUrl ?? null;
-  const route = `${leg.from.name} to ${leg.to.name}`;
   return (
     <>
       {checking && (
@@ -261,7 +259,7 @@ function FlightLines({
       {!checking && !text && flights?.status === "none" && (
         <p className="mt-0.5 font-semibold">
           <span aria-hidden="true">✈ </span>
-          {liveUrl ? FLIGHT_NO_DATA_SEARCH : FLIGHT_NO_DATA}
+          {cta ? FLIGHT_NO_DATA_SEARCH : FLIGHT_NO_DATA}
         </p>
       )}
       {!checking && !text && flights?.status !== "none" ? (
@@ -273,7 +271,7 @@ function FlightLines({
             </p>
           )}
           {flights?.status === "unavailable" && (
-            <p className="text-slate-600">{liveUrl ? FLIGHT_UNAVAILABLE_SEARCH : FLIGHT_UNAVAILABLE}</p>
+            <p className="text-slate-600">{cta ? FLIGHT_UNAVAILABLE_SEARCH : FLIGHT_UNAVAILABLE}</p>
           )}
         </>
       ) : (
@@ -286,19 +284,9 @@ function FlightLines({
             {line}
           </p>
         ))}
-      {liveUrl && !checking && (
+      {cta && !checking && (
         <>
-          <a
-            href={liveUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            data-link-source="aviasales"
-            className="-mx-3 flex h-11 items-center px-3 text-sm font-semibold text-teal-800 hover:underline"
-          >
-            {FLIGHT_BUTTON}
-            <span aria-hidden="true">&nbsp;↗</span>
-            <span className="sr-only">: {route} on Aviasales (opens in a new tab)</span>
-          </a>
+          <PartnerLink cta={cta} leg={leg} className="-mx-3 px-3" />
           <p className="-mt-1.5 mb-1 text-[11px] leading-4 text-slate-600">{AFFILIATE_DISCLOSURE}</p>
         </>
       )}

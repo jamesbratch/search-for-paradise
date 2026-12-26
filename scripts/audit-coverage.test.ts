@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { nearbyMonths } from "../src/lib/flights/service";
 import { distanceKm } from "../src/lib/geo";
+import { legTransport } from "../src/lib/leg-transport";
 import { buildLeg } from "../src/lib/legs";
 import type { Place } from "../src/lib/types";
 import { airportPairs, askAll, audit, changesOf, csvRows, flightStatus, keep, legsOf, MAX_REQUESTS_A_DAY, overall, quietEnds, readCache, searchOf, summary } from "./audit-coverage.mjs";
@@ -26,7 +27,7 @@ const flightEndsFor = (id: string) => {
   return airport ? [end(airport), ...(id === "c" ? [end({ iata: "CC2", name: "CC2" })] : [])] : [];
 };
 const PLACES = [spot("a", "TH", 0), spot("b", "TH", 5, 30), spot("c", "TH", 2.5, 20), spot("d", "TH", 1), spot("e", "TH", 2.1), spot("v", "VN", 6), spot("far", "VN", 14)];
-const legs = legsOf(PLACES, { buildLeg, transportFor, flightEndsFor, distanceKm } as never);
+const legs = legsOf(PLACES, { buildLeg, legTransport, transportFor, flightEndsFor, distanceKm } as never);
 type Leg = (typeof legs)[number];
 const label = (l: Leg) => `${l.a.place.id}-${l.b.place.id}`;
 const leg = (name: string) => legs.find((l: Leg) => label(l) === name)!;
@@ -78,8 +79,15 @@ describe("legs", () => {
 
   it("marks a leg under 25 km as a local trip, good without flights or names", () => {
     const near = [spot("a", "TH", 0), spot("d", "TH", 0.1)];
-    const [local] = legsOf(near, { buildLeg, transportFor, flightEndsFor, distanceKm } as never);
+    const [local] = legsOf(near, { buildLeg, legTransport, transportFor, flightEndsFor, distanceKm } as never);
     expect(local).toMatchObject({ twelveGo: "local trip", ends: null });
+  });
+
+  it("gives the card's tier without a timetable, and whether 12Go could have one", () => {
+    expect(leg("a-b")).toMatchObject({ tier: "flight", timetable: "names known", klook: false });
+    expect(leg("a-c")).toMatchObject({ timetable: "name missing" });
+    expect(leg("a-v")).toMatchObject({ tier: "flight", timetable: "never" }); // two countries
+    expect(leg("a-d")).toMatchObject({ tier: "boat" }); // no land known
   });
 });
 
@@ -146,7 +154,7 @@ describe("results", () => {
     expect(text).toContain("Traveller places: D (TH).");
     const [head, first] = csvRows(rows, "2027-02", (iata: string) => iata);
     expect(first).toHaveLength(head.length);
-    expect(first.slice(10, 15)).toEqual(["nearby month", "direct", "2027-03", undefined, 50]);
+    expect(first.slice(12, 17)).toEqual(["nearby month", "direct", "2027-03", undefined, 50]);
   });
 });
 

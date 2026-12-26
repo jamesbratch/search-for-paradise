@@ -77,7 +77,8 @@ export function formatPriceRange({ min, max }: Range): string {
   return low === high ? `US$${low}` : `US$${low}–${high}`;
 }
 
-const spanning = (ranges: Range[]): Range | null =>
+/** From the lowest to the highest of them all; null for none. */
+export const spanning = (ranges: Range[]): Range | null =>
   ranges.length
     ? { min: Math.min(...ranges.map((r) => r.min)), max: Math.max(...ranges.map((r) => r.max)) }
     : null;
@@ -123,27 +124,26 @@ export function boatsFirst(rows: TimetableRow[], crossesWater = false): Timetabl
   return [...first, ...rows.filter((r) => r.type !== "ferry" && boat(r)), ...rows.filter((r) => !boat(r))];
 }
 
-/**
- * The leg card's summary, one line per kind of transport on the route asked for,
- * each with its own price and duration ranges, e.g.
- * "⛴ Ferry · US$13–57 · 50 min–4 h 15" and "🚐 Van · US$20–47 · 2 h 45–4 h 30".
- */
-export function timetableSummary(timetable: Timetable, crossesWater = false): string[] {
+/** A kind of transport on a route, with 12Go's typical price and duration ranges for it. */
+export type ModeSummary = { icon: string; label: string; priceUsd: Range | null; durationMinutes: Range | null };
+
+/** One per kind of transport on the route asked for, boats first. */
+export function timetableModes(timetable: Timetable, crossesWater = false): ModeSummary[] {
   const rows = boatsFirst(timetable.routes[0]?.rows ?? [], crossesWater);
-  const modeOf = (r: TimetableRow) => {
-    const { icon, label } = rowMode(r, crossesWater);
-    return `${icon} ${label}`;
-  };
-  return [...new Set(rows.map(modeOf))].map((mode) => {
-    const ofType = rows.filter((r) => modeOf(r) === mode);
-    const price = spanning(ofType.flatMap((r) => (r.priceUsd ? [r.priceUsd] : [])));
-    const duration = spanning(ofType.flatMap((r) => (r.durationMinutes ? [r.durationMinutes] : [])));
-    return [
-      mode,
-      price && formatPriceRange(price),
-      duration && formatDurationRange(duration),
-    ]
-      .filter(Boolean)
-      .join(" · ");
+  const modeOf = (r: TimetableRow) => rowMode(r, crossesWater);
+  return [...new Set(rows.map((r) => modeOf(r).label))].map((label) => {
+    const ofMode = rows.filter((r) => modeOf(r).label === label);
+    return {
+      icon: modeOf(ofMode[0]).icon,
+      label,
+      priceUsd: spanning(ofMode.flatMap((r) => (r.priceUsd ? [r.priceUsd] : []))),
+      durationMinutes: spanning(ofMode.flatMap((r) => (r.durationMinutes ? [r.durationMinutes] : []))),
+    };
   });
 }
+
+/** "⛴ Ferry · US$13–57 · 50 min–4 h 15", "🚐 Van · US$20–47 · 2 h 45–4 h 30". */
+export const modeLine = ({ icon, label, priceUsd, durationMinutes }: ModeSummary): string =>
+  [`${icon} ${label}`, priceUsd && formatPriceRange(priceUsd), durationMinutes && formatDurationRange(durationMinutes)]
+    .filter(Boolean)
+    .join(" · ");

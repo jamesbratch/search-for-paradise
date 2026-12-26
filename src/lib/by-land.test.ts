@@ -7,7 +7,7 @@ import { flightEndsFor, transportFor } from "./transport";
 
 const id = (name: string) => coveragePlaces.find((p) => p.place.name === name)!.place.id;
 const leg = (from: string, to: string) =>
-  buildLeg({ from: getPlace(from)!, to: getPlace(to)!, fromTransport: transportFor(from), toTransport: transportFor(to), date: "2027-02-06", today: null });
+  buildLeg({ from: getPlace(from)!, to: getPlace(to)!, fromTransport: transportFor(from), toTransport: transportFor(to), date: "2027-02-06" });
 const guide = (from: string, to: string) => guideText(leg(from, to));
 
 describe("a rough guide by land", () => {
@@ -34,7 +34,7 @@ describe("a rough guide by land", () => {
 
   it("says nothing about land it doesn't know", () => {
     const [a, b] = [id("La Union"), id("Sagada")];
-    const unknown = buildLeg({ from: getPlace(a)!, to: getPlace(b)!, fromTransport: NO_TRANSPORT, toTransport: NO_TRANSPORT, date: "2027-02-06", today: null });
+    const unknown = buildLeg({ from: getPlace(a)!, to: getPlace(b)!, fromTransport: NO_TRANSPORT, toTransport: NO_TRANSPORT, date: "2027-02-06" });
     expect(guideText(unknown)).toBe(LEG_GUIDE_TEXT.short);
   });
 

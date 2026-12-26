@@ -120,13 +120,27 @@ Before going live:
 
 ## Getting between stops
 
-Each pair of stops on `/trip` gets a leg card on the travel day: the straight-line
-distance, a rough guide (under 25 km "Short local trip · taxi or ride-hailing"; under
-250 km "Usually bus or van" where a road goes all the way, else "Usually ferry, boat,
-bus or van"; otherwise "Usually by flight" when both stops have an airport, else "Long journey: check
-options") and a link to 12Go; flight legs also get recent Aviasales prices (see
-"Flight prices" below). The app never states times, prices or schedules of its own.
-The rules are in `src/lib/legs.ts`.
+Each pair of stops on `/trip` gets a leg card on the travel day. What it shows is one
+object, `LegTransport` (`src/lib/leg-transport.ts`: tier, modes, duration, road distance,
+drive time, source, one 12Go button, and at most one of Aviasales' or Klook's), made from
+the facts in `src/lib/legs.ts`. The first tier that fits:
+
+1. **timetable**: 12Go has typical times, whatever the distance, short boat hops and local
+   rides too. Each mode with its typical price and time, and the route's page on 12Go when
+   both slugs are known, else 12Go's search form, filled in.
+2. Without a timetable, always with 12Go's search form:
+   - **flight**: usually flown (250 km or more with an airport at both ends, or a far
+     airport, below). Aviasales leads; the form is one quieter line.
+   - **road**: "Local trip · usually van, bus or tricycle (rough guide)". Road distance
+     and drive time only from a routing provider; none is set up, so neither shows. They
+     are never estimated from the straight line.
+   - **boat**: no road goes all the way. "Usually by boat (rough guide) · check locally or
+     search 12Go", never a drive time.
+   - Road and boat legs get one Klook link, a search for private transfers, when an end is
+     an airport town (its airport within 15 km) or one of `MAJOR_HUBS` (`coverage.ts`).
+
+A card never has two 12Go links. A flight leg with a timetable keeps Aviasales' prices and
+button beside the one 12Go link. The app never states times, prices or schedules of its own.
 
 A road goes all the way when both places are on one piece of land
 (`src/data/landmasses.json`, from Natural Earth's public-domain coastlines, with bridges
@@ -140,10 +154,7 @@ a long road trip from Sagada" ("a long trip by boat and road" when no road leads
 never how long. At most 10 airport pairs are tried, one search each, remembered for 7
 days. With no tickets from any of them no airport is named.
 
-A local trip looks nothing up: no 12Go link or timetable, no flight. A leg under 25 km
-over water or a border keeps the ferry and 12Go card instead (Gili Trawangan to Gili
-Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand in
-`src/lib/islands.ts`.
+The places only boats reach are listed by hand in `src/lib/islands.ts`.
 
 - **Airports** (`src/data/place-airports.json`): the nearest airport with scheduled
   flights and an IATA code, within 80 km and in the same country, from OurAirports
@@ -253,10 +264,9 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
   reason and the time requests start again (`[12go] blocked (HTTP 403): …`).
 - **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
   to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494&sub_id=sfp-deeplink`.
-  When only one is, "Search 12Go for trips to El Nido" (or "from", naming whichever
-  end 12Go knows) goes to `https://12go.asia/en/?z=17995494&sub_id=sfp-deeplink`
-  (`sfp-deeplink` shows these bookings by source in 12Go's stats); when neither is, the
-  card shows the distance and rough guide only, with no 12Go link. A slug is never
+  (`sfp-deeplink` shows these bookings by source in 12Go's stats); otherwise the card has
+  the search form below. While 12Go is still being asked, a ground leg offers the route
+  page if both slugs are known, and nothing if not. A slug is never
   guessed: 12Go answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit
   behind an AWS WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app
   never requests them. The transport lines from a timetable sit under the label
@@ -282,17 +292,15 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
   high-season boats may be missing. While it loads, the card says "Checking 12Go…",
   then "Still checking 12Go…" after 5 s. If 12Go can't be had, it says "Typical times
   unavailable right now: check 12Go for live times."
-  Without a timetable, the card says "No typical times for this leg on 12Go."
-  only when both places have 12Go slugs; otherwise "We haven't matched Koh Pha-ngan
-  to 12Go yet: search this leg below.", above the 12Go search form button. When
+  Without a timetable the card falls to the next tier (above). When
   there is one, the card shows one summary line per kind of transport, each with its
-  own price (US$) and duration ranges, and a "Typical timetable" expander, and its
-  route link replaces the search link. Each
+  own price (US$) and duration ranges, and a "Typical timetable" expander, whose
+  routes have no links of their own: the card's one 12Go button is above. Each
   lookup logs one line, e.g. `[timetable] phuket → koh-phi-phi: ok as
   Phuket/Koh-Phi-Phi, route link`.
 - **12Go search form** (`src/components/TwelveGoSearch.tsx`, `src/lib/twelve-go-form.ts`,
-  `src/app/embed/12go-form/route.ts`): a leg card with no typical timetable (no slug
-  at one or both ends, "none" or "unavailable") shows "Search this leg on 12Go".
+  `src/app/embed/12go-form/route.ts`): a leg card with no typical timetable, or
+  with one but without both slugs, shows "Search this leg on 12Go".
   Tapping it shows "Set the date to Thu 4 Feb, your travel day." (the day the
   traveller leaves the earlier stop; the form takes no date of ours) and 12Go's own
   search form (from the affiliate dashboard's Search form constructor), prefilled with
@@ -319,7 +327,7 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
     tag, which in a sandbox without same-origin throws and leaves "Find Tickets"
     unwired; the embed page styles `script[data-one2go]` as displayed (empty) so it
     does not.
-  - The route deep link stays where both slugs are known. Searching and booking happen
+  - Searching and booking happen
     on 12Go, not in the app; our server never contacts 12Go for the form.
 - **Third-party script, for the privacy/cookie notice (Task 8)**: nothing from 12Go
   loads until the traveller taps the button. After the tap, their browser loads, in
@@ -377,11 +385,10 @@ searches found for the two airports in the leg's month:
   `sub_id=sfp-flight`, in a new tab (`rel="sponsored noopener noreferrer"`), with the
   affiliate line under it. If the link can't be converted the button is hidden: never
   a plain Aviasales link.
-- Flights lead on these legs: 12Go's "Checking 12Go…", "Typical times unavailable",
-  "No typical times" and "We haven't matched…" lines are hidden, and the 12Go search
-  button and route link give way to one quieter line, "Ferry or bus instead? Search on
+- Flights lead on these legs: 12Go's "Checking 12Go…" and "Typical times unavailable"
+  lines are hidden, and the 12Go search button gives way to one quieter line, "Ferry or bus instead? Search on
   12Go", which opens the same sandboxed form. When 12Go has a typical timetable for
-  the leg it still shows, with its route link. Ground legs are unchanged.
+  the leg it still shows, with its route link instead of that line.
 - A flight found by both answers (same departure, airline and flight number) counts
   once.
 

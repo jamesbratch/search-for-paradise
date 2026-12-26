@@ -1,0 +1,113 @@
+import { FLIGHT_BUTTON } from "./flights/preview";
+import { crossesWater } from "./islands";
+import { klookSearchUrl } from "./klook";
+import { isFlightLeg, type Leg, twelveGoLink } from "./legs";
+import { type ModeSummary, type Range, spanning, type Timetable, timetableModes } from "./timetable/types";
+
+// What one leg's card shows, as one object. Nothing here is estimated: times and prices
+// are 12Go's typical ones, and road distances only ever a routing provider's.
+
+/**
+ * In order: "timetable" (12Go has typical times, whatever the distance), then without
+ * them "flight" (usually flown: Aviasales leads), "road" (a road goes all the way) and
+ * "boat" (none does).
+ */
+export type LegTier = "timetable" | "flight" | "road" | "boat";
+
+/** The card's one 12Go button: the route's own page, or 12Go's search form, filled in. */
+export type TwelveGoCta =
+  | { provider: "12go"; kind: "route"; href: string; label: string }
+  | { provider: "12go"; kind: "search-form"; from: string; to: string };
+
+export type PartnerCta = { provider: "klook" | "aviasales"; href: string; label: string };
+
+/** Only from a routing provider. None is set up yet, so no card has these. */
+export type RoadInfo = { distanceKm: number; driveTimeMin: number };
+
+export type LegTransport = {
+  tier: LegTier;
+  /** With 12Go's typical price and time for each when tier is "timetable". */
+  modes: ModeSummary[];
+  /** Shortest to longest over every mode, in minutes: from 12Go's timetable only. */
+  duration?: Range;
+  /** "road" only, from a routing provider: never estimated from the straight line. */
+  roadDistanceKm?: number;
+  driveTimeMin?: number;
+  source: "12go" | "rough-guide";
+  primaryCta: TwelveGoCta;
+  secondaryCta?: PartnerCta;
+};
+
+const mode = (icon: string, label: string): ModeSummary => ({ icon, label, priceUsd: null, durationMinutes: null });
+
+const GUIDE_MODES: Record<Exclude<LegTier, "timetable">, ModeSummary[]> = {
+  flight: [mode("✈", "Flight")],
+  road: [mode("🚐", "Van"), mode("🚌", "Bus"), mode("🛺", "Tricycle")],
+  boat: [mode("⛴", "Boat")],
+};
+
+export const ROAD_TIER_TEXT = "Local trip · usually van, bus or tricycle (rough guide)";
+export const BOAT_TIER_TEXT = "Usually by boat (rough guide) · check locally or search 12Go";
+
+export const KLOOK_TRANSFER_LABEL = "Private transfers on Klook";
+
+export function legTransport({
+  leg,
+  timetable = null,
+  checking = false,
+  today = null,
+  liveFlightsUrl = null,
+  road = null,
+}: {
+  leg: Leg;
+  /** 12Go's typical timetable, once loaded and if it has one. */
+  timetable?: Timetable | null;
+  /** 12Go hasn't answered yet, which can take a minute: a route page we know of is offered meanwhile. */
+  checking?: boolean;
+  /** Null while rendering on the server, which cannot know the user's date. */
+  today?: string | null;
+  /** Aviasales' search for the leg, as a partner link. */
+  liveFlightsUrl?: string | null;
+  road?: RoadInfo | null;
+}): LegTransport {
+  const { from, to } = leg;
+  const isFlight = isFlightLeg(leg);
+  const searchForm: TwelveGoCta = { provider: "12go", kind: "search-form", from: from.name, to: to.name };
+  const aviasales: PartnerCta | null =
+    isFlight && liveFlightsUrl ? { provider: "aviasales", href: liveFlightsUrl, label: FLIGHT_BUTTON } : null;
+
+  const link = twelveGoLink({ fromSlug: leg.slugs.from, toSlug: leg.slugs.to, date: leg.date, today });
+  const route: TwelveGoCta | null = link && { provider: "12go", kind: "route", ...link };
+  const modes = timetable ? timetableModes(timetable, crossesWater(from, to)) : [];
+  if (modes.length > 0) {
+    const duration = spanning(modes.flatMap((m) => (m.durationMinutes ? [m.durationMinutes] : [])));
+    return {
+      tier: "timetable",
+      modes,
+      ...(duration && { duration }),
+      source: "12go",
+      primaryCta: route ?? searchForm,
+      ...(aviasales && { secondaryCta: aviasales }),
+    };
+  }
+
+  const tier = isFlight ? "flight" : leg.byLand ? "road" : "boat";
+  const secondaryCta = isFlight ? aviasales : klookTransfer(leg);
+  return {
+    tier,
+    modes: GUIDE_MODES[tier],
+    ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, driveTimeMin: road.driveTimeMin }),
+    source: "rough-guide",
+    primaryCta: checking && !isFlight && route ? route : searchForm,
+    ...(secondaryCta && { secondaryCta }),
+  };
+}
+
+/**
+ * Klook's search for private transfers at the end that is an airport town or a major
+ * hub: Klook has no page per route to link to, and none is guessed.
+ */
+function klookTransfer({ from, to, hubs }: Leg): PartnerCta | null {
+  const hub = hubs.from ? from : hubs.to ? to : null;
+  return hub && { provider: "klook", href: klookSearchUrl(`${hub.name} private transfer`), label: KLOOK_TRANSFER_LABEL };
+}
