@@ -2,7 +2,7 @@
 // the order of the stops, not a path anyone travels.
 
 import type { LegGuide } from "./legs";
-import type { Timetable, TransportType } from "./timetable/types";
+import { rowMode, type Timetable, type TransportType } from "./timetable/types";
 
 type Point = { lat: number; lng: number };
 
@@ -59,7 +59,7 @@ export const tripArcs = (stops: Point[]) => ({
   })),
 });
 
-export type LegMode = "local" | "flight" | "ferry" | "road" | "unknown";
+export type LegMode = "local" | "flight" | "ferry" | "boat-road" | "road" | "unknown";
 
 const ROAD: TransportType[] = ["bus", "van", "taxi"];
 
@@ -72,20 +72,27 @@ export function legMode({
   guide,
   airports,
   timetable,
+  crossesWater = false,
 }: {
   guide: LegGuide;
   /** IATA codes of each end's nearest airport, if known. */
   airports: { from: string | null; to: string | null };
   timetable: Timetable | null;
+  /** No road goes all the way (crossesWater in islands.ts). */
+  crossesWater?: boolean;
 }): LegMode {
   if (guide === "local") return "local";
   if (guide === "flight" && airports.from && airports.to && airports.from !== airports.to) {
     return "flight";
   }
   // The first route is the leg asked for; the rest leave from nearby places.
-  const types = timetable?.routes[0]?.rows.map((row) => row.type) ?? [];
+  const rows = timetable?.routes[0]?.rows ?? [];
+  // "Boat 7pax" filed under vans is a boat.
+  const types = rows.map((row) => (rowMode(row, crossesWater).label === "Boat" ? "ferry" : row.type));
   if (!types.length) return "unknown";
   if (types.every((type) => type === "ferry")) return "ferry";
+  const boatAndRoad = rows.every((row, i) => types[i] === "ferry" || (ROAD.includes(types[i]) && (crossesWater || rowMode(row).boat)));
+  if (boatAndRoad) return "boat-road";
   if (types.every((type) => ROAD.includes(type))) return "road";
   return "unknown";
 }
@@ -94,6 +101,7 @@ export const LEG_MODE_ICON: Record<LegMode, { icon: string; label: string }> = {
   local: { icon: "🚕", label: "Short local trip" },
   flight: { icon: "✈", label: "Usually by flight" },
   ferry: { icon: "⛴", label: "12Go's timetable lists ferries only" },
+  "boat-road": { icon: "⛴", label: "A boat and road transport" },
   road: { icon: "🚐", label: "12Go's timetable lists road transport only" },
   unknown: { icon: "", label: "Check transport options" },
 };

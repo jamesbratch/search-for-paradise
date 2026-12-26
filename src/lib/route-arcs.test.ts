@@ -95,6 +95,16 @@ describe("legMode (the icon at a leg's middle)", () => {
     expect(LEG_MODE_ICON.road.icon).toBe("🚐");
   });
 
+  it("is a boat and road trip when no road goes all the way", () => {
+    const mode = (crossesWater: boolean, ...types: TransportType[]) =>
+      legMode({ guide: "short", airports: noAirports, timetable: timetable(...types), crossesWater });
+    expect(mode(true, "van")).toBe("boat-road");
+    expect(mode(true, "ferry", "bus")).toBe("boat-road");
+    expect(mode(true, "ferry")).toBe("ferry");
+    expect(mode(true, "van", "flight")).toBe("unknown");
+    expect(mode(false, "van")).toBe("road");
+  });
+
   it("is the neutral dot otherwise, whatever the distance: never guessed", () => {
     for (const guide of ["short", "long"] as const) {
       expect(legMode({ guide, airports: noAirports, timetable: null })).toBe("unknown");

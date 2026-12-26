@@ -253,16 +253,23 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
   the only 12Go address the app requests. The server tries our place name (Koh/Ko
   spellings, then known spellings; never an area's city; or just the name in
   `data/12go-names.json` when it has one),
-  at most 4 requests per leg, 20 s timeout, and keeps each result for 24 hours
-  (failures for 10 minutes; at most 30 requests a minute to 12Go per server; 60
+  at most 4 requests per leg, 30 s timeout with one more try after a timeout, and keeps
+  each result, "no routes" too, for 24 hours (failures are never kept; at most 30 requests a minute to 12Go per server; 60
   requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup
   reaches our pages, and only https links on 12go.asia / 12go.com are kept. A page
   whose routes are not the leg asked for (12Go answered Hue → Hoi An with Hue → Da
   Nang) counts as no timetable. When a route has both boats and road transport, the
-  card lists boats first. Under every typical timetable it says "Seasonal boats may not
+  card lists boats first. 12Go files a trip with a boat in it under its land part, and
+  only the class names say so ("Van + Ferry" for Koh Rong to Kep), so `rowMode` shows
+  "Boat + van" when a class names a boat and no road goes there (`crossesWater`), or when
+  every class names one. When a timetable to or from such an island names no boat at all,
+  the card says "Koh Rong is an island: this trip starts with a boat to the mainland.",
+  with no time or price for it, as 12Go gives none. Under every typical timetable it says "Seasonal boats may not
   appear here: check your date on 12Go.", as 12Go's service takes no travel date, so
-  high-season boats may be missing. While it loads, the card says "Checking 12Go…".
-  Without a timetable, the card says "No typical times for this leg: check 12Go for options."
+  high-season boats may be missing. While it loads, the card says "Checking 12Go…",
+  then "Still checking 12Go…" after 5 s. If 12Go can't be had, it says "Typical times
+  unavailable right now: check 12Go for live times."
+  Without a timetable, the card says "No typical times for this leg on 12Go."
   only when both places have 12Go slugs; otherwise "We haven't matched Koh Pha-ngan
   to 12Go yet: search this leg below.", above the 12Go search form button. When
   there is one, the card shows one summary line per kind of transport, each with its
