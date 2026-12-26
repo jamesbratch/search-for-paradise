@@ -21,7 +21,7 @@ export type TwelveGoCta =
 
 export type PartnerCta = { provider: "klook" | "aviasales"; href: string; label: string };
 
-/** Only from a routing provider. None is set up yet, so no card has these. */
+/** From openrouteservice (roads/service.ts), once looked up. */
 export type RoadInfo = { distanceKm: number; driveTimeMin: number };
 
 export type LegTransport = {
@@ -40,13 +40,26 @@ export type LegTransport = {
 
 const mode = (icon: string, label: string): ModeSummary => ({ icon, label, priceUsd: null, durationMinutes: null });
 
-const GUIDE_MODES: Record<Exclude<LegTier, "timetable">, ModeSummary[]> = {
+const GUIDE_MODES: Record<"flight" | "boat", ModeSummary[]> = {
   flight: [mode("✈", "Flight")],
-  road: [mode("🚐", "Van"), mode("🚌", "Bus"), mode("🛺", "Tricycle")],
   boat: [mode("⛴", "Boat")],
 };
 
-export const ROAD_TIER_TEXT = "Local trip · usually van, bus or tricycle (rough guide)";
+const LOCAL_MODES = [mode("🛺", "Tricycle"), mode("🚕", "Taxi"), mode("🚐", "Van")];
+const BUS_MODES = [mode("🚌", "Bus"), mode("🚐", "Van")];
+
+/** By road, from this far on, a leg is no local trip. */
+export const BUS_ROAD_KM = 30;
+export const LOCAL_ROAD_TEXT = "Local trip · usually tricycle, taxi or van (rough guide)";
+export const BUS_ROAD_TEXT = "Usually bus or van (rough guide)";
+
+/**
+ * By the road's length. Until that is known, a leg already this long in a straight line is
+ * longer by road; a shorter one is called local.
+ */
+const isBusRoad = (leg: Leg, road: RoadInfo | null) => (road?.distanceKm ?? leg.km) >= BUS_ROAD_KM;
+
+export const roadTierText = (transport: LegTransport) => (transport.modes === BUS_MODES ? BUS_ROAD_TEXT : LOCAL_ROAD_TEXT);
 export const BOAT_TIER_TEXT = "Usually by boat (rough guide) · check locally or search 12Go";
 
 export const KLOOK_TRANSFER_LABEL = "Private transfers on Klook";
@@ -95,7 +108,7 @@ export function legTransport({
   const secondaryCta = isFlight ? aviasales : klookTransfer(leg);
   return {
     tier,
-    modes: GUIDE_MODES[tier],
+    modes: tier === "road" ? (isBusRoad(leg, road) ? BUS_MODES : LOCAL_MODES) : GUIDE_MODES[tier],
     ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, driveTimeMin: road.driveTimeMin }),
     source: "rough-guide",
     primaryCta: checking && !isFlight && route ? route : searchForm,

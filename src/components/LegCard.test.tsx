@@ -13,7 +13,7 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { BOAT_TIER_TEXT, legTransport, ROAD_TIER_TEXT } from "@/lib/leg-transport";
+import { BOAT_TIER_TEXT, legTransport, LOCAL_ROAD_TEXT } from "@/lib/leg-transport";
 import { LegCardView, SEASONAL_BOATS_NOTE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
@@ -69,7 +69,7 @@ describe("LegCardView", () => {
 
   it("shows a road leg without a timetable as a local trip, with no distance or time", () => {
     const html = render("area-loboc", "area-panglao");
-    expect(html).toContain(`<p>${ROAD_TIER_TEXT}</p>`);
+    expect(html).toContain(`<p>${LOCAL_ROAD_TEXT}</p>`);
     expect(html).not.toMatch(/\d+ (km|min|h)\b/);
     expect(html).toContain("Private transfers on Klook");
     expect(html).toContain("Affiliate link: we may earn a commission at no extra cost to you.");
@@ -80,7 +80,7 @@ describe("LegCardView", () => {
   it("shows a road distance and drive time once a routing provider gives them", () => {
     const road = leg("area-loboc", "area-panglao");
     const transport = legTransport({ leg: road, road: { distanceKm: 41, driveTimeMin: 65 } });
-    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 05 drive");
+    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain("41 km by road · about 1 h 5 min (rough guide)");
   });
 
   it("shows an island leg without a timetable as a boat trip, with no distance or time", () => {

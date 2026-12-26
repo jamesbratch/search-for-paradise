@@ -6,6 +6,7 @@ import { createFlightService } from "../flights/service";
 import { getHotels } from "../hotels";
 import { getPlace, placeEntries } from "../place-index";
 import { createRateLimiter } from "../rate-limit";
+import { createRoadService } from "../roads/service";
 import { createSuggestionService, dailyCapFrom } from "../suggest/service";
 import { mergeLearnedNames, readLearnedNames, saveLearnedName } from "../timetable/learned-names";
 import { fileNames } from "../timetable/name-store";
@@ -23,6 +24,7 @@ const { timetable, adminExport } = createTwelveGo({
   persist: (entry) => saveLearnedName(entry),
 });
 const { getFlightPreview } = createFlightService();
+const { getRoad } = createRoadService();
 const suggest = createSuggestionService({
   getProvider: () => getAiProvider(),
   entries: placeEntries,
@@ -34,6 +36,7 @@ export const platform: Platform = {
   hotels: async (place) => JSON.stringify({ hotels: await getHotels(place) }),
   timetable,
   twelveGoExport: async (view) => adminExport(view),
+  road: getRoad,
   flightPreview: getFlightPreview,
   suggest: (request, visitor) => suggest(request, visitor),
 };

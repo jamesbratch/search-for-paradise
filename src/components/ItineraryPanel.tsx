@@ -24,6 +24,7 @@ import { useDndContext } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { LegCard } from "./LegCard";
 import { NightsBadge } from "./NightsBadge";
+import { RoadCredit } from "./RoadCredit";
 import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
@@ -217,6 +218,7 @@ export function ItineraryPanel({
             ))}
           </ol>
         </SortableList>
+        <RoadCredit places={places} />
       </div>
 
       <footer

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AIRPORT_TOWN_KM, buildLeg, NO_TRANSPORT, type PlaceTransport } from "./legs";
-import { BOAT_TIER_TEXT, type LegTransport, legTransport, ROAD_TIER_TEXT } from "./leg-transport";
+import { BOAT_TIER_TEXT, type LegTransport, legTransport, roadTierText } from "./leg-transport";
 import { getPlace } from "./place-index";
 import { MAJOR_HUBS } from "./timetable/coverage";
 import type { Timetable, TransportType } from "./timetable/types";
@@ -104,8 +104,22 @@ describe("tier 2a: a road goes all the way", () => {
       source: "rough-guide",
       primaryCta: { provider: "12go", kind: "search-form", from: "Loboc", to: "Panglao" },
     });
-    expect(transport.modes.map((m) => m.label)).toEqual(["Van", "Bus", "Tricycle"]);
-    expect(ROAD_TIER_TEXT).toBe("Local trip · usually van, bus or tricycle (rough guide)");
+  });
+
+  it("is worded by the road's length: a local trip under 30 km, else a bus or van", () => {
+    const at = (distanceKm: number) => legTransport({ leg: leg(LOBOC, PANGLAO), road: { distanceKm, driveTimeMin: 60 } });
+    expect(roadTierText(at(29))).toBe("Local trip · usually tricycle, taxi or van (rough guide)");
+    expect(at(29).modes.map((m) => m.label)).toEqual(["Tricycle", "Taxi", "Van"]);
+    expect(roadTierText(at(30))).toBe("Usually bus or van (rough guide)");
+    expect(at(30).modes.map((m) => m.label)).toEqual(["Bus", "Van"]);
+  });
+
+  it("without a road length, is a bus or van only where even the straight line is 30 km", () => {
+    const long = leg("agoda-13170", "agoda-4816"); // Ho Chi Minh City to Phnom Penh
+    expect(long.km).toBeGreaterThan(30);
+    expect(roadTierText(legTransport({ leg: long }))).toMatch(/^Usually bus or van/);
+    expect(leg(LOBOC, PANGLAO).km).toBe(29);
+    expect(roadTierText(legTransport({ leg: leg(LOBOC, PANGLAO) }))).toMatch(/^Local trip/);
   });
 
   it("has a road distance and drive time only from a routing provider", () => {

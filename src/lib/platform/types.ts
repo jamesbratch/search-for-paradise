@@ -1,5 +1,6 @@
 import type { FlightPreview } from "../flights/preview";
 import type { FlightQuery } from "../flights/service";
+import type { RoadInfo } from "../leg-transport";
 import type { SuggestRequest } from "../suggest/options";
 import type { SuggestResult } from "../suggest/service";
 import type { AdminView, LegTimetable } from "../timetable/twelve-go";
@@ -10,6 +11,7 @@ export const REQUESTS_PER_MINUTE = {
   prices: 30,
   flights: 60,
   timetable: 60,
+  roads: 60,
   hotels: 60,
   suggest: 5,
 } as const;
@@ -24,6 +26,8 @@ export interface Platform {
   timetable(from: Place, to: Place): Promise<LegTimetable>;
   /** JSON text for /api/admin/12go-names. */
   twelveGoExport(view: AdminView): Promise<string>;
+  /** Null without a key, or when it can't be had. Only for legs isRoadLeg accepts. */
+  road(from: Place, to: Place): Promise<RoadInfo | null>;
   flightPreview(query: FlightQuery): Promise<FlightPreview>;
   suggest(request: SuggestRequest, visitor: string): Promise<SuggestResult>;
 }

@@ -131,9 +131,11 @@ the facts in `src/lib/legs.ts`. The first tier that fits:
 2. Without a timetable, always with 12Go's search form:
    - **flight**: usually flown (250 km or more with an airport at both ends, or a far
      airport, below). Aviasales leads; the form is one quieter line.
-   - **road**: "Local trip · usually van, bus or tricycle (rough guide)". Road distance
-     and drive time only from a routing provider; none is set up, so neither shows. They
-     are never estimated from the straight line.
+   - **road**: by the road's length, under 30 km "Local trip · usually tricycle, taxi or
+     van (rough guide)", else "Usually bus or van (rough guide)", with "120 km by road ·
+     about 2 h 40 min (rough guide)" from openrouteservice (below). Until the length is
+     known, a leg of 30 km or more in a straight line is a bus or van, as the road is
+     longer still. A distance or time is never estimated.
    - **boat**: no road goes all the way. "Usually by boat (rough guide) · check locally or
      search 12Go", never a drive time.
    - Road and boat legs get one Klook link, a search for private transfers, when an end is
@@ -343,6 +345,26 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
   links.
+
+## Road distances (openrouteservice)
+
+`src/lib/roads/service.ts`, `GET /api/road?from=&to=`: the `driving-car` distance and drive
+time of a road leg, asked for once 12Go has answered without a timetable. Never for island
+or flight legs: the route refuses them (`isRoadLeg`).
+
+- One lookup per leg, both directions together, kept for good in the `roads` Durable Object
+  ("no road found" too). After 90 days it is asked for once more; the old answer shows
+  meanwhile, and stays if that fails. In `npm run dev` answers last until a restart.
+- At most 20 lookups a minute and 1,000 a day, half the free plan, as our windows and
+  theirs don't start together. After a 401, 403 or 429 nothing is asked for an hour; after
+  another error, not that leg for 10 minutes. The card then has no drive time.
+- Ferries are avoided, and the nearest road may be up to 5 km from the place's point.
+- Only the two places' coordinates are sent. The key stays on the server, in a header.
+- While a drive time shows, the route list ends with "Road distances and times: ©
+  openrouteservice by HeiGIT | Data from OpenStreetMap". Results are CC BY-SA 4.0.
+
+Setup: `ORS_API_KEY` in `.env.local` and as a secret on the Worker. Without it nothing is
+looked up.
 
 ## Flight prices (Travelpayouts / Aviasales)
 

@@ -9,19 +9,19 @@ import {
   FLIGHT_UNAVAILABLE_SEARCH,
   type FlightPreview,
   flightPreviewText,
+  formatFlightTime,
   flightSourceNote,
   replacedAirportLines,
   ticketAirportsText,
 } from "@/lib/flights/preview";
 import { boatNote, crossesWater } from "@/lib/islands";
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
-import { BOAT_TIER_TEXT, type LegTransport, type PartnerCta, ROAD_TIER_TEXT } from "@/lib/leg-transport";
+import { BOAT_TIER_TEXT, type LegTransport, type PartnerCta, roadTierText } from "@/lib/leg-transport";
 import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
 import {
   boatsFirst,
   formatDurationRange,
   formatPriceRange,
-  formatMinutes,
   listsNoBoat,
   modeLine,
   rowMode,
@@ -95,7 +95,7 @@ export function LegCardView({
     <>
       <p>
         {tier === "road" ? (
-          ROAD_TIER_TEXT
+          roadTierText(transport)
         ) : tier === "boat" ? (
           BOAT_TIER_TEXT
         ) : (
@@ -106,7 +106,7 @@ export function LegCardView({
       </p>
       {transport.roadDistanceKm !== undefined && transport.driveTimeMin !== undefined && (
         <p>
-          {kmFormat.format(transport.roadDistanceKm)} km by road · about {formatMinutes(transport.driveTimeMin)} drive
+          {kmFormat.format(transport.roadDistanceKm)} km by road · about {formatFlightTime(transport.driveTimeMin)} (rough guide)
         </p>
       )}
       {isFlight && (

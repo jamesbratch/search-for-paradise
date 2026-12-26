@@ -3,6 +3,7 @@ import learnedNames from "../data/12go-names-learned.json";
 import { getAiProvider } from "../src/lib/ai";
 import { createFlightService, type FlightQuery } from "../src/lib/flights/service";
 import { getPlace, placeEntries } from "../src/lib/place-index";
+import { createRoadService } from "../src/lib/roads/service";
 import type { SuggestRequest } from "../src/lib/suggest/options";
 import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/service";
 import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
@@ -14,7 +15,7 @@ import { createSqlStore } from "./sql-store";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One object per outside service, so a slow one never holds up the others, and one for wrong passwords. */
-export type SharedStateName = "12go" | "flights" | "suggest" | "login";
+export type SharedStateName = "12go" | "flights" | "roads" | "suggest" | "login";
 
 /**
  * The services whose caches, caps and 12Go block must be the same for every visitor.
@@ -28,6 +29,7 @@ export class SharedState extends DurableObject<Env> {
   private logins = createLoginGuard(this.store);
   private twelveGo?: ReturnType<typeof createTwelveGo>;
   private flights?: ReturnType<typeof createFlightService>;
+  private roads?: ReturnType<typeof createRoadService>;
   private suggestions?: ReturnType<typeof createSuggestionService>;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -79,6 +81,11 @@ export class SharedState extends DurableObject<Env> {
   async flightPreview(query: FlightQuery) {
     this.flights ??= createFlightService({ env: this.settings, store: this.store });
     return this.flights.getFlightPreview(query);
+  }
+
+  async road(fromId: string, toId: string) {
+    this.roads ??= createRoadService({ env: this.settings, store: this.store });
+    return this.roads.getRoad(getPlace(fromId)!, getPlace(toId)!);
   }
 
   async suggest(request: SuggestRequest, visitor: string) {
