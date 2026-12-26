@@ -3,6 +3,8 @@
 
 /// <reference types="vite/types/importMeta.d.ts" />
 import app from "vinext/server/fetch-handler";
+import type { Database } from "../src/lib/accounts/database";
+import { deleteExpired } from "../src/lib/accounts/trips";
 import { type LoginGuard, previewLock, withNoIndex } from "../src/lib/preview-lock";
 import { visitorOf } from "../src/lib/visitor";
 import type { SharedState, SharedStateName } from "./shared-state";
@@ -57,7 +59,13 @@ export default {
 
   /** Every 15 minutes (cloudflare.config.ts). Waits, as the lookups would stop with this run. */
   async scheduled(_controller, env) {
-    const runs = [sharedState(env, "12go").resolveNext(), sharedState(env, "roads").warmRoads()];
+    // Only the local trial has a database (cloudflare.config.ts).
+    const { DB } = env as unknown as { DB?: Database };
+    const runs = [
+      sharedState(env, "12go").resolveNext(),
+      sharedState(env, "roads").warmRoads(),
+      ...(DB ? [deleteExpired(DB)] : []),
+    ];
     // Neither stops the other; one that failed still fails the run.
     await Promise.allSettled(runs);
     await Promise.all(runs);

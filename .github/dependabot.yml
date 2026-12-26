@@ -1,0 +1,14 @@
+# Security fixes only: Dependabot alerts and security updates are switched on in the
+# repository's settings (Settings > Advanced Security); this file shapes their pull requests.
+# A limit of 0 turns off the routine version updates.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]

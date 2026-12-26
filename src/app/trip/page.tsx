@@ -5,6 +5,7 @@ import { TripPlanner } from "@/components/TripPlanner";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { klookDestinationsFor } from "@/lib/klook-data";
 import { getPlace, isKnownPlace, type RegionPicker, regionPicker } from "@/lib/place-index";
+import { platform } from "@/lib/platform";
 import { isPickerOnly } from "@/lib/regions";
 import { transportForPlaces } from "@/lib/transport";
 import {
@@ -51,6 +52,7 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
       splits={splits}
       transport={transportForPlaces(placeIds)}
       klook={klookDestinationsFor(placeIds)}
+      canSave={platform.accounts !== null}
     />
   );
 }

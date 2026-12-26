@@ -4,6 +4,8 @@
 //
 //   npm run build:cloudflare && npm run build:place-hotels && npm run check:cloudflare
 //
+// --accounts checks and measures only the accounts trial (docs/accounts.md), which is off in
+// every other check, as it is when deployed.
 // --serve keeps the Worker running with the same mocks, to try it in a browser.
 
 import assert from "node:assert/strict";
@@ -130,6 +132,21 @@ const start = (extra = {}) =>
       ...extra,
     }),
   );
+
+/** With what the accounts trial needs, and a database of its own that goes with the runtime. */
+const ACCOUNTS = {
+  bindings: { ...SECRETS, BETTER_AUTH_SECRET: "fake-kX92mQpL7vR4tZ8wB3nY6cD1sF5hJ0gA", MAGIC_LINKS_TO_CONSOLE: "1" },
+  d1Databases: { DB: "accounts" },
+  resourcePersistencePath: undefined,
+};
+async function startAccounts() {
+  const runtime = start(ACCOUNTS);
+  const url = await runtime.ready;
+  const db = await runtime.getD1Database("DB");
+  const sql = (await readFile("migrations/0001_accounts.sql", "utf8")).replace(/^\s*--.*$/gm, "");
+  await db.batch(sql.split(";").filter((s) => s.trim()).map((s) => db.prepare(s)));
+  return { runtime, url, db };
+}
 
 let mf = start(process.argv.includes("--serve") ? { port: 8790 } : {});
 let base = await mf.ready;
@@ -289,6 +306,15 @@ check("the cron run looks up one 12Go name and five road legs, and the export ha
   assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
   assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
 });
+check("accounts are off without their settings, as when deployed", async () => {
+  for (const url of ["/sign-in", "/sign-in/confirm?token=x", "/trips", "/shared/x", "/api/auth/callback/google"]) {
+    assert.equal((await get(url)).status, 404, url);
+  }
+  assert.equal((await post("/api/account/link", { email: "a@example.com" })).status, 404);
+  assert.equal((await post("/api/trips", { trip: TRIP })).status, 404);
+  assert.doesNotMatch(await (await get(`/trip?${TRIP}`)).text(), /Save trip/);
+  assert.equal(config.env.DB, undefined);
+});
 check("without PREVIEW_PASSWORD everything is shut, whatever is sent", async () => {
   const others = { ...SECRETS };
   delete others.PREVIEW_PASSWORD;
@@ -333,6 +359,130 @@ check("a 12Go block stops every request, and outlives a restart, like the caches
   assert.equal((await post("/api/suggest", IDEAS)).status, 200);
   assert.deepEqual({ ...sent }, before);
 });
+
+// ---- The accounts trial ----
+
+const cookiesOf = (r) => r.headers.getSetCookie().filter((c) => !/max-age=0/i.test(c)).map((c) => c.split(";")[0]).join("; ");
+/** A request from one of our own pages. */
+const own = (method, url, { cookie, body, form, ...init } = {}) =>
+  get(url, {
+    ...init,
+    method,
+    headers: { origin: new URL(base).origin, ...(cookie && { cookie }), ...init.headers },
+    body: form ? new URLSearchParams(form) : body && JSON.stringify(body),
+  });
+let mails = 0;
+const askLink = (next, email = `test${++mails}@example.com`, init) => own("POST", "/api/account/link", { ...init, body: { email, next } });
+async function newLink(next) {
+  const seen = logs.length;
+  assert.equal((await askLink(next)).status, 200);
+  for (let i = 0; i < 100; i++) {
+    const url = logs.slice(seen).flatMap((line) => /\[accounts\] sign-in link.*?(http\S+)/.exec(line)?.[1] ?? [])[0];
+    if (url) return new URL(url);
+    await wait(10);
+  }
+  throw new Error("no link in the log");
+}
+const press = (url) => own("POST", "/api/account/confirm", { form: Object.fromEntries(url.searchParams) });
+
+async function accountsFlow() {
+  const next = `/trip?${TRIP}&save=1`;
+  assert.match(await (await get(`/trip?${TRIP}`)).text(), /Save trip/);
+  assert.equal((await own("POST", "/api/trips", { body: { trip: TRIP } })).status, 401);
+  assert.equal((await get("/trips")).headers.get("location"), "/sign-in?next=/trips");
+
+  const link = await newLink(next);
+  const page = await get(link.pathname + link.search);
+  assert.match(await page.text(), /name="referrer" content="same-origin"/);
+  const signedIn = await press(link);
+  assert.deepEqual([signedIn.status, signedIn.headers.get("location")], [303, new URL(base).origin + next]);
+  assert.match((await press(link)).headers.get("location"), /INVALID_TOKEN/);
+  const cookie = cookiesOf(signedIn);
+
+  const { id } = await (await own("POST", "/api/trips", { cookie, body: { trip: TRIP } })).json();
+  assert.equal((await own("PATCH", `/api/trips/${id}`, { cookie, body: { title: "Honeymoon" } })).status, 200);
+  const list = await get("/trips", { headers: { cookie } });
+  assert.match(list.headers.get("cache-control"), /no-store/);
+  assert.match(await list.text(), /Honeymoon/);
+  const { token } = await (await own("POST", `/api/trips/${id}/share`, { cookie })).json();
+  const shared = await (await get(`/shared/${token}`)).text();
+  assert.match(shared, /Honeymoon/);
+  assert.doesNotMatch(shared, /@example\.com/);
+  assert.match(shared, /name="robots" content="noindex, nofollow"/);
+  assert.equal((await own("DELETE", `/api/trips/${id}/share`, { cookie })).status, 204);
+  assert.equal((await get(`/shared/${token}`)).status, 404);
+
+  // Limits: five a minute for a visitor, five an hour for an address whoever asks.
+  const statuses = async (count, ask) => {
+    const all = [];
+    for (let i = 0; i < count; i++) all.push((await ask()).status);
+    return all;
+  };
+  // The minute can turn over once during the loop.
+  assert.ok((await statuses(11, () => askLink(undefined, undefined, { ip: "203.0.113.50" }))).includes(429));
+  assert.deepEqual(await statuses(6, () => askLink(undefined, "busy@example.com")), [200, 200, 200, 200, 200, 429]);
+
+  assert.equal((await own("DELETE", "/api/account", { cookie })).status, 204);
+  assert.equal((await get("/trips", { headers: { cookie } })).status, 307);
+}
+
+/** What the cron run deletes. */
+async function accountsCron({ runtime, db }) {
+  await db.prepare(`UPDATE "verification" SET "expiresAt" = '2020-01-01T00:00:00.000Z'`).run();
+  assert.equal((await (await runtime.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
+  assert.equal(await db.prepare(`SELECT count(*) AS n FROM "verification"`).first("n"), 0);
+}
+
+async function measureAccounts() {
+  const cookie = cookiesOf(await press(await newLink()));
+  const trips = Array.from({ length: 13 }, (_, i) => TRIP.replace("koh-lanta:5,koh-lipe:4", `koh-lanta:${i + 1}`));
+  const { id } = await (await own("POST", "/api/trips", { cookie, body: { trip: trips[0] } })).json();
+  const { token } = await (await own("POST", `/api/trips/${id}/share`, { cookie })).json();
+  const links = [];
+  for (let i = 0; i < 110; i++) links.push(await newLink());
+
+  const pid = runtimePid();
+  const cpuPer = async (calls) => {
+    for (const [i, call] of calls.entries()) {
+      if (i === 10) calls.before = cpuOf(pid);
+      const r = await call();
+      await r.arrayBuffer();
+      assert.ok(r.status < 400, `${r.url}: ${r.status}`);
+    }
+    return (cpuOf(pid) - calls.before) / (calls.length - 10);
+  };
+  const times = (call, count = 210) => Array.from({ length: count }, (_, i) => () => call(i));
+  const rows = {
+    "GET /favicon.ico (the local server itself)": times(() => get("/favicon.ico")),
+    "ask for a sign-in link": times(() => askLink(), 110),
+    "sign in (the button)": links.map((url) => () => press(url)),
+    "session check (stop sharing a trip that isn't there)": times(() => own("DELETE", "/api/trips/none/share", { cookie })),
+    "save a trip": times((i) => own("POST", "/api/trips", { cookie, body: { trip: trips[i % 13] } })),
+    "GET /trips (13 trips)": times(() => get("/trips", { headers: { cookie } })),
+    "GET /shared/[token]": times(() => get(`/shared/${token}`)),
+    "GET /trip, to compare": times(() => get(`/trip?${TRIP}`)),
+  };
+  console.log("\nAccounts: CPU per request in ms, with the local server's own share");
+  for (const [name, calls] of Object.entries(rows)) console.log(`  ${(await cpuPer(calls)).toFixed(1).padStart(6)}  ${name}`);
+}
+
+/** The first request after a start also loads the code it needs, Better Auth's included. */
+async function measureAccountsStart() {
+  const first = { "GET /trip": () => get(`/trip?${TRIP}`), "ask for a link": () => askLink(), "GET /trips": () => get("/trips", { headers: { cookie: "better-auth.session_token=x.y" } }), "GET /shared/[token]": () => get("/shared/x") };
+  for (const [name, call] of Object.entries(first)) {
+    const times = [];
+    for (let i = 0; i < 4; i++) {
+      const { runtime, url } = await startAccounts();
+      base = url;
+      const pid = runtimePid();
+      const before = cpuOf(pid);
+      await (await call()).arrayBuffer();
+      times.push(cpuOf(pid) - before);
+      await runtime.dispose();
+    }
+    console.log(`First ${name} after a start: ${times.map((t) => t.toFixed(0)).join(", ")} ms`);
+  }
+}
 
 // ---- CPU ----
 
@@ -435,6 +585,26 @@ if (process.argv.includes("--serve")) {
   await new Promise((resolve) => ["SIGINT", "SIGTERM"].forEach((signal) => process.once(signal, resolve)));
   await mf.dispose();
   await rm(state, { recursive: true, force: true });
+  process.exit(0);
+}
+
+if (process.argv.includes("--accounts")) {
+  await mf.dispose();
+  const accounts = await startAccounts();
+  base = accounts.url;
+  try {
+    await accountsFlow();
+    await accountsCron(accounts);
+    console.log("  ok    accounts: every flow, the limits and the cron clean-up");
+    if (!process.argv.includes("--no-cpu")) await measureAccounts();
+  } catch (error) {
+    console.log(`Worker log:\n${logs.slice(-15).join("\n").replace(/token=[^&]*/g, "token=…")}`);
+    throw error;
+  } finally {
+    await accounts.runtime.dispose();
+    await rm(state, { recursive: true, force: true });
+  }
+  if (!process.argv.includes("--no-cpu")) await measureAccountsStart();
   process.exit(0);
 }
 

@@ -25,6 +25,7 @@ npm run dev:cloudflare                  # http://localhost:3001, real keys from 
 npm run build:cloudflare
 npm run check:cloudflare                # every route and CPU times, offline with mocks
 npm run check:cloudflare -- --serve     # the built Worker with mocks, port 8790
+npm run check:cloudflare -- --accounts  # the accounts trial (docs/accounts.md)
 ```
 
 The preview needs a password (`PREVIEW_PASSWORD`, any username; `src/lib/preview-lock.ts`).

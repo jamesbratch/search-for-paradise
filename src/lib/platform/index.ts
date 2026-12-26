@@ -39,4 +39,6 @@ export const platform: Platform = {
   road: getRoad,
   flightPreview: getFlightPreview,
   suggest: (request, visitor) => suggest(request, visitor),
+  // They need a Cloudflare D1 database: `npm run dev:cloudflare`.
+  accounts: null,
 };

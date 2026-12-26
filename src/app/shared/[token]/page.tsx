@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { readTrip } from "@/lib/accounts/paths";
+import { formatDates, formatDatesWithYear, formatNights } from "@/lib/format";
+import { getPlace } from "@/lib/place-index";
+import { platform } from "@/lib/platform";
+import { stopDates } from "@/lib/trip-logic";
+import { serializeTrip } from "@/lib/trip-url";
+
+export const metadata: Metadata = {
+  title: "Shared trip · Island Hopper (working title)",
+  robots: { index: false, follow: false },
+  // The address is the key to the trip.
+  referrer: "no-referrer",
+};
+
+/** Read-only: the trip's name and route, and nothing about whose it is. */
+export default async function SharedTripPage({ params }: PageProps<"/shared/[token]">) {
+  const shared = await platform.accounts?.trips.shared((await params).token);
+  const trip = shared && readTrip(shared.tripUrl);
+  if (!trip) notFound();
+
+  const dates = stopDates(trip.startDate, trip.stops);
+  return (
+    <main className="mx-auto min-h-dvh max-w-xl px-4 pt-8 pb-8">
+      <p className="text-sm text-slate-600">Shared trip</p>
+      <h1 className="text-2xl font-semibold break-words">{shared.title}</h1>
+      <p className="mt-1 text-sm text-slate-700">{formatDatesWithYear(trip.startDate, trip.endDate)}</p>
+      <ol className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
+        {trip.stops.map((stop, index) => (
+          <li key={stop.destinationId} className="flex items-baseline justify-between gap-3 py-3">
+            <span className="font-medium">
+              {index + 1}. {getPlace(stop.destinationId)!.name}
+            </span>
+            <span className="shrink-0 text-sm text-slate-700">
+              {formatNights(stop.nights)} · {formatDates(dates[index].checkIn, dates[index].checkOut)}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <Link
+        href={`/trip?${serializeTrip(trip)}`}
+        prefetch={false}
+        className="mt-6 flex h-12 items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
+      >
+        Open a copy in the planner
+      </Link>
+    </main>
+  );
+}

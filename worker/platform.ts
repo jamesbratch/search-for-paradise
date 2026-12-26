@@ -1,6 +1,8 @@
 // The Cloudflare side of src/lib/platform (see vite.config.ts).
 
 import { env } from "cloudflare:workers";
+import type { Database } from "../src/lib/accounts/database";
+import { type Accounts, createAccounts } from "../src/lib/accounts/service";
 import type { LimitedRoute, Platform } from "../src/lib/platform/types";
 import type { LegTimetable } from "../src/lib/timetable/twelve-go";
 import type { SharedState, SharedStateName } from "./shared-state";
@@ -12,6 +14,8 @@ const limiters: Record<LimitedRoute, RateLimit> = {
   roads: env.LIMIT_ROADS,
   hotels: env.LIMIT_HOTELS,
   suggest: env.LIMIT_SUGGEST,
+  signin: env.LIMIT_SIGNIN,
+  account: env.LIMIT_ACCOUNT,
 };
 
 const objects = env.SHARED as unknown as DurableObjectNamespace<SharedState>;
@@ -21,7 +25,25 @@ const shared = (name: SharedStateName) => objects.getByName(name);
 const failed = (name: SharedStateName, error: unknown) =>
   console.error(`[shared-state] ${name}: ${error instanceof Error ? error.name : "error"}`);
 
+/**
+ * A local trial (docs/accounts.md): a deployed Worker has none of these, so accounts are
+ * off there. Links go to the console, as there is no email provider yet.
+ */
+function accountsFrom(settings: Record<string, unknown>): Accounts | null {
+  const { DB, BETTER_AUTH_SECRET: secret, GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = settings;
+  if (!DB || typeof secret !== "string" || !secret || settings.MAGIC_LINKS_TO_CONSOLE !== "1") return null;
+  return createAccounts({
+    db: DB as Database,
+    secret,
+    google: typeof clientId === "string" && typeof clientSecret === "string" && clientId && clientSecret ? { clientId, clientSecret } : null,
+    deliver: async (_email, url) => console.log(`[accounts] sign-in link (trial, no email sent): ${url}`),
+    allowAddress: (key) => shared("login").linkAllowed(key),
+  });
+}
+
 export const platform: Platform = {
+  accounts: accountsFrom(env as unknown as Record<string, unknown>),
+
   allow: async (route, visitor) => (await limiters[route].limit({ key: visitor })).success,
 
   // scripts/build-place-hotels.mjs writes one ready-made answer per place, so nothing is

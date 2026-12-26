@@ -11,11 +11,16 @@ import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learn
 import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
 import { type AdminView, createTwelveGo } from "../src/lib/timetable/twelve-go";
+import { createStoredLimiter } from "../src/lib/rate-limit";
 import { createSqlStore } from "./sql-store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One object per outside service, so a slow one never holds up the others, and one for wrong passwords. */
+/** Sign-in links one email address may be sent in an hour, whoever asks. */
+export const LINKS_PER_ADDRESS = 5;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** One object per outside service, so a slow one never holds up the others, and one for wrong passwords and sign-in links. */
 export type SharedStateName = "12go" | "flights" | "roads" | "suggest" | "login";
 
 /**
@@ -28,6 +33,7 @@ export type SharedStateName = "12go" | "flights" | "roads" | "suggest" | "login"
 export class SharedState extends DurableObject<Env> {
   private store = createSqlStore(this.ctx.storage.sql);
   private logins = createLoginGuard(this.store);
+  private links = createStoredLimiter(this.store, "link", LINKS_PER_ADDRESS, HOUR_MS);
   private twelveGo?: ReturnType<typeof createTwelveGo>;
   private flights?: ReturnType<typeof createFlightService>;
   private roads?: ReturnType<typeof createRoadService>;
@@ -57,6 +63,11 @@ export class SharedState extends DurableObject<Env> {
 
   async loginFailed(visitor: string) {
     return this.logins.failed(visitor);
+  }
+
+  /** `key` is a keyed hash of the address, never the address. */
+  async linkAllowed(key: string) {
+    return this.links(key);
   }
 
   private get go() {

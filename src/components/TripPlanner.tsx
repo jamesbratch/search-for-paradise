@@ -30,6 +30,7 @@ export function TripPlanner({
   splits = {},
   transport,
   klook = {},
+  canSave = false,
 }: {
   tripPlaces: Place[];
   /** Stops at regions since split up, by place id, with the towns to choose from. */
@@ -37,6 +38,8 @@ export function TripPlanner({
   transport: Record<string, PlaceTransport>;
   /** Klook destinations by place id, for the same places. */
   klook?: Record<string, KlookDestination>;
+  /** Whether there are accounts to save the trip in. */
+  canSave?: boolean;
 }) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
@@ -120,6 +123,7 @@ export function TripPlanner({
         transport={transport}
         klook={klook}
         splits={splits}
+        canSave={canSave}
         onReplaceStop={handleReplace}
         expanded={expanded}
         onToggleExpanded={() => setExpanded((value) => !value)}

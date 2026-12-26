@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { PlacePicker } from "@/components/PlacePicker";
 import { getPlace, isKnownPlace, placeEntries } from "@/lib/place-index";
+import { platform } from "@/lib/platform";
 import { suggestPlaces } from "@/lib/suggest-places";
 import { parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
 
@@ -9,7 +11,14 @@ type SearchParams = PageProps<"/">["searchParams"];
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-4">
-      <p className="text-sm text-slate-600">Island Hopper (working title)</p>
+      <div className="flex justify-between text-sm">
+        <p className="text-slate-600">Island Hopper (working title)</p>
+        {platform.accounts && (
+          <Link href="/trips" prefetch={false} className="-my-3 py-3 font-medium text-teal-800">
+            My trips
+          </Link>
+        )}
+      </div>
       <Suspense fallback={null}>
         <LinkNotice searchParams={searchParams} />
       </Suspense>
