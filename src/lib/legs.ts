@@ -1,5 +1,5 @@
 import { distanceKm } from "./geo";
-import { needsBoat } from "./islands";
+import { crossesWater, needsBoat } from "./islands";
 import { TWELVE_GO_AFFILIATE_ID } from "./timetable/names.mjs";
 import type { Place } from "./types";
 
@@ -20,12 +20,19 @@ export type PlaceTransport = {
   airport: Airport | null;
   /** 12Go's slug for the place, only when resolved through the Timetable Service. */
   twelveGoSlug: string | null;
+  /** The piece of land it is on (src/data/landmasses.json); two places on one have a road between them. */
+  landmass?: string;
+  /** No airport within 80 km, but one within 300 km: used on legs over FAR_AIRPORT_LEG_KM. */
+  hasFarAirport?: boolean;
 };
 
 export const NO_TRANSPORT: PlaceTransport = { airport: null, twelveGoSlug: null };
 
 /** Below this, a leg is usually by ferry, boat, bus or van. */
 export const SHORT_LEG_KM = 250;
+
+/** Over this, a place without an airport uses one up to 300 km away: a long trip there still pays. */
+export const FAR_AIRPORT_LEG_KM = 500;
 
 /** Below this, and with no water or border between, a leg is a local ride: nothing to look up. */
 export const LOCAL_TRIP_KM = 25;
@@ -39,6 +46,13 @@ export const LEG_GUIDE_TEXT: Record<LegGuide, string> = {
   long: "Long journey: check options",
 };
 
+/** The short guide where a road goes all the way: no ferry or boat. */
+export const BY_LAND_TEXT = "Usually bus or van";
+
+/** Both on one piece of land, with no water between them that no road crosses. */
+export const isByLand = (from: Pick<Place, "id">, to: Pick<Place, "id">, fromLand: string | undefined, toLand: string | undefined, km: number) =>
+  fromLand !== undefined && fromLand === toLand && !crossesWater(from, to) && !(km < LOCAL_TRIP_KM && needsBoat(from, to));
+
 export function legGuide(km: number, bothHaveAirports: boolean, local = false): LegGuide {
   if (local) return "local";
   if (km < SHORT_LEG_KM) return "short";
@@ -48,6 +62,10 @@ export function legGuide(km: number, bothHaveAirports: boolean, local = false): 
 /** Under 25 km in one country by road. Gili Trawangan to Gili Air is not: only boats go. */
 export const isLocalTrip = (from: Pick<Place, "id" | "countryCode">, to: Pick<Place, "id" | "countryCode">, km: number) =>
   km < LOCAL_TRIP_KM && from.countryCode === to.countryCode && !needsBoat(from, to);
+
+/** The card's rough guide for a leg. */
+export const guideText = (leg: Pick<Leg, "guide" | "byLand">) =>
+  leg.guide === "short" && leg.byLand ? BY_LAND_TEXT : LEG_GUIDE_TEXT[leg.guide];
 
 /**
  * "Bohol-Panglao International Airport" → "Bohol-Panglao", "Clark International
@@ -130,6 +148,13 @@ export type Leg = {
   guide: LegGuide;
   /** Shown only on legs that are usually flown, between two different airports. */
   flight: { from: Airport; to: Airport } | null;
+  /**
+   * A long leg whose place without an airport of its own has one further away. Which
+   * one is known once prices are in: the nearest with tickets for the leg.
+   */
+  farFlight: boolean;
+  /** Whether a road goes all the way. */
+  byLand: boolean;
   /** Null on a local trip, or when 12Go knows neither place: the card shows the rough guide only. */
   link: TwelveGoLink | null;
   /** The ends we have no confirmed 12Go slug for yet. */
@@ -161,6 +186,9 @@ export function buildLeg({
     date,
     km,
     guide,
+    farFlight:
+      guide === "long" && km > FAR_AIRPORT_LEG_KM && [fromTransport, toTransport].every((t) => t.airport !== null || t.hasFarAirport === true),
+    byLand: isByLand(from, to, fromTransport.landmass, toTransport.landmass, km),
     flight: guide === "flight" && a && b && a.iata !== b.iata ? { from: a, to: b } : null,
     unmatched: guide === "local" ? [] : [
       ...(fromTransport.twelveGoSlug ? [] : [from]),

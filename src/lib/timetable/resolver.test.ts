@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "../store";
 import type { Place } from "../types";
 import { createBlockGate } from "./block-gate";
-import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, RECHECK, sameNamePlaces } from "./coverage";
+import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, PRIORITY, type Priority, RECHECK, sameNamePlaces } from "./coverage";
 import { timetablePage } from "./fixtures/page";
 import { createNameStore, fileNames, type NameEntry } from "./name-store";
 import { toSlug } from "./names.mjs";
@@ -28,7 +28,7 @@ const HUB = known("agoda-9395", "Bangkok");
 
 type Answer = "route" | "none" | "unknown" | "timeout" | "block" | "other-slug";
 
-function setUp(places: CoveragePlace[], entries: NameEntry[], answer: (from: string, to: string) => Answer, lookups: Lookup[] = [], recheck?: ReadonlySet<string>) {
+function setUp(places: CoveragePlace[], entries: NameEntry[], answer: (from: string, to: string) => Answer, lookups: Lookup[] = [], recheck?: ReadonlySet<string>, priority?: ReadonlyMap<string, Priority>) {
   let time = START;
   const asked: string[] = [];
   const lines: string[] = [];
@@ -51,7 +51,7 @@ function setUp(places: CoveragePlace[], entries: NameEntry[], answer: (from: str
   const names = createNameStore({ entries: byId, gate, now, store, log, recheck });
   const build = () =>
     createResolver({
-      places, entries: byId, lookups: new Map(lookups.map((l) => [l.placeId, l])), names, gate, store, now, fetchFn, log, recheck,
+      places, entries: byId, lookups: new Map(lookups.map((l) => [l.placeId, l])), names, gate, store, now, fetchFn, log, recheck, priority,
       pause: async (ms) => { pauses.push(ms); time += ms; },
     });
   return { resolver: build(), build, names, gate, asked, lines, pauses, wait: (ms: number) => (time += ms) };
@@ -124,7 +124,7 @@ describe("resolver", () => {
 
     it("go first, and a slug of their own is used; other reviewed places are never asked about", async () => {
       const { resolver, names, asked } = setUp(places, entries, () => "route", [], recheck);
-      expect(resolver.progress().waitingInLine).toMatchObject({ "reviewed, to check again": 1, "traveller places never tried": 1 });
+      expect(resolver.progress().waitingInLine).toMatchObject({ "asked for by hand": 1, "traveller places never tried": 1 });
       for (let i = 0; i < 4; i++) await resolver.runOnce();
       expect(asked.map((a) => a.split(">")[1])).toEqual(["Againtown", "Beachtown"]);
       expect(names.slugOf("again")).toBe("againtown");
@@ -146,6 +146,44 @@ describe("resolver", () => {
     it("are four real places, each reviewed without a slug", () => {
       expect([...RECHECK].map((id) => coveragePlaces.find((p) => p.place.id === id)?.place.name)).toEqual(["Canggu", "Uluwatu", expect.stringMatching(/^H. ?.*Long/), "Jakarta"]);
       for (const id of RECHECK) expect(fileNames.get(id)).toMatchObject({ slug: null, source: "reviewed" });
+    });
+  });
+
+  describe("places asked for by hand", () => {
+    const names = ["Atown", "Btown", "Ctown", "Dtown", "Etown", "Ftown"];
+    const near = names.map((n, i) => spot(n, n, 1 + i / 10));
+    const far = spot("far", "Fartown", 9);
+    const wanted = spot("wanted", "Wantedtown", 1, { hotels: 1 });
+    const places = [BANGKOK, ...near, far, wanted, spot("beach", "Beachtown", 2, { traveller: true })];
+    const entries = [HUB, ...names.map((n) => known(n, n)), known("far", "Fartown")];
+
+    it("go first, from the place named, by the own-name rule", async () => {
+      const priority = new Map([["wanted", { since: START, askFrom: "far" }]]);
+      const { resolver, names: store, asked } = setUp(places, entries, () => "route", [], undefined, priority);
+      await resolver.runOnce();
+      expect(asked).toEqual(["Fartown>Wantedtown"]);
+      expect(store.slugOf("wanted")).toBe("wantedtown");
+      const other = setUp(places, entries, () => "other-slug", [], undefined, priority);
+      await other.resolver.runOnce();
+      expect(other.names.slugOf("wanted")).toBeNull();
+    });
+
+    it("don't wait for a lookup from before they were asked for, but do after the next", async () => {
+      const since = START + DAY;
+      const { resolver, asked, wait } = setUp([BANGKOK, wanted], [HUB], () => "other-slug", [], undefined, new Map([["wanted", { since }]]));
+      await resolver.runOnce();
+      const first = asked.length;
+      wait(2 * DAY);
+      await resolver.runOnce();
+      // The first was before `since`, so it is asked again at once; then it waits.
+      expect(asked).toHaveLength(first * 2);
+      await resolver.runOnce();
+      expect(asked).toHaveLength(first * 2);
+    });
+
+    it("are Sagada, from Quezon City, and Bataan", () => {
+      const name = (id?: string) => coveragePlaces.find((p) => p.place.id === id)?.place.name;
+      expect([...PRIORITY].map(([id, p]) => [name(id), name(p.askFrom)])).toEqual([["Sagada", "Quezon City"], ["Bataan", undefined]]);
     });
   });
 

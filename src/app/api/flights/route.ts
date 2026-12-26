@@ -16,7 +16,7 @@ const isDate = (value: string) =>
 /**
  * GET /api/flights?from=area-cebu-city&to=agoda-18041&date=2027-02-04&adults=2
  * returns recent flight prices for a leg the cards treat as a flight (an airport at
- * each end, far enough apart), from Aviasales' Data API, and a Travelpayouts partner
+ * each end, or further away on a long leg), from Aviasales' Data API, and a Travelpayouts partner
  * link to Aviasales' live search. Never live prices; the token stays on the server.
  */
 export async function GET(request: NextRequest) {
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
   // The same test as the card's: only legs it shows as flights.
-  const { flight } = buildLeg({
+  const { flight, farFlight } = buildLeg({
     from,
     to,
     fromTransport: transportFor(from.id),
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     date,
     today: null,
   });
-  if (!flight) return Response.json({ error: "Not a flight leg" }, { status: 404 });
+  if (!flight && !farFlight) return Response.json({ error: "Not a flight leg" }, { status: 404 });
 
   const preview = await platform.flightPreview({
     from: flightEndsFor(from.id),

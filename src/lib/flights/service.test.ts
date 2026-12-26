@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flightCity } from "./cities";
-import { aviasalesSearchCode, aviasalesSearchUrl, flightPreviewText, flightSourceNote, formatFlightTime, replacedAirportLines, ticketAirportsText } from "./preview";
+import { aviasalesSearchCode, aviasalesSearchUrl, farAirportLines, flightPreviewText, flightSourceNote, formatFlightTime, replacedAirportLines, ticketAirportsText } from "./preview";
 import {
   createFlightService,
   DEFAULT_BACKOFF_MS,
@@ -676,5 +676,55 @@ describe("createFlightService", () => {
       expect((await getFlightPreview(QUERY)).liveUrl).toBeNull();
       expect(linkCalls(fetchFn)).toHaveLength(0);
     });
+  });
+});
+
+describe("a place whose airports are all far away", () => {
+  const far = (iata: string) => ({ code: iata, airports: [{ iata, name: `${iata} Airport` }], far: "road" as const });
+  const q: FlightQuery = { from: [far("CYZ"), far("CRK"), far("MNL")], to: only("IAO"), date: "2027-02-04", adults: 2, market: "ph" };
+  const NOW = Date.parse("2026-12-26T10:00:00Z");
+  /** Tickets by route, "MNL-IAO": the months that have them. */
+  const service = (served: Record<string, string[]>) => {
+    const asked: string[] = [];
+    const fetchFn = vi.fn(async (input: string | URL | Request) => {
+      const p = new URL(String(input)).searchParams;
+      const route = `${p.get("origin")}-${p.get("destination")}`;
+      asked.push(route);
+      const [origin_airport, destination_airport] = route.split("-");
+      const months = (served[route] ?? []).filter((m) => !p.has("departure_at") || p.get("departure_at") === m);
+      return prices(months.map((m) => ticket(50, 0, 90, { origin_airport, destination_airport, departure_at: `${m}-04T10:00:00+08:00` })));
+    });
+    return { asked, fetchFn, ...createFlightService({ env: { TRAVELPAYOUTS_TOKEN: TOKEN }, fetchFn: fetchFn as unknown as typeof fetch, now: () => NOW }) };
+  };
+
+  it("uses the nearest with tickets for the leg, and says it is a long road trip", async () => {
+    const { getFlightPreview, asked } = service({ "MNL-IAO": ["2027-02"] });
+    const p = await getFlightPreview(q);
+    expect(p).toMatchObject({ status: "ok", month: "2027-02", airports: { from: { iata: "MNL" }, to: { iata: "IAO" }, fromFar: "road", fromReplaced: false } });
+    expect(farAirportLines(p, "Sagada", "Siargao")).toEqual(["Nearest airport with flights: MNL (MNL), a long road trip from Sagada"]);
+    expect(ticketAirportsText(p)).toBe("Cheapest ticket: MNL (MNL) to IAO (IAO)");
+    expect(asked.slice(0, 3)).toEqual(["CYZ-IAO", "CRK-IAO", "MNL-IAO"]);
+    // Remembered: nothing is asked twice.
+    const before = asked.length;
+    await getFlightPreview(q);
+    expect(asked).toHaveLength(before);
+  });
+
+  it("passes over one whose tickets are months away, and takes a nearby month", async () => {
+    const { getFlightPreview } = service({ "CYZ-IAO": ["2027-08"], "CRK-IAO": ["2027-03"], "MNL-IAO": ["2027-02"] });
+    expect(await getFlightPreview(q)).toMatchObject({ month: "2027-03", airports: { from: { iata: "CRK" } } });
+  });
+
+  it("names no airport when none has tickets", async () => {
+    const { getFlightPreview } = service({});
+    const p = await getFlightPreview(q);
+    expect(p).toMatchObject({ status: "none", airports: null, liveUrl: null });
+    expect(farAirportLines(p, "Sagada", "Siargao")).toEqual([]);
+  });
+
+  it("works at the other end, and says when a boat is needed", async () => {
+    const { getFlightPreview } = service({ "IAO-HDY": ["2027-02"] });
+    const p = await getFlightPreview({ ...q, from: only("IAO"), to: [{ ...far("HDY"), far: "sea" }] });
+    expect(farAirportLines(p, "Siargao", "Koh Lipe")).toEqual(["Nearest airport with flights: HDY (HDY), a long trip by boat and road from Koh Lipe"]);
   });
 });

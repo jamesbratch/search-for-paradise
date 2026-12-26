@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { TwelveGoSearch } from "./TwelveGoSearch";
 import {
+  farAirportLines,
   FLIGHT_BUTTON,
   FLIGHT_CHECKING,
   FLIGHT_NO_DATA,
@@ -15,7 +16,7 @@ import {
 } from "@/lib/flights/preview";
 import { boatNote, crossesWater } from "@/lib/islands";
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
-import { flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
+import { flightAirportsText, guideText, type Leg, withTravelDate } from "@/lib/legs";
 import {
   boatsFirst,
   formatDurationRange,
@@ -90,20 +91,20 @@ export function LegCardView({
   const route = `${from.name} to ${to.name}`;
   const byBoat = crossesWater(from, to);
   const lines = timetable ? timetableSummary(timetable, byBoat) : [];
-  const mayFly = flight !== null || (timetable?.routes[0]?.rows.some((r) => r.type === "flight") ?? false);
+  const mayFly = flight !== null || leg.farFlight || (timetable?.routes[0]?.rows.some((r) => r.type === "flight") ?? false);
   const islandNote = timetable && listsNoBoat(timetable, byBoat) ? boatNote(from, to, mayFly) : null;
   const summary = lines.length > 0;
   // On flight legs flights lead: 12Go's status lines and search button give way to
   // one quieter line, and its route link shows only with a typical timetable.
-  const isFlight = flight !== null;
+  const isFlight = flight !== null || leg.farFlight;
   const showLink = link !== null && (!isFlight || summary);
   return (
     <>
       <p>
-        {kmFormat.format(leg.km)} km · {LEG_GUIDE_TEXT[leg.guide]}{" "}
+        {kmFormat.format(leg.km)} km · {guideText(leg)}{" "}
         <span className="text-slate-600">(rough guide)</span>
       </p>
-      {flight && <FlightLines leg={leg} flights={flights} checking={flightsChecking} />}
+      {isFlight && <FlightLines leg={leg} flights={flights} checking={flightsChecking} />}
       {checking && !isFlight && (
         <p role="status" className="mt-0.5 text-slate-600">
           {slow ? TIMETABLE_STILL_CHECKING : TIMETABLE_CHECKING}
@@ -234,8 +235,9 @@ function FlightLines({
   flights: FlightPreview | null;
   checking: boolean;
 }) {
-  const flight = leg.flight!;
-  const airports = (flights && ticketAirportsText(flights)) ?? flightAirportsText(flight.from, flight.to);
+  const { flight } = leg;
+  // On a leg with a far airport nothing is named before the prices say which one.
+  const airports = (flights && ticketAirportsText(flights)) ?? (flight && flightAirportsText(flight.from, flight.to));
   const text = flights ? flightPreviewText(flights, leg.date) : null;
   const liveUrl = flights?.liveUrl ?? null;
   const route = `${leg.from.name} to ${leg.to.name}`;
@@ -264,20 +266,22 @@ function FlightLines({
       )}
       {!checking && !text && flights?.status !== "none" ? (
         <>
-          <p className="mt-0.5 font-semibold">
-            <span aria-hidden="true">✈ </span>
-            {airports}
-          </p>
+          {airports && (
+            <p className="mt-0.5 font-semibold">
+              <span aria-hidden="true">✈ </span>
+              {airports}
+            </p>
+          )}
           {flights?.status === "unavailable" && (
             <p className="text-slate-600">{liveUrl ? FLIGHT_UNAVAILABLE_SEARCH : FLIGHT_UNAVAILABLE}</p>
           )}
         </>
       ) : (
-        <p className="text-slate-600">{airports}</p>
+        airports && <p className="text-slate-600">{airports}</p>
       )}
       {!checking &&
         flights &&
-        replacedAirportLines(flights).map((line) => (
+        [...farAirportLines(flights, leg.from.name, leg.to.name), ...replacedAirportLines(flights)].map((line) => (
           <p key={line} className="text-slate-600">
             {line}
           </p>

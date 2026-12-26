@@ -2,6 +2,8 @@
 // flights in the same country, if one is within 80 km. Uses OurAirports data (public domain).
 // And src/data/other-airports.json: the others within 80 km, nearest first, for a city's
 // second airport and for when the nearest has no flights (airportOptions, src/lib/transport.ts).
+// And src/data/far-airports.json: for a place with none, those within 300 km, nearest first.
+// Then run npm run build:landmasses, which says which of them a road leads to.
 //
 //   npm run build:airports                 # downloads airports.csv
 //   npm run build:airports -- airports.csv # or reads a copy
@@ -15,6 +17,8 @@ import { COUNTRIES } from "./agoda-csv.mjs";
 
 const SOURCE = "https://davidmegginson.github.io/ourairports-data/airports.csv";
 export const MAX_AIRPORT_KM = 80;
+/** For a place with none within that, on a leg over 500 km (src/lib/legs.ts). */
+export const MAX_FAR_AIRPORT_KM = 300;
 
 /** Great-circle distance in km, the same formula as src/lib/geo.ts. */
 export function distanceKm(a, b) {
@@ -55,6 +59,14 @@ export function airportsNear(place, airports) {
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .map((a) => ({ ...a, distanceKm: Math.round(a.distanceKm) }));
 }
+
+/** For a place without an airport: every one in its country within 300 km, nearest first. */
+export const farAirports = (place, airports) =>
+  airports
+    .filter((a) => a.countryCode === place.countryCode)
+    .map(({ iata, name, lat, lng }) => ({ iata, name, distanceKm: Math.round(distanceKm(place, { lat, lng })), lat, lng }))
+    .filter((a) => a.distanceKm <= MAX_FAR_AIRPORT_KM)
+    .sort((a, b) => a.distanceKm - b.distanceKm);
 
 /**
  * The nearest airport in the same country within 80 km, or null. Koh Lipe's nearest,
@@ -129,12 +141,20 @@ async function main() {
     if (others[id].length === 0) delete others[id];
   }
 
+  const far = {};
+  for (const place of places) {
+    const list = result[place.id] ? [] : farAirports(place, airports);
+    if (list.length) far[place.id] = list;
+  }
+
   const sort = (object) => Object.fromEntries(Object.entries(object).sort(([a], [b]) => a.localeCompare(b)));
   const save = (name, text) => writeFile(fileURLToPath(new URL(`../src/data/${name}`, import.meta.url)), `${text}\n`);
   const sorted = sort(result);
   await save("place-airports.json", JSON.stringify(sorted, null, 1));
   // One place a line.
-  await save("other-airports.json", `{\n${Object.entries(sort(others)).map(([id, list]) => ` ${JSON.stringify(id)}: ${JSON.stringify(list)}`).join(",\n")}\n}`);
+  const byLine = (object) => `{\n${Object.entries(sort(object)).map(([id, list]) => ` ${JSON.stringify(id)}: ${JSON.stringify(list)}`).join(",\n")}\n}`;
+  await save("other-airports.json", byLine(others));
+  await save("far-airports.json", byLine(far));
 
   console.log(`${airports.length} airports with scheduled flights and an IATA code`);
   console.table(summary);

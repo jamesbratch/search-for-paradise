@@ -10,6 +10,7 @@ import {
   type Lookup,
   type Neighbour,
   neighboursOf,
+  type Priority,
   sameNamePlaces,
   statusOf,
 } from "./coverage";
@@ -39,7 +40,7 @@ type State = { failuresInARow: number; restUntil: number; lastRun: string | null
 
 /** First to last. */
 export const TIERS = [
-  "reviewed, to check again",
+  "asked for by hand",
   "traveller places never tried",
   "no route from neighbours",
   "timed out",
@@ -64,6 +65,7 @@ export function createResolver({
   gate,
   store,
   recheck = new Set(),
+  priority = new Map(),
   now = Date.now,
   fetchFn = (...args) => fetch(...args),
   pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -79,6 +81,8 @@ export function createResolver({
   store: Store;
   /** Reviewed places to ask about again, before all others (RECHECK). */
   recheck?: ReadonlySet<string>;
+  /** Other places to look up first (PRIORITY). */
+  priority?: ReadonlyMap<string, Priority>;
   now?: () => number;
   fetchFn?: typeof fetch;
   pause?: (ms: number) => Promise<unknown>;
@@ -95,7 +99,7 @@ export function createResolver({
 
   function isWaiting(id: string) {
     const last = own(id);
-    if (!last) return false;
+    if (!last || last.at < (priority.get(id)?.since ?? 0)) return false;
     const wait = last.outcome === "failed" ? failedWaitMs(last.failures) : MAX_AGE_DAYS * DAY_MS;
     return now() < last.at + wait;
   }
@@ -115,7 +119,8 @@ export function createResolver({
         if (sameName.has(id) || isWaiting(id)) return [];
         if (entry?.source === "reviewed") return recheck.has(id) ? [{ ...item, tier: 0, checked: "" }] : [];
         const status = statusOf(entry, lookupOf(id));
-        const tier = tierOf(status, item.traveller, entry !== undefined && isStale(entry, now()));
+        const usual = tierOf(status, item.traveller, entry !== undefined && isStale(entry, now()));
+        const tier = priority.has(id) && !entry?.slug ? 0 : usual;
         return tier === null ? [] : [{ ...item, tier, checked: tier === 5 ? entry!.verifiedAt : "" }];
       })
       .sort(
@@ -131,7 +136,7 @@ export function createResolver({
   function next() {
     const entryOf = snapshot();
     for (const item of queue(entryOf)) {
-      const neighbours = neighboursOf(item.place, places, entryOf);
+      const neighbours = neighboursOf(item.place, places, entryOf, priority.get(item.place.id)?.askFrom);
       if (neighbours.length) return { ...item, neighbours };
     }
     return null;
@@ -249,7 +254,7 @@ export function createResolver({
         return { total: items.length, ...counts };
       };
       const due = queue(entryOf);
-      const canAsk = due.filter(({ place }) => neighboursOf(place, places, entryOf).length > 0);
+      const canAsk = due.filter(({ place }) => neighboursOf(place, places, entryOf, priority.get(place.id)?.askFrom).length > 0);
       const { restUntil, lastRun, recent } = readState();
       const time = (ms: number | null) => (ms !== null && ms > now() ? new Date(ms).toISOString() : null);
       return {

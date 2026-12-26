@@ -122,10 +122,23 @@ Before going live:
 
 Each pair of stops on `/trip` gets a leg card on the travel day: the straight-line
 distance, a rough guide (under 25 km "Short local trip · taxi or ride-hailing"; under
-250 km "Usually ferry, boat, bus or van"; otherwise "Usually by flight" when both stops have an airport, else "Long journey: check
+250 km "Usually bus or van" where a road goes all the way, else "Usually ferry, boat,
+bus or van"; otherwise "Usually by flight" when both stops have an airport, else "Long journey: check
 options") and a link to 12Go; flight legs also get recent Aviasales prices (see
 "Flight prices" below). The app never states times, prices or schedules of its own.
 The rules are in `src/lib/legs.ts`.
+
+A road goes all the way when both places are on one piece of land
+(`src/data/landmasses.json`, from Natural Earth's public-domain coastlines, with bridges
+and coarse coasts corrected by hand: `npm run build:landmasses`) and neither is one that
+only boats reach.
+
+On a leg over 500 km, a place without an airport uses one up to 300 km away in its
+country (`src/data/far-airports.json`): the nearest with tickets for the leg's month or
+the two either side, and the card says "Nearest airport with flights: Ninoy Aquino (MNL),
+a long road trip from Sagada" ("a long trip by boat and road" when no road leads there),
+never how long. At most 10 airport pairs are tried, one search each, remembered for 7
+days. With no tickets from any of them no airport is named.
 
 A local trip looks nothing up: no 12Go link or timetable, no flight. A leg under 25 km
 over water or a border keeps the ferry and 12Go card instead (Gili Trawangan to Gili
@@ -228,7 +241,7 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
   failures in a row rest it for an hour, doubling up to a day. Before all of these go
   the reviewed places in `RECHECK` (`coverage.ts`: Canggu, Uluwatu, Hạ Long, Jakarta): a
   slug of their own, by the usual rule, is used, and anything else leaves the review as
-  it is. It never asks about other reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
+  it is; and the places in `PRIORITY` (Sagada, asked from Quezon City, and Bataan). It never asks about other reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
   countries without a confirmed place (Myanmar, Brunei, Timor-Leste). Checking and
   committing its results: `docs/cloudflare-deploy.md`.
 - **Coverage audit** (`npm run audit:12go`, no requests): every place's status, every pair

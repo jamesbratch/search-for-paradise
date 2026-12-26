@@ -42,6 +42,8 @@ const MONTH_LIMIT = 30;
 const ANY_MONTH_LIMIT = 1000;
 /** Whether an airport has any flight data at all changes rarely. */
 export const SILENT_CACHE_MS = 7 * 24 * HOUR_MS;
+/** Pairs tried for a place whose airports are all far: enough to get from Sagada to Manila's. */
+export const MAX_FAR_PAIRS = 10;
 /** The market asked when the origin's own market has nothing (prices are kept per market). */
 export const FALLBACK_MARKET = "us";
 
@@ -419,6 +421,43 @@ export function createFlightService({
     }
   }
 
+  /**
+   * For a place with no airport near it: the nearest of the further ones with tickets for
+   * the leg's month or those around it. One search each, for every month, remembered for
+   * 7 days; when none has any, nothing is claimed about any airport.
+   */
+  async function findFarRoute(token: string, q: FlightQuery, month: string): Promise<{ route: Route; found: Found | Problem } | null> {
+    const thisMonth = new Date(now()).toISOString().slice(0, 7);
+    const wanted = [month, ...nearbyMonths(month).filter((m) => m >= thisMonth)];
+    // An airport of the place's own is replaced only as findRoute does: its first not known to be silent.
+    const open = (ends: FlightEnd[]) => {
+      const left = ends.filter((end) => store.get<boolean>(`silent:${end.code}`, now()) !== true);
+      return left[0]?.far ? left : left.slice(0, 1);
+    };
+    const pairs = open(q.from)
+      .flatMap((from, i) => open(q.to).map((to, j) => ({ from, to, rank: i + j })))
+      .filter(({ from, to }) => !from.airports.some((a) => to.airports.some((b) => b.iata === a.iata)))
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, MAX_FAR_PAIRS);
+    for (const { from, to } of pairs) {
+      if ([from, to].some((end) => store.get<boolean>(`silent:${end.code}`, now()) === true)) continue;
+      const route = { from, to, market: q.market };
+      const key = `served:${routeKey(route)}`;
+      let months = store.get<string[]>(key, now());
+      if (!months) {
+        const answer = await askPrices(token, { origin: from.code, destination: to.code, direct: "false", market: q.market, limit: String(ANY_MONTH_LIMIT) });
+        if ("error" in answer) return { route, found: answer };
+        if ("unknown" in answer) store.set(`silent:${answer.unknown}`, true, now() + SILENT_CACHE_MS);
+        months = "tickets" in answer ? [...new Set(answer.tickets.flatMap((t) => t.departure_at?.slice(0, 7) ?? []))] : [];
+        store.set(key, months, now() + SILENT_CACHE_MS);
+      }
+      if (!months.some((m) => wanted.includes(m))) continue;
+      const found = await findTickets(token, route, month);
+      if (!("tickets" in found) || found.tickets.length) return { route, found };
+    }
+    return null;
+  }
+
   async function partnerLink(env: Required<FlightEnv>, q: { origin: string; destination: string; date: string; adults: number }): Promise<string | null> {
     const key = `${q.origin}|${q.destination}|${q.date}|${q.adults}`;
     const cached = store.get<string>(`link:${key}`, now());
@@ -469,7 +508,10 @@ export function createFlightService({
       return { status: "unavailable", month: null, airports: null, direct: null, withStops: null, liveUrl: null };
     }
     const month = q.date.slice(0, 7);
-    const { route, found } = await findRoute(token, q, month);
+    const isFar = q.from[0]?.far !== undefined || q.to[0]?.far !== undefined;
+    const search = await (isFar ? findFarRoute : findRoute)(token, q, month);
+    if (!search) return { status: "none", month: null, airports: null, direct: null, withStops: null, liveUrl: null };
+    const { route, found } = search;
     // Without a partner link there is no button: never a plain Aviasales link.
     const liveUrl =
       marker && trs && /^\d+$/.test(marker) && /^\d+$/.test(trs)
@@ -501,8 +543,10 @@ export function createFlightService({
     const airports: FlightAirports = {
       from: airport(route.from, best?.origin_airport),
       to: airport(route.to, best?.destination_airport),
-      fromReplaced: route.from !== q.from[0],
-      toReplaced: route.to !== q.to[0],
+      fromReplaced: !route.from.far && route.from !== q.from[0],
+      toReplaced: !route.to.far && route.to !== q.to[0],
+      ...(route.from.far && { fromFar: route.from.far }),
+      ...(route.to.far && { toFar: route.to.far }),
       several: route.from.airports.length > 1 || route.to.airports.length > 1,
     };
     return {

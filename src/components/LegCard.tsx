@@ -53,7 +53,7 @@ export function LegCard({
     date,
     today,
   });
-  const isFlight = leg.flight !== null;
+  const isFlight = leg.flight !== null || leg.farFlight;
   /** A short ride: nothing to ask 12Go or Travelpayouts. */
   const isLocal = leg.guide === "local";
   const flightKey = `${key}|${date}|${adults}`;

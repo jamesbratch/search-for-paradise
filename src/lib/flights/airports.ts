@@ -3,7 +3,13 @@
 export type FlightAirport = { iata: string; name: string };
 
 /** One way to search a leg's end: a code Travelpayouts takes and the airports it may answer with. */
-export type FlightEnd = { code: string; airports: FlightAirport[] };
+export type FlightEnd = {
+  code: string;
+  airports: FlightAirport[];
+  /** Further than an airport of the place's own may be: how to get there, "sea" when no road does. */
+  far?: Far;
+};
+export type Far = "road" | "sea";
 
 /**
  * Cities with more than one airport in use, by Travelpayouts' own city codes
@@ -30,12 +36,18 @@ const cityOf = (iata: string) => CITY_OF[iata] ?? iata;
  * The searches for a place, best first: its own airport with the city's others, then the
  * next nearest airports. `airports` is every airport the place may use, its own first.
  */
-export function flightEnds(airports: FlightAirport[]): FlightEnd[] {
+export function flightEnds(airports: (FlightAirport & { far?: Far })[]): FlightEnd[] {
   const byCity = new Map<string, FlightAirport[]>();
-  for (const { iata, name } of airports) {
+  const farBy = new Map<string, Far>();
+  for (const { iata, name, far } of airports) {
     const city = cityOf(iata);
     byCity.set(city, [...(byCity.get(city) ?? []), { iata, name }]);
+    if (far && !farBy.has(city)) farBy.set(city, far);
   }
   // The city's code only when the place may use more than one of its airports.
-  return [...byCity].map(([city, list]) => ({ code: list.length > 1 ? city : list[0].iata, airports: list }));
+  return [...byCity].map(([city, list]) => ({
+    code: list.length > 1 ? city : list[0].iata,
+    airports: list,
+    ...(farBy.has(city) && { far: farBy.get(city) }),
+  }));
 }

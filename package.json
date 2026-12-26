@@ -20,6 +20,7 @@
     "build:places": "node scripts/build-places.mjs",
     "build:hotels": "node scripts/build-hotels.mjs",
     "build:airports": "node scripts/build-airports.mjs",
+    "build:landmasses": "node scripts/build-landmasses.mjs",
     "audit:12go": "node scripts/audit-12go.mjs",
     "audit:coverage": "node --env-file-if-exists=.env.local scripts/audit-coverage.mjs",
     "build:12go-names": "node scripts/build-12go-names.mjs"
