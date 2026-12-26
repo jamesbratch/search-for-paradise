@@ -358,6 +358,12 @@ or flight legs: the route refuses them (`isRoadLeg`).
 - At most 20 lookups a minute and 1,000 a day, half the free plan, as our windows and
   theirs don't start together. After a 401, 403 or 429 nothing is asked for an hour; after
   another error, not that leg for 10 minutes. The card then has no drive time.
+- On Cloudflare the 15-minute cron run also looks up five legs without an answer, in the
+  same object and under the same caps, so a drive time is there before anyone asks. The legs
+  are every pair `isRoadLeg` accepts (`src/lib/roads/legs.ts`, about 18,800): between two
+  traveller places first (170, a day's work), then from one, then the rest (about 40 days in
+  all), the shortest first. One that fails is asked for again a day later. When all are
+  stored it asks nothing. Each is a line in the Worker's **Logs**: search for `[roads]`.
 - Ferries are avoided, and the nearest road may be up to 5 km from the place's point.
 - Only the two places' coordinates are sent. The key stays on the server, in a header.
 - While a drive time shows, the route list ends with "Road distances and times: ©

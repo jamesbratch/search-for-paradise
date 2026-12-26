@@ -264,13 +264,20 @@ check("roads: 5 visitors at once share one lookup, and island legs have none", a
   assert.equal((await get("/api/road?from=area-gili-trawangan&to=area-gili-air")).status, 404);
   assert.equal(sent.roads, 1);
 });
-check("the cron run looks up one 12Go name, and the export has it, behind the password", async () => {
+check("the cron run looks up one 12Go name and five road legs, and the export has the name, behind the password", async () => {
   assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
   const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
   const before = await read("");
   const asked = sent["12go"];
+  const roads = sent.roads;
   assert.equal((await (await mf.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
   assert.equal(sent["12go"], asked + 1);
+  assert.equal(sent.roads, roads + 5);
+  const stored = logs.flatMap((line) => /\[roads\] warm-up: (\S+)>(\S+) stored, 41 km, 65 min/.exec(line)?.slice(1) ?? []);
+  assert.equal(stored.length, 10);
+  // A visit finds it stored.
+  assert.equal((await (await get(`/api/road?from=${stored[0]}&to=${stored[1]}`)).json()).road.distanceKm, 41);
+  assert.equal(sent.roads, roads + 5);
   const after = await read("");
   assert.equal(after.length, before.length + 1);
   const added = after.find((e) => !before.some((b) => b.placeId === e.placeId));

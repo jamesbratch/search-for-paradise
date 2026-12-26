@@ -56,7 +56,8 @@ export default defineConfig(({ mode }) => ({
       // Once it goes: ["/*", "!/_next/static/*", "!/*/_next/static/*"].
       runWorkerFirst: true,
     },
-    // One place's 12Go name at a time: src/lib/timetable/resolver.ts.
+    // One place's 12Go name (src/lib/timetable/resolver.ts) and up to five road legs
+    // (src/lib/roads/service.ts) at a time.
     triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
     exports: {
       SharedState: exports.durableObject({ storage: "sqlite" }),

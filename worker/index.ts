@@ -55,8 +55,11 @@ export default {
     return withNoIndex(isBuildFile ? await env.ASSETS.fetch(request) : await app.fetch(request, env, ctx));
   },
 
-  /** Every 15 minutes (cloudflare.config.ts). Waits, as the lookup would stop with this run. */
+  /** Every 15 minutes (cloudflare.config.ts). Waits, as the lookups would stop with this run. */
   async scheduled(_controller, env) {
-    await sharedState(env, "12go").resolveNext();
+    const runs = [sharedState(env, "12go").resolveNext(), sharedState(env, "roads").warmRoads()];
+    // Neither stops the other; one that failed still fails the run.
+    await Promise.allSettled(runs);
+    await Promise.all(runs);
   },
 } satisfies ExportedHandler<Env>;
