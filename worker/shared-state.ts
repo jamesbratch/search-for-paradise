@@ -3,6 +3,7 @@ import learnedNames from "../data/12go-names-learned.json";
 import { getAiProvider } from "../src/lib/ai";
 import { createFlightService, type FlightQuery } from "../src/lib/flights/service";
 import { getPlace, placeEntries } from "../src/lib/place-index";
+import { roadLegs } from "../src/lib/roads/legs";
 import { createRoadService } from "../src/lib/roads/service";
 import type { SuggestRequest } from "../src/lib/suggest/options";
 import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/service";
@@ -83,9 +84,17 @@ export class SharedState extends DurableObject<Env> {
     return this.flights.getFlightPreview(query);
   }
 
+  private get roadService() {
+    return (this.roads ??= createRoadService({ env: this.settings, store: this.store }));
+  }
+
   async road(fromId: string, toId: string) {
-    this.roads ??= createRoadService({ env: this.settings, store: this.store });
-    return this.roads.getRoad(getPlace(fromId)!, getPlace(toId)!);
+    return this.roadService.getRoad(getPlace(fromId)!, getPlace(toId)!);
+  }
+
+  /** The cron run: looks up five road legs without an answer at most. */
+  async warmRoads() {
+    await this.roadService.warm(roadLegs());
   }
 
   async suggest(request: SuggestRequest, visitor: string) {

@@ -1,7 +1,7 @@
 // SERVER ONLY. Road distances and drive times from openrouteservice (HeiGIT, on
 // OpenStreetMap data). The key goes in the Authorization header, never in a URL, a log
-// line or an answer to the browser; logs carry HTTP status codes only. Only two places'
-// coordinates are sent. Without ORS_API_KEY nothing is ever asked.
+// line or an answer to the browser; logs carry HTTP status codes, and what the cron run
+// stored, never a visitor's successful lookup. Only two places' coordinates are sent. Without ORS_API_KEY nothing is ever asked.
 //
 //   POST https://api.heigit.org/openrouteservice/v2/directions/driving-car/json
 //        (api.openrouteservice.org, in older examples, is switched off)
@@ -28,6 +28,10 @@ export const RETRY_MS = 10 * MINUTE_MS;
 /** After a refusal that is about us, not the leg: too many requests, or the key. */
 export const BACKOFF_MS = 60 * MINUTE_MS;
 const TIMEOUT_MS = 10_000;
+/** Lookups in one cron run: at most 480 a day, leaving over half the daily cap to visitors. */
+export const WARM_PER_RUN = 5;
+/** Until a cron run asks again about a leg that failed. */
+export const WARM_RETRY_MS = DAY_MS;
 /** How far from a place's point its nearest road may be: beach places sit off the road. */
 const SNAP_METRES = 5000;
 /** openrouteservice's codes for "no road there", an answer worth keeping. */
@@ -41,6 +45,19 @@ const problemSchema = z.object({ error: z.object({ code: z.number() }) });
 /** Null: openrouteservice knows no road between them. */
 type Stored = { road: { metres: number; seconds: number } | null; checkedAt: number };
 type Point = Pick<Place, "id" | "lat" | "lng">;
+type PointLeg = { from: Point; to: Point };
+/** How far the cron runs are through a list of legs, known by its checksum. */
+type Progress = { list: number; next: number; failed: { id: string; after: number }[] };
+
+/** One for both directions. */
+const legId = ({ from, to }: PointLeg) => (from.id < to.id ? `${from.id}>${to.id}` : `${to.id}>${from.id}`);
+
+/** Differs, all but surely, when a leg is added, removed or moved. */
+function checksum(ids: string[]) {
+  let sum = 0;
+  for (const id of ids) for (let i = 0; i < id.length; i++) sum = (Math.imul(sum, 31) + id.charCodeAt(i)) | 0;
+  return sum;
+}
 
 /** To the kilometre and to 5 minutes: it is a rough guide. */
 const roadInfo = ({ road }: Stored): RoadInfo | null =>
@@ -54,13 +71,17 @@ export function createRoadService({
   fetchFn = fetch,
   now = Date.now,
   log = (line: string) => console.warn(line),
+  info = (line: string) => console.info(line),
   store = createMemoryStore(),
 }: {
   env?: { ORS_API_KEY?: string };
   fetchFn?: typeof fetch;
   now?: () => number;
+  /** Failures. */
   log?: (line: string) => void;
-  /** `road:`: answers. `road-retry:`: legs to leave for now. `road-pause`: all of them. */
+  /** What the cron run did. */
+  info?: (line: string) => void;
+  /** `road:`: answers. `road-retry:`: legs to leave for now. `road-pause`: all of them. `road-warm`: Progress. */
   store?: Store;
 } = {}) {
   const inFlight = new Map<string, Promise<Stored | null>>();
@@ -68,7 +89,7 @@ export function createRoadService({
   const dayAllowed = createStoredLimiter(store, "ors-day", CALLS_PER_DAY, DAY_MS);
 
   /** Null when it couldn't be asked, or didn't answer. */
-  async function ask(key: string, id: string, from: Point, to: Point): Promise<Stored | null> {
+  async function send(key: string, id: string, from: Point, to: Point): Promise<Stored | null> {
     const start = now();
     if (store.get("road-pause", start) || store.get(`road-retry:${id}`, start)) return null;
     if (!minuteAllowed("all", start) || !dayAllowed("all", start)) return null;
@@ -113,27 +134,91 @@ export function createRoadService({
     }
   }
 
+  /** Asks about a leg, once for everyone asking at the same time. */
+  function ask(key: string, leg: PointLeg): Promise<Stored | null> {
+    const id = legId(leg);
+    let request = inFlight.get(id);
+    if (!request) {
+      const [a, b] = leg.from.id < leg.to.id ? [leg.from, leg.to] : [leg.to, leg.from];
+      request = send(key, id, a, b).finally(() => inFlight.delete(id));
+      inFlight.set(id, request);
+    }
+    return request;
+  }
+
   /**
    * The road between two places, looked up once for both directions; null when there is
    * none to show. The caller asks only for legs with a road all the way (isRoadLeg).
    */
   async function getRoad(from: Point, to: Point): Promise<RoadInfo | null> {
     const key = env.ORS_API_KEY;
-    const [a, b] = from.id < to.id ? [from, to] : [to, from];
-    const id = `${a.id}>${b.id}`;
-    const known = store.get<Stored>(`road:${id}`, now());
+    const known = store.get<Stored>(`road:${legId({ from, to })}`, now());
     if (known && (!key || now() - known.checkedAt < RECHECK_MS)) return roadInfo(known);
     if (!key) return null;
-    let request = inFlight.get(id);
-    if (!request) {
-      request = ask(key, id, a, b).finally(() => inFlight.delete(id));
-      inFlight.set(id, request);
-    }
+    const request = ask(key, { from, to });
     // An old answer is shown at once, and stays if the new one can't be had.
     if (known) return roadInfo(known);
     const answer = await request;
     return answer && roadInfo(answer);
   }
 
-  return { getRoad };
+  /**
+   * The cron run: looks up the next WARM_PER_RUN legs without an answer, one after the
+   * other, in the order given (road legs only: roadLegs). Under the same caps as visits,
+   * and stops when they or a refusal leave nothing to ask with. A leg that fails is asked
+   * about again a day later. Once every leg has an answer it asks nothing.
+   */
+  async function warm(legs: readonly PointLeg[]): Promise<void> {
+    const key = env.ORS_API_KEY;
+    if (!key) return;
+    const ids = legs.map(legId);
+    const list = checksum(ids);
+    const saved = store.get<Progress>("road-warm", now());
+    let { next, failed } = saved?.list === list ? saved : { next: 0, failed: [] };
+    const isStored = (id: string) => store.get(`road:${id}`, now()) !== undefined;
+
+    let asked = 0;
+    let stored = 0;
+    /** False when nothing can be asked for now. */
+    const lookUp = async (index: number) => {
+      const id = ids[index];
+      const answer = await ask(key, legs[index]);
+      const refused = store.get("road-pause", now()) !== undefined;
+      // Neither an answer nor an error of its own: a cap was reached.
+      if (!answer && (refused || !store.get(`road-retry:${id}`, now()))) return false;
+      asked++;
+      failed = failed.filter((f) => f.id !== id);
+      if (answer) {
+        stored++;
+        const road = roadInfo(answer);
+        info(`[roads] warm-up: ${id} stored, ${road ? `${road.distanceKm} km, ${road.driveTimeMin} min` : "no road found"}`);
+      } else failed = [...failed, { id, after: now() + WARM_RETRY_MS }];
+      return true;
+    };
+
+    let canAsk = true;
+    for (const { id, after } of failed) {
+      if (!canAsk || asked >= WARM_PER_RUN) break;
+      if (isStored(id)) failed = failed.filter((f) => f.id !== id);
+      else if (after <= now()) canAsk = await lookUp(ids.indexOf(id));
+    }
+    while (canAsk && next < ids.length) {
+      if (!isStored(ids[next])) {
+        if (asked >= WARM_PER_RUN) break;
+        canAsk = await lookUp(next);
+        if (!canAsk) break;
+      }
+      next++;
+    }
+
+    const before = saved?.list === list ? saved : null;
+    if (before?.next === next && asked === 0 && before.failed.length === failed.length) {
+      if (!canAsk) info("[roads] warm-up: paused, or at a cap");
+      return;
+    }
+    store.set("road-warm", { list, next, failed } satisfies Progress, FOREVER);
+    info(`[roads] warm-up: ${stored} stored, ${asked - stored} failed; at leg ${next} of ${ids.length}, ${failed.length} to retry${canAsk ? "" : "; paused, or at a cap"}`);
+  }
+
+  return { getRoad, warm };
 }
