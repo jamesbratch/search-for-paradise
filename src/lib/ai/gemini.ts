@@ -11,6 +11,19 @@ import { AiError, type AiProvider, type AiRequest } from "./types";
  */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 15_000;
+/** Before asking once more after a 429: what Google asks for, within reason, else this. */
+export const BUSY_WAIT_MS = 4_000;
+export const MAX_BUSY_WAIT_MS = 10_000;
+
+/** What a 429 says: which limit, its size and when to come back. Numbers and Google's own names only. */
+function quotaOf(message: string) {
+  const seconds = Number(/"retryDelay":\s*"([\d.]+)s"/.exec(message)?.[1]);
+  return {
+    quota: /"quotaId":\s*"([\w-]{1,100})"/.exec(message)?.[1],
+    limit: /"quotaValue":\s*"(\d+)"/.exec(message)?.[1],
+    waitMs: seconds > 0 ? Math.min(seconds * 1000, MAX_BUSY_WAIT_MS) : BUSY_WAIT_MS,
+  };
+}
 
 /** Other 4xx answers are about the request itself: the key, the model or the region. */
 const kindOf = (status: number) =>
@@ -66,7 +79,7 @@ export function createGeminiProvider({
   return {
     label: "Google Gemini",
     async askForJson(input) {
-      // One retry for a server error; none for anything else.
+      // One retry: at once for a server error, after a short wait for a rate limit.
       for (let tries = 1; ; tries++) {
         try {
           return await attempt(input);
@@ -76,7 +89,13 @@ export function createGeminiProvider({
             throw error;
           }
           if (error instanceof ApiError) {
-            logFailure({ status: error.status, attempt: tries });
+            const busy = error.status === 429 ? quotaOf(error.message) : null;
+            logFailure({ status: error.status, attempt: tries, ...(busy?.quota && { quota: busy.quota, limit: busy.limit }) });
+            // A day's quota doesn't come back in seconds.
+            if (busy && tries === 1 && !busy.quota?.includes("PerDay")) {
+              await new Promise((resolve) => setTimeout(resolve, busy.waitMs));
+              continue;
+            }
             if (error.status >= 500 && tries === 1) continue;
             throw new AiError(kindOf(error.status), String(error.status));
           }

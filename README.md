@@ -493,6 +493,15 @@ Set `GEMINI_API_KEY` in `.env.local`. Optional: `AI_PROVIDER` (default `gemini`)
 day for everyone, default 200). Each address may make 5 requests a minute and 30 a day.
 Like the price cache, these counts are held in memory per server instance.
 
+Google's limits for a key count requests a minute, input tokens a minute and requests a
+day, per project rather than per key; the day starts at midnight Pacific time. Google
+publishes no free-tier numbers for `gemini-3.5-flash-lite`
+([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), read 26 Dec 2026): it
+says a project's own limits "can be viewed in Google AI Studio", at
+<https://aistudio.google.com/rate-limit>. On a 429 the server waits (as long as Google
+asks, at most 10 seconds, else 4) and asks once more before "Ideas are busy right now";
+not when the day's quota is used. The log line names the limit that was hit and its size.
+
 To add another provider, write a file like `src/lib/ai/gemini.ts` that implements
 `AiProvider` and list it in `src/lib/ai/index.ts`.
 
@@ -514,6 +523,8 @@ each (`src/lib/suggest/understand.ts` and `ideas.ts`):
 2. Those chips, as our own ids and choices, return 4 to 6 places for the named ones:
    traveller places near them (under 250 km by road or boat) or with direct flights from
    their airport (up to 1,000 km, same country), at least one of each where we have both.
+   With interests given, only places the AI says are known for one of them count: no
+   flight is added for the mix, and only nearby places make up the four.
    Other places only make up the four. Direct flights are those recent Aviasales searches
    found, in any month (one search per airport and market, kept 24 hours, within the
    flight cards' daily cap); without that data no flight is claimed. The

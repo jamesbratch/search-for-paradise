@@ -14,7 +14,7 @@ vi.mock("@google/genai", async (original) => {
 
 const { ApiError, GoogleGenAI } = await import("@google/genai");
 const { getAiProvider } = await import("./index");
-const { createGeminiProvider, DEFAULT_GEMINI_MODEL } = await import("./gemini");
+const { BUSY_WAIT_MS, createGeminiProvider, DEFAULT_GEMINI_MODEL, MAX_BUSY_WAIT_MS } = await import("./gemini");
 
 const KEY = "test-gemini-key-not-real";
 const INPUT = { instructions: "rules", prompt: "{}", responseSchema: { type: "object" } };
@@ -86,12 +86,41 @@ describe("Gemini provider", () => {
   it.each([
     [400, "rejected"],
     [403, "rejected"],
-    [429, "busy"],
   ])("does not retry a %s", async (status, kind) => {
     generateContent.mockRejectedValue(apiError(status));
     await expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind, code: String(status) });
     expect(generateContent).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith("Gemini request failed", { status, attempt: 1 });
+  });
+
+  describe("a rate limit", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const busy = (details = "") => new ApiError({ status: 429, message: details });
+
+    it("waits a little and asks once more", async () => {
+      generateContent.mockRejectedValueOnce(busy()).mockResolvedValue({ text: "{}" });
+      const answer = provider().askForJson(INPUT);
+      await vi.advanceTimersByTimeAsync(BUSY_WAIT_MS - 1);
+      expect(generateContent).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await answer).toEqual({});
+    });
+
+    it("is busy after a second one, having waited at most 10 seconds", async () => {
+      generateContent.mockRejectedValue(busy('{"quotaId": "PerMinutePerProject-FreeTier", "quotaValue": "7", "retryDelay": "48s"}'));
+      const answer = expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind: "busy", code: "429" });
+      await vi.advanceTimersByTimeAsync(MAX_BUSY_WAIT_MS);
+      await answer;
+      expect(generateContent).toHaveBeenCalledTimes(2);
+      expect(log).toHaveBeenCalledWith("Gemini request failed", { status: 429, attempt: 1, quota: "PerMinutePerProject-FreeTier", limit: "7" });
+    });
+
+    it("doesn't ask again when the day's quota is used", async () => {
+      generateContent.mockRejectedValue(busy('{"quotaId": "RequestsPerDayPerProject"}'));
+      await expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind: "busy" });
+      expect(generateContent).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("does not retry a timeout", async () => {

@@ -181,6 +181,18 @@ describe("ideas", () => {
     }
   });
 
+  it("adds no flight that doesn't match the interests, whatever the AI or the mix would like", async () => {
+    const near = candidates.filter((c) => !c.from!.flight);
+    const [flown, other] = candidates.filter((c) => c.from!.flight);
+    const idea = (c: (typeof candidates)[number], matches?: string[]) => ({ placeId: c.place.id, reason: "Waves.", ...(matches && { matches }) });
+    const ids = (ideas: object[]) => readIdeas({ ideas }, candidates, ["surf"]).ideas.map((i) => i.place.id);
+    expect(ids([idea(near[0], ["Surf"]), idea(flown, []), idea(other, ["Culture & temples"])])).toEqual(near.slice(0, 4).map((c) => c.place.id));
+    expect(ids([idea(flown, ["Surf"])])).toContain(flown.place.id);
+    expect(ids([idea(flown)])).not.toContain(flown.place.id);
+    const { instructions } = buildIdeasPrompt({ ...NEAR_SIARGAO, interests: ["surf"] }, candidates);
+    expect(instructions).not.toContain("at least one of each kind");
+  });
+
   it("keeps the order of our distances and refuses ids that aren't candidates", () => {
     const [a, b, c, d] = candidates.map((x) => x.place.id);
     const { ideas, rejected } = readIdeas(

@@ -16,7 +16,7 @@ import { buildCandidates } from "./candidates";
 import { countryName } from "./countries";
 import { type Idea, type IdeasRequest, MAX_IDEAS, MIN_IDEAS, MONTHS, type Understood } from "./describe";
 import type { SuggestError } from "./errors";
-import { INTERESTS } from "./options";
+import { INTERESTS, type Interest } from "./options";
 import { createSuggestionLimits } from "./service";
 import { buildUnderstandPrompt, createPlaceFinder, readUnderstanding } from "./understand";
 import { clip, hasPriceOrDuration } from "./validate";
@@ -147,14 +147,21 @@ const isNear = (c: IdeaCandidate) => c.from !== null && !isFlown(c) && c.from.km
 /** Only our own names, ids and choices: the traveller's words never reach this prompt. */
 export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidate[]): AiRequest {
   const count = Math.min(MAX_IDEAS, candidates.length);
+  const interests = request.interests.map((i) => INTERESTS[i]);
   return {
     instructions: [
       "You suggest places to add to a trip in Southeast Asia for a trip-planning app.",
       "Reply only with JSON that matches the response schema.",
       "Rules:",
       "- Use only placeId values from the candidate list, each once. Never invent places or ids.",
-      `- Choose ${Math.min(MIN_IDEAS, count)} to ${count} places that suit the interests and go well with the places in goingTo. Candidates come nearest first: prefer nearer ones.`,
-      "- reachedBy, where given, is \"land or sea\" or \"flight\": choose at least one of each kind that is there.",
+      `- Choose ${Math.min(MIN_IDEAS, count)} to ${count} places that go well with the places in goingTo. Candidates come nearest first: prefer nearer ones.`,
+      ...(interests.length
+        ? [
+            "- Each place must itself be well known for at least one of the interests. Choose fewer places rather than one that is not.",
+            "- matches: which of the interests the place itself is well known for. Be strict: a surf trip is not suited by a city of temples.",
+            '- reachedBy, where given, is "land or sea" or "flight". Choose one reached by flight only if it suits the interests as well as the others do.',
+          ]
+        : ['- reachedBy, where given, is "land or sea" or "flight": choose at least one of each kind that is there.']),
       `- reason: one sentence, at most ${REASON_LIMIT} characters, on what the place itself is known for and why it fits.`,
       "- Never mention prices, costs, currencies, distances, travel times, how to get there, flights, airports, ferries, being a gateway or hub, schedules, opening times, availability, the weather, web addresses, or hotel or company names.",
     ].join("\n"),
@@ -163,7 +170,7 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
       country: request.countryCode && countryName(request.countryCode),
       days: request.days,
       month: request.month && MONTHS[request.month - 1],
-      interests: request.interests.map((i) => INTERESTS[i]),
+      interests,
       candidates: candidates.map((c) => ({
         placeId: c.place.id,
         name: c.place.name,
@@ -176,12 +183,16 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
       properties: {
         ideas: {
           type: "array",
-          minItems: Math.min(MIN_IDEAS, count),
+          minItems: interests.length ? 1 : Math.min(MIN_IDEAS, count),
           maxItems: count,
           items: {
             type: "object",
-            properties: { placeId: { type: "string" }, reason: { type: "string", maxLength: REASON_LIMIT } },
-            required: ["placeId", "reason"],
+            properties: {
+              placeId: { type: "string" },
+              ...(interests.length && { matches: { type: "array", items: { type: "string", enum: interests } } }),
+              reason: { type: "string", maxLength: REASON_LIMIT },
+            },
+            required: ["placeId", ...(interests.length ? ["matches"] : []), "reason"],
           },
         },
       },
@@ -195,26 +206,35 @@ const NOT_FOR_AI = /https?:|www\.|\.(?:com|net|org)\b|\d\s*(?:km|kilomet|miles?\
 /**
  * The AI's choices that are on our list, each once, in our order; our own first ones
  * without a reason make up the four when it gave fewer, and make sure of one place by
- * land or sea and one by direct flight where we have both. None when it gave none at all.
+ * land or sea and one by direct flight where we have both. With interests, only choices
+ * the AI says match one count, nothing is added for the mix, and only places near the
+ * named ones make up the four. None when it gave none at all.
  */
-export function readIdeas(raw: unknown, candidates: IdeaCandidate[]): { ideas: Idea[]; rejected: number } {
+export function readIdeas(raw: unknown, candidates: IdeaCandidate[], interests: Interest[] = []): { ideas: Idea[]; rejected: number } {
   const reply = z.object({ ideas: z.array(z.unknown()) }).safeParse(raw);
   if (!reply.success) return { ideas: [], rejected: 0 };
   const known = new Set(candidates.map((c) => c.place.id));
   const chosen = new Map<string, string | null>();
+  const wanted = new Set<string>(interests.map((i) => INTERESTS[i]));
   let rejected = 0;
+  let answered = false;
   for (const value of reply.data.ideas) {
-    const idea = z.object({ placeId: z.string(), reason: z.string().catch("") }).safeParse(value);
+    const idea = z.object({ placeId: z.string(), reason: z.string().catch(""), matches: z.array(z.unknown()).catch([]) }).safeParse(value);
     if (!idea.success || !known.has(idea.data.placeId) || chosen.has(idea.data.placeId)) {
       rejected++;
       continue;
     }
-    const { placeId, reason } = idea.data;
+    answered = true;
+    const { placeId, reason, matches } = idea.data;
+    if (wanted.size && !matches.some((m) => typeof m === "string" && wanted.has(m))) {
+      rejected++;
+      continue;
+    }
     chosen.set(placeId, hasPriceOrDuration(reason) || NOT_FOR_AI.test(reason) ? null : clip(reason, REASON_LIMIT) || null);
     if (chosen.size === MAX_IDEAS) break;
   }
-  if (!chosen.size) return { ideas: [], rejected };
-  for (const [isKind, isOther] of [[isNear, isFlown], [isFlown, isNear]]) {
+  if (!answered) return { ideas: [], rejected };
+  for (const [isKind, isOther] of wanted.size ? [] : [[isNear, isFlown], [isFlown, isNear]]) {
     const first = candidates.find(isKind);
     if (!first || candidates.some((c) => isKind(c) && chosen.has(c.place.id))) continue;
     // Full: the last of the other kind gives way.
@@ -222,7 +242,7 @@ export function readIdeas(raw: unknown, candidates: IdeaCandidate[]): { ideas: I
     if (chosen.size >= MAX_IDEAS && last) chosen.delete(last.place.id);
     chosen.set(first.place.id, null);
   }
-  for (const { place } of candidates) {
+  for (const { place } of wanted.size ? candidates.filter(isNear) : candidates) {
     if (chosen.size >= MIN_IDEAS) break;
     if (!chosen.has(place.id)) chosen.set(place.id, null);
   }
@@ -307,14 +327,14 @@ export function createIdeasService({
     async ideas(request: IdeasRequest, visitor: string, now = Date.now()): Promise<IdeasResult> {
       if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
       let complete = true;
-      return once<IdeasResult>(`near2:${ideasKey(request)}`, now, async () => {
+      return once<IdeasResult>(`near3:${ideasKey(request)}`, now, async () => {
         const direct = await directFlightsFor(request.anchorIds.map((id) => getPlace(id)!), data);
         complete = direct.complete;
         const candidates = ideaCandidates(entries, request, data, direct.flights);
         if (!candidates.length) return { ok: false, error: "too-few-places" };
         const answer = await ask(buildIdeasPrompt(request, candidates), now);
         if (!answer.ok) return answer;
-        const { ideas, rejected } = readIdeas(answer.raw, candidates);
+        const { ideas, rejected } = readIdeas(answer.raw, candidates, request.interests);
         if (rejected) console.info("Ideas rejected", { rejected });
         return ideas.length ? { ok: true, generatedBy: answer.label, ideas } : { ok: false, error: "no-options" };
         // Without the flight data, asked again sooner.
