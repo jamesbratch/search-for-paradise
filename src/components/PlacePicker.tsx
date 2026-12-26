@@ -28,11 +28,14 @@ const DATE_ERRORS = {
 
 export function PlacePicker({
   trip,
+  kept = "",
   tripPlaces,
   initialSuggestions,
   popular,
 }: {
   trip: PlannedTrip | null;
+  /** keptParams' text: a saved trip stays that trip after "Edit". */
+  kept?: string;
   tripPlaces: Place[];
   /** The chips for tripPlaces, worked out on the server. */
   initialSuggestions: Suggestions;
@@ -82,7 +85,7 @@ export function PlacePicker({
         stops,
         adults,
         currency,
-      })}`,
+      })}${kept}`,
     );
   }
 

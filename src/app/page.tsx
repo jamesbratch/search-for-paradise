@@ -4,7 +4,7 @@ import { PlacePicker } from "@/components/PlacePicker";
 import { getPlace, isKnownPlace, placeEntries } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
 import { suggestPlaces } from "@/lib/suggest-places";
-import { parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
+import { keptParams, parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
 
 type SearchParams = PageProps<"/">["searchParams"];
 
@@ -58,6 +58,7 @@ async function Picker({ searchParams }: { searchParams: SearchParams }) {
     <PlacePicker
       key={params.toString()}
       trip={trip}
+      kept={trip ? keptParams(params).text : ""}
       tripPlaces={tripPlaces}
       initialSuggestions={suggestPlaces(placeEntries, tripPlaces)}
       popular={suggestPlaces(placeEntries, [])}

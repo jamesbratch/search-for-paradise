@@ -5,6 +5,7 @@ import { HotelsScreen } from "@/components/HotelsScreen";
 import { getPlace, isKnownPlace } from "@/lib/place-index";
 import {
   INVALID_TRIP_PATH,
+  keptParams,
   parseStopNumber,
   parseTripParams,
   toUrlSearchParams,
@@ -37,6 +38,7 @@ async function Hotels({ searchParams }: { searchParams: SearchParams }) {
       // A different stop or trip starts afresh, with its own hotels and prices.
       key={params.toString()}
       trip={trip}
+      kept={keptParams(params).text}
       stopNumber={stopNumber}
       place={getPlace(trip.stops[stopNumber - 1].destinationId)!}
       // Public: it appears in every affiliate link. The API key stays on the server.

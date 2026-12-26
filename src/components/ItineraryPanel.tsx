@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
+import type { SaveState } from "@/lib/accounts/save-state";
 import type { KlookDestination } from "@/lib/klook";
 import { NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
 import type { RegionPicker } from "@/lib/place-index";
@@ -38,7 +39,8 @@ export function ItineraryPanel({
   transport,
   klook = {},
   splits = {},
-  canSave = false,
+  save = null,
+  kept = "",
   onReplaceStop,
   expanded,
   onToggleExpanded,
@@ -56,8 +58,10 @@ export function ItineraryPanel({
   klook?: Record<string, KlookDestination>;
   /** Stops at regions since split up, with the towns to choose from. */
   splits?: Record<string, RegionPicker>;
-  /** Whether there are accounts to save the trip in. */
-  canSave?: boolean;
+  /** What can be saved; null without accounts. */
+  save?: SaveState | null;
+  /** keptParams' text, for links that stay with this trip. */
+  kept?: string;
   onReplaceStop?: (id: string, replacementId: string) => void;
   expanded: boolean;
   onToggleExpanded: () => void;
@@ -103,7 +107,7 @@ export function ItineraryPanel({
       <header className="shrink-0 border-b border-slate-200 px-4 pb-3 max-md:pb-2">
         <div className="flex h-11 items-center justify-between gap-2 md:mt-2">
           <Link
-            href={`/?${serializeTrip(trip)}`}
+            href={`/?${serializeTrip(trip)}${kept}`}
             prefetch={false}
             className="-ml-2 flex h-11 items-center px-2 font-medium text-teal-800"
           >
@@ -190,7 +194,7 @@ export function ItineraryPanel({
                     place={places[index]}
                     nights={stop.nights}
                     dates={dates[index]}
-                    hotelsHref={hotelsPath(trip, index + 1)}
+                    hotelsHref={hotelsPath(trip, index + 1, kept)}
                     isFirst={index === 0}
                     isLast={index === trip.stops.length - 1}
                     onChangeNights={(delta) =>
@@ -229,13 +233,13 @@ export function ItineraryPanel({
         className={`shrink-0 border-t border-slate-200 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
       >
         <Link
-          href={hotelsPath(trip, 1)}
+          href={hotelsPath(trip, 1, kept)}
           prefetch={false}
           className="flex h-11 w-full items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
         >
           See hotels for each stop
         </Link>
-        {canSave && <SaveTrip trip={serializeTrip(trip)} />}
+        {save && <SaveTrip key={save.saved?.id} trip={serializeTrip(trip)} {...save} />}
         {trip.stops.length > 1 && (
           <p className="mt-1 text-center text-[11px] leading-4 text-slate-600">
             Transport links go to 12Go, and flight links to Aviasales. Affiliate

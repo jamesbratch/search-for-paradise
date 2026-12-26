@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as googleCallback from "@/app/api/auth/callback/google/route";
 import * as confirmRoute from "@/app/api/account/confirm/route";
@@ -12,13 +13,23 @@ import * as signOutRoute from "@/app/api/account/sign-out/route";
 import * as tripRoute from "@/app/api/trips/[id]/route";
 import * as shareRoute from "@/app/api/trips/[id]/share/route";
 import * as tripsRoute from "@/app/api/trips/route";
+import SharedTripPage from "@/app/shared/[token]/page";
 import { platform } from "@/lib/platform";
 import type { Database } from "./database";
 import { safeNext } from "./paths";
+import { saveStateFor } from "./save-state";
 import { type Accounts, createAccounts } from "./service";
 import { deleteExpired, MAX_SAVED_TRIPS } from "./trips";
 
 vi.mock("@/lib/platform", () => ({ platform: { accounts: null, allow: vi.fn() } }));
+let pageCookie = "";
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "localhost:3001", cookie: pageCookie }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({}),
+  notFound: () => {
+    throw new Error("not found");
+  },
+}));
 const mocked = platform as unknown as { accounts: Accounts | null; allow: ReturnType<typeof vi.fn> };
 
 const SITE = "http://localhost:3001";
@@ -41,6 +52,7 @@ afterAll(() => mf.dispose());
 beforeEach(async () => {
   await db.batch(["share_links", "trips", '"session"', '"account"', '"verification"', '"user"'].map((t) => db.prepare(`DELETE FROM ${t}`)));
   links = [];
+  pageCookie = "";
   allowAddress = vi.fn<(key: string) => Promise<boolean>>().mockResolvedValue(true);
   mocked.allow = vi.fn(async () => true);
   mocked.accounts = createAccounts({
@@ -162,6 +174,9 @@ describe("where sign-in leads", () => {
   it("is My trips or a valid trip, never anywhere else", () => {
     expect(safeNext(`/trip?${TRIP}&save=1&x=y`)).toBe(`/trip?${TRIP}&save=1`);
     expect(safeNext(`/trip?${TRIP}`)).toBe(`/trip?${TRIP}`);
+    const id = "0b9f3c1e-1111-4222-8333-444455556666";
+    expect(safeNext(`/trip?${TRIP}&saved=${id}`)).toBe(`/trip?${TRIP}&saved=${id}`);
+    expect(safeNext(`/trip?${TRIP}&saved=%26x`)).toBe(`/trip?${TRIP}`);
     for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "/trip?stops=x", "/api/account", undefined, ["/trip"]]) {
       expect(safeNext(next)).toBe("/trips");
     }
@@ -276,6 +291,108 @@ describe("saved trips", () => {
     mocked.allow.mockResolvedValueOnce(false);
     expect((await save(cookie, TRIP)).status).toBe(429);
     expect(await rows("trips")).toEqual([]);
+  });
+});
+
+describe("editing a saved trip", () => {
+  const change = (cookie: string | undefined, id: string, trip: string) =>
+    tripRoute.PATCH(request("PATCH", `/api/trips/${id}`, { cookie, body: { trip } }), params(id));
+
+  it("updates that trip, its date and a name nobody chose", async () => {
+    const cookie = await signIn("ann@example.com");
+    const id = await savedId(cookie);
+    await db.prepare("UPDATE trips SET created = ?, updated = ?").bind("2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z").run();
+    expect((await change(cookie, id, OTHER_TRIP)).status).toBe(200);
+    const [trip, ...others] = await rows("trips");
+    expect(others).toEqual([]);
+    expect(trip).toMatchObject({ id, trip_url: OTHER_TRIP, title: "Phuket, Koh Lipe", created: "2026-01-01T00:00:00.000Z" });
+    expect(Date.now() - Date.parse(String(trip.updated))).toBeLessThan(60_000);
+
+    await tripRoute.PATCH(request("PATCH", `/api/trips/${id}`, { cookie, body: { title: "Honeymoon" } }), params(id));
+    await change(cookie, id, TRIP);
+    expect(await rows("trips")).toMatchObject([{ title: "Honeymoon", trip_url: TRIP }]);
+  });
+
+  it("as a new trip leaves the first as it was", async () => {
+    const cookie = await signIn("ann@example.com");
+    const id = await savedId(cookie);
+    expect(await savedId(cookie, OTHER_TRIP)).not.toBe(id);
+    expect((await rows("trips")).map((t) => t.trip_url).sort()).toEqual([TRIP, OTHER_TRIP].sort());
+    // Changed into the other one, it would be a second copy.
+    const same = await change(cookie, id, OTHER_TRIP);
+    expect([same.status, await same.json()]).toEqual([409, { error: "same" }]);
+    expect(await rows("trips")).toHaveLength(2);
+  });
+
+  it("is for its owner, signed in, with a valid trip", async () => {
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    const id = await savedId(ann);
+    expect((await change(bob, id, OTHER_TRIP)).status).toBe(404);
+    expect((await change(undefined, id, OTHER_TRIP)).status).toBe(401);
+    expect((await change(ann, id, "stops=nowhere:3")).status).toBe(400);
+    expect(await rows("trips")).toMatchObject([{ trip_url: TRIP }]);
+  });
+});
+
+describe("the save buttons on the trip page", () => {
+  const state = (extra: string, cookie = "") => {
+    pageCookie = cookie;
+    return saveStateFor(new URLSearchParams(TRIP + extra));
+  };
+
+  it("know a trip opened from My trips, by its owner only", async () => {
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    const id = await savedId(ann);
+    expect(await state(`&saved=${id}`, ann)).toEqual({ saved: { id, trip: TRIP }, copy: false });
+    const fresh = { saved: null, copy: false };
+    expect(await state(`&saved=${id}`, bob)).toEqual(fresh);
+    expect(await state(`&saved=${id}`)).toEqual(fresh);
+    expect(await state("", ann)).toEqual(fresh);
+  });
+
+  it("say it is a copy when someone signed in comes from a share link", async () => {
+    const bob = await signIn("bob@example.com");
+    expect(await state("&copy=1", bob)).toEqual({ saved: null, copy: true });
+    expect(await state("&copy=1")).toEqual({ saved: null, copy: false });
+  });
+
+  it("aren't there without accounts, and need no session check for most trips", async () => {
+    const check = vi.spyOn(mocked.accounts!, "session");
+    await state("");
+    expect(check).not.toHaveBeenCalled();
+    mocked.accounts = null;
+    expect(await state("")).toBeNull();
+  });
+});
+
+describe("the shared page", () => {
+  it("offers a copy to someone else signed in, the trip itself to its owner, and the planner to a guest", async () => {
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    const id = await savedId(ann);
+    const { token } = (await (await shareRoute.POST(request("POST", `/api/trips/${id}/share`, { cookie: ann }), params(id))).json()) as { token: string };
+    const page = async (cookie: string) => {
+      pageCookie = cookie;
+      const html = renderToStaticMarkup(await SharedTripPage({ params: Promise.resolve({ token }), searchParams: Promise.resolve({}) }));
+      expect(html).toContain("Koh Lanta");
+      expect(html).not.toContain("example.com");
+      return html;
+    };
+    const guest = await page("");
+    expect(guest).toContain("Open a copy in the planner");
+    expect(guest).toContain("copy=1");
+    expect(guest).not.toContain("<button");
+
+    const other = await page(bob);
+    expect(other).toContain("Save a copy");
+    // The owner's trip id is for the owner.
+    expect(guest + other).not.toContain(id);
+
+    const own = await page(ann);
+    expect(own).toContain(`saved=${id}`);
+    expect(own).not.toContain("Save a copy");
   });
 });
 

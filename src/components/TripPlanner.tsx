@@ -6,7 +6,8 @@ import { useCallback, useMemo, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
 import type { KlookDestination } from "@/lib/klook";
 import { addStop, replaceStop } from "@/lib/trip-logic";
-import { parseTripParams, serializeTrip } from "@/lib/trip-url";
+import type { SaveState } from "@/lib/accounts/save-state";
+import { keptParams, parseTripParams, serializeTrip } from "@/lib/trip-url";
 import type { PlaceTransport } from "@/lib/legs";
 import type { RegionPicker } from "@/lib/place-index";
 import type { Place, TripStop } from "@/lib/types";
@@ -30,7 +31,7 @@ export function TripPlanner({
   splits = {},
   transport,
   klook = {},
-  canSave = false,
+  save = null,
 }: {
   tripPlaces: Place[];
   /** Stops at regions since split up, by place id, with the towns to choose from. */
@@ -38,8 +39,8 @@ export function TripPlanner({
   transport: Record<string, PlaceTransport>;
   /** Klook destinations by place id, for the same places. */
   klook?: Record<string, KlookDestination>;
-  /** Whether there are accounts to save the trip in. */
-  canSave?: boolean;
+  /** What can be saved; null without accounts. */
+  save?: SaveState | null;
 }) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
@@ -76,13 +77,11 @@ export function TripPlanner({
    */
   const editStops: EditStops = useCallback(
     (edit) => {
-      const current = parseTripParams(
-        new URLSearchParams(window.location.search),
-        (id) => placeById.has(id),
-      );
+      const params = new URLSearchParams(window.location.search);
+      const current = parseTripParams(params, (id) => placeById.has(id));
       if (!current) return;
       const next = serializeTrip({ ...current, stops: edit(current.stops) });
-      window.history.replaceState(null, "", `?${next}`);
+      window.history.replaceState(null, "", `?${next}${keptParams(params).text}`);
       setUndo(null);
     },
     [placeById],
@@ -123,7 +122,8 @@ export function TripPlanner({
         transport={transport}
         klook={klook}
         splits={splits}
-        canSave={canSave}
+        save={save}
+        kept={keptParams(new URLSearchParams(query)).text}
         onReplaceStop={handleReplace}
         expanded={expanded}
         onToggleExpanded={() => setExpanded((value) => !value)}

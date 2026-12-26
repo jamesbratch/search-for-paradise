@@ -409,6 +409,17 @@ async function accountsFlow() {
   assert.match(shared, /Honeymoon/);
   assert.doesNotMatch(shared, /@example\.com/);
   assert.match(shared, /name="robots" content="noindex, nofollow"/);
+
+  // Its owner changes it; anyone else signed in can only copy it.
+  const text = async (url, asCookie) => (await get(url, { headers: { cookie: asCookie } })).text();
+  const other = cookiesOf(await press(await newLink()));
+  assert.match(await text(`/trip?${TRIP}&saved=${id}`, cookie), /Save changes/);
+  assert.match(await text(`/trip?${TRIP}&saved=${id}`, other), /Save trip/);
+  assert.match(await text(`/shared/${token}`, other), /Save a copy/);
+  const edited = { trip: TRIP.replace("koh-lipe:4", "krabi-ao-nang:4") };
+  assert.equal((await own("PATCH", `/api/trips/${id}`, { cookie: other, body: edited })).status, 404);
+  assert.equal((await own("PATCH", `/api/trips/${id}`, { cookie, body: edited })).status, 200);
+  assert.match(await text(`/shared/${token}`, ""), /Ao Nang/);
   assert.equal((await own("DELETE", `/api/trips/${id}/share`, { cookie })).status, 204);
   assert.equal((await get(`/shared/${token}`)).status, 404);
 
