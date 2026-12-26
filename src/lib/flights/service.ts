@@ -15,8 +15,9 @@
 import { z } from "zod";
 import { createRateLimiter, createStoredLimiter } from "../rate-limit";
 import { createMemoryStore, type Store } from "../store";
+import type { FlightEnd } from "./airports";
 import { flightCity } from "./cities";
-import { aviasalesSearchUrl, FLIGHT_SUB_ID, type FlightPreview } from "./preview";
+import { aviasalesSearchUrl, FLIGHT_SUB_ID, type FlightAirports, type FlightPreview } from "./preview";
 
 const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates";
 const GRAPHQL_URL = "https://api.travelpayouts.com/graphql/v1/query";
@@ -39,6 +40,8 @@ export const NEARBY_MONTHS = 2;
 /** Tickets asked for: a month's cheapest, and every month's (the API's most) for the months nearby. */
 const MONTH_LIMIT = 30;
 const ANY_MONTH_LIMIT = 1000;
+/** Whether an airport has any flight data at all changes rarely. */
+export const SILENT_CACHE_MS = 7 * 24 * HOUR_MS;
 /** The market asked when the origin's own market has nothing (prices are kept per market). */
 export const FALLBACK_MARKET = "us";
 
@@ -78,6 +81,8 @@ const routesSchema = z.object({
 });
 /** One ticket's change airports in order; null when a change is between two airports or unclear. */
 type Changes = string[] | null;
+/** With the airports the ticket flies between. */
+type TicketChanges = { from: string; to: string; at: Changes };
 
 const pricesSchema = z.object({ success: z.literal(true), data: z.array(z.unknown()) });
 
@@ -89,8 +94,9 @@ const linksSchema = z.object({
 });
 
 export type FlightQuery = {
-  origin: string;
-  destination: string;
+  /** Where to search for each end, best first (flightEndsFor in transport.ts); never empty. */
+  from: FlightEnd[];
+  to: FlightEnd[];
   /** The travel day, YYYY-MM-DD. Prices are asked for its month. */
   date: string;
   adults: number;
@@ -99,7 +105,11 @@ export type FlightQuery = {
 };
 
 type Api = "prices" | "routes" | "links";
-type Lookup = { tickets: Ticket[] } | { error: "busy" | "failed" };
+/** One pair of searches: a city's code covers its airports. */
+type Route = { from: FlightEnd; to: FlightEnd; market: string };
+/** `unknown`: a code Travelpayouts has no airport for. */
+type Problem = { error: "busy" | "failed" } | { unknown: string };
+type Lookup = { tickets: Ticket[] } | Problem;
 /** Tickets of one month only; `partial` when the months nearby couldn't be asked. */
 type Found = { month: string; tickets: Ticket[]; partial?: true };
 
@@ -131,7 +141,7 @@ const mostCommon = (values: number[]) => {
 export function summarise(
   tickets: Ticket[],
   changes: Changes[] = [],
-): Omit<FlightPreview, "month" | "liveUrl"> {
+): Pick<FlightPreview, "status" | "direct" | "withStops"> {
   if (tickets.length === 0) return { status: "none", direct: null, withStops: null };
   const direct = tickets.filter((t) => t.transfers === 0);
   if (direct.length) {
@@ -163,6 +173,14 @@ export function summarise(
   };
 }
 
+/** A direct ticket before any with stops, then the lowest price. */
+const cheapest = (tickets: Ticket[]): Ticket | undefined =>
+  tickets.toSorted((a, b) => Number(a.transfers > 0) - Number(b.transfers > 0) || a.price - b.price)[0];
+
+/** By airports, not codes: places may use different airports of one city. */
+const routeKey = ({ from, to }: Route) =>
+  [from, to].map((end) => end.airports.map((a) => a.iata).toSorted().join("+")).join("|");
+
 /** The changes most tickets with that many stops share, as cities; null without a clear majority. */
 function usualChanges(changes: Changes[], transfers: number): string[] | null {
   const counts = new Map<string, number>();
@@ -183,12 +201,12 @@ export function createFlightService({
   fetchFn?: typeof fetch;
   dailyCalls?: number;
   now?: () => number;
-  /** `month:`, `via:` and `link:` answers, today's call count, and `pause:` after a 429. */
+  /** `month2:`, `via2:`, `silent:` and `link:` answers, today's call count, and `pause:` after a 429. */
   store?: Store;
 } = {}) {
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
-  const inFlight = new Map<string, Promise<Found | null>>();
-  const changesInFlight = new Map<string, Promise<Changes[]>>();
+  const inFlight = new Map<string, Promise<Found | Problem>>();
+  const changesInFlight = new Map<string, Promise<TicketChanges[]>>();
   const dailyCap = createStoredLimiter(store, "flight-calls", dailyCalls, 24 * HOUR_MS);
   const linkLimit = createRateLimiter(LINK_CALLS_PER_MINUTE, 60_000);
   /** After a 429 from Travelpayouts: no calls to that API for a while. */
@@ -199,19 +217,15 @@ export function createFlightService({
     store.set(`pause:${api}`, true, now() + (reset > 0 && reset <= 3600 ? reset * 1000 : DEFAULT_BACKOFF_MS));
   };
 
-  async function askPrices(token: string, q: FlightQuery, month: string | null, direct: boolean, market: string): Promise<Lookup> {
+  /** One search. Without a month, any; with one end only, any flight from or to it. */
+  async function askPrices(token: string, params: Record<string, string>): Promise<Lookup> {
     if (isPaused("prices") || !dailyCap("all", now())) return { error: "busy" };
     const url = new URL(PRICES_URL);
     url.search = new URLSearchParams({
-      origin: q.origin,
-      destination: q.destination,
-      ...(month && { departure_at: month }),
+      ...params,
       one_way: "true",
-      direct: String(direct),
       currency: "usd",
-      market,
       sorting: "price",
-      limit: String(month ? MONTH_LIMIT : ANY_MONTH_LIMIT),
     }).toString();
     try {
       const response = await fetchFn(url, {
@@ -219,6 +233,10 @@ export function createFlightService({
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (response.status === 429) backOff("prices", response);
+      if (response.status === 400) {
+        const code = /unknown location code\W+([A-Z]{3})/.exec(await response.text())?.[1];
+        if (code) return { unknown: code };
+      }
       if (!response.ok) {
         console.warn(`[flights] prices_for_dates HTTP ${response.status}`);
         return { error: response.status === 429 ? "busy" : "failed" };
@@ -228,13 +246,12 @@ export function createFlightService({
         console.warn("[flights] prices_for_dates: unexpected answer");
         return { error: "failed" };
       }
-      const tickets = body.data.data
-        .map((row) => ticketSchema.safeParse(row))
-        .filter((r) => r.success)
-        .map((r) => r.data)
-        // That airport pair only (a city code could bring in its other airports).
-        .filter((t) => t.origin_airport === q.origin && t.destination_airport === q.destination);
-      return { tickets };
+      return {
+        tickets: body.data.data
+          .map((row) => ticketSchema.safeParse(row))
+          .filter((r) => r.success)
+          .map((r) => r.data),
+      };
     } catch (error) {
       console.warn(`[flights] prices_for_dates ${error instanceof Error && error.name === "TimeoutError" ? "timeout" : "error"}`);
       return { error: "failed" };
@@ -242,14 +259,26 @@ export function createFlightService({
   }
 
   /** Tickets for a month (null: any month), non-stop and any stops, in one market. */
-  async function askBoth(token: string, q: FlightQuery, month: string | null, market: string): Promise<Lookup> {
-    const answers = await Promise.all([true, false].map((direct) => askPrices(token, q, month, direct, market)));
-    const failed = answers.find((a) => "error" in a);
+  async function askBoth(token: string, { from, to }: Route, month: string | null, market: string): Promise<Lookup> {
+    const answers = await Promise.all([true, false].map((direct) =>
+      askPrices(token, {
+        origin: from.code,
+        destination: to.code,
+        ...(month && { departure_at: month }),
+        direct: String(direct),
+        market,
+        limit: String(month ? MONTH_LIMIT : ANY_MONTH_LIMIT),
+      }),
+    ));
+    const failed = answers.find((a) => !("tickets" in a));
     if (failed) return failed;
+    // These places' airports only: "BKK" is Bangkok's code as well as Suvarnabhumi's.
+    const ours = (t: Ticket) =>
+      from.airports.some((a) => a.iata === t.origin_airport) && to.airports.some((a) => a.iata === t.destination_airport);
     // The two answers share most non-stop tickets: count each flight once.
     const seen = new Set<string>();
     const tickets = answers
-      .flatMap((a) => ("tickets" in a ? a.tickets : []))
+      .flatMap((a) => ("tickets" in a ? a.tickets.filter(ours) : []))
       .filter((t) => {
         if (!t.departure_at || !t.airline || t.flight_number === undefined) return true;
         const key = `${t.departure_at}|${t.airline}|${t.flight_number}`;
@@ -260,19 +289,19 @@ export function createFlightService({
     return { tickets };
   }
 
-  /** The leg's month, else the nearest month with tickets; null when the leg's month can't be asked. */
-  async function lookUp(token: string, q: FlightQuery, month: string): Promise<Found | null> {
+  /** The leg's month, else the nearest month with tickets; the problem when the leg's month can't be asked. */
+  async function lookUp(token: string, q: Route, month: string): Promise<Found | Problem> {
     const markets = q.market === FALLBACK_MARKET ? [q.market] : [q.market, FALLBACK_MARKET];
     for (const market of markets) {
       const answer = await askBoth(token, q, month, market);
-      if ("error" in answer) return null;
+      if (!("tickets" in answer)) return answer;
       if (answer.tickets.length) return { month, tickets: answer.tickets };
     }
     // One search without a date has every month's tickets: cheaper than a search a month.
     const byMarket: Ticket[][] = [];
     for (const market of markets) {
       const answer = await askBoth(token, q, null, market);
-      if ("error" in answer) return { month, tickets: [], partial: true };
+      if (!("tickets" in answer)) return { month, tickets: [], partial: true };
       byMarket.push(answer.tickets);
       if (answer.tickets.some((t) => t.departure_at?.startsWith(nearbyMonths(month)[0]))) break;
     }
@@ -290,33 +319,30 @@ export function createFlightService({
    * Where the tickets with stops change; none when it can't be had, and the card
    * then leaves it out.
    */
-  async function askChanges(token: string, q: FlightQuery, month: string): Promise<Changes[]> {
-    const key = `via:${q.origin}|${q.destination}|${month}`;
-    const cached = store.get<Changes[]>(key, now());
+  async function askChanges(token: string, q: Route, month: string): Promise<TicketChanges[]> {
+    const key = `via2:${routeKey(q)}|${month}`;
+    const cached = store.get<TicketChanges[]>(key, now());
     if (cached) return cached;
     if (isPaused("routes") || !dailyCap("all", now())) return [];
-    let found: Changes[] | null = null;
+    let found: TicketChanges[] | null = null;
     try {
       const response = await fetchFn(GRAPHQL_URL, {
         method: "POST",
         headers: { "X-Access-Token": token, "Content-Type": "application/json", "Accept-Encoding": "gzip" },
         // Airport codes and a month from our own data, never the visitor's text.
         body: JSON.stringify({
-          query: `{prices_one_way(params:{origin:"${q.origin}",destination:"${q.destination}",depart_months:"${month}-01"},paging:{limit:30,offset:0}){origin_airport_iata destination_airport_iata number_of_changes segments{transfers{at to}}}}`,
+          query: `{prices_one_way(params:{origin:"${q.from.code}",destination:"${q.to.code}",depart_months:"${month}-01"},paging:{limit:30,offset:0}){origin_airport_iata destination_airport_iata number_of_changes segments{transfers{at to}}}}`,
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (response.status === 429) backOff("routes", response);
       const body = response.ok ? routesSchema.safeParse(await response.json()) : null;
       if (body?.success) {
-        found = body.data.data.prices_one_way
-          .filter((t) => t.origin_airport_iata === q.origin && t.destination_airport_iata === q.destination)
-          .map((t) => {
-            const at = t.segments.flatMap((s) => s.transfers);
-            return at.length === t.number_of_changes && at.every((c) => c.at === c.to && /^[A-Z]{3}$/.test(c.at))
-              ? at.map((c) => c.at)
-              : null;
-          });
+        found = body.data.data.prices_one_way.map((t) => {
+          const at = t.segments.flatMap((s) => s.transfers);
+          const clear = at.length === t.number_of_changes && at.every((c) => c.at === c.to && /^[A-Z]{3}$/.test(c.at));
+          return { from: t.origin_airport_iata, to: t.destination_airport_iata, at: clear ? at.map((c) => c.at) : null };
+        });
       } else {
         console.warn(`[flights] graphql ${response.ok ? "unexpected answer" : `HTTP ${response.status}`}`);
       }
@@ -327,7 +353,73 @@ export function createFlightService({
     return found ?? [];
   }
 
-  async function partnerLink(env: Required<FlightEnv>, q: FlightQuery): Promise<string | null> {
+  /**
+   * Whether Travelpayouts has no ticket at all from or to an airport (San Vicente), or
+   * doesn't know it (Koh Rong's). False when it can't be asked.
+   */
+  async function isSilent(token: string, { code }: FlightEnd, market: string): Promise<boolean> {
+    const known = store.get<boolean>(`silent:${code}`, now());
+    if (known !== undefined) return known;
+    for (const end of ["origin", "destination"]) {
+      const answer = await askPrices(token, { [end]: code, direct: "false", market, limit: String(MONTH_LIMIT) });
+      if ("error" in answer) return false;
+      if ("tickets" in answer && answer.tickets.length === 0) continue;
+      store.set(`silent:${code}`, "unknown" in answer, now() + SILENT_CACHE_MS);
+      return "unknown" in answer;
+    }
+    store.set(`silent:${code}`, true, now() + SILENT_CACHE_MS);
+    return true;
+  }
+
+  /** The route's tickets, from the cache or Travelpayouts. */
+  async function findTickets(token: string, route: Route, month: string): Promise<Found | Problem> {
+    const key = `${routeKey(route)}|${month}`;
+    const cached = store.get<Found>(`month2:${key}`, now());
+    if (cached) return cached;
+    let request = inFlight.get(key);
+    if (!request) {
+      request = lookUp(token, route, month).finally(() => inFlight.delete(key));
+      inFlight.set(key, request);
+    }
+    const found = await request;
+    // An error isn't remembered, so a later visit asks again.
+    if ("tickets" in found && !found.partial) store.set(`month2:${key}`, found, now() + PRICES_CACHE_MS);
+    return found;
+  }
+
+  /**
+   * The leg's tickets. When there are none and an end's airport has no flight data at
+   * all, the next nearest airport takes its place; one without tickets only for this
+   * route does not.
+   */
+  async function findRoute(token: string, q: FlightQuery, month: string): Promise<{ route: Route; found: Found | Problem }> {
+    const known = (end: FlightEnd) => store.get<boolean>(`silent:${end.code}`, now()) === true;
+    for (;;) {
+      const from = q.from.find((end) => !known(end));
+      const to = q.to.find((end) => !known(end));
+      // No airport left, or the same one for both: nothing to search.
+      if (!from || !to || from.airports.some((a) => to.airports.some((b) => b.iata === a.iata))) {
+        return { route: { from: q.from[0], to: q.to[0], market: q.market }, found: { month, tickets: [] } };
+      }
+      const route = { from, to, market: q.market };
+      const found = await findTickets(token, route, month);
+      if ("unknown" in found) {
+        // Not one of ours: asking again would give the same answer.
+        if (found.unknown !== from.code && found.unknown !== to.code) return { route, found: { error: "failed" } };
+        store.set(`silent:${found.unknown}`, true, now() + SILENT_CACHE_MS);
+        continue;
+      }
+      if ("error" in found || found.tickets.length || found.partial) return { route, found };
+      // Only worth asking for an end with another airport to turn to.
+      const silent = await Promise.all([
+        q.from.at(-1) !== from && isSilent(token, from, q.market),
+        q.to.at(-1) !== to && isSilent(token, to, q.market),
+      ]);
+      if (!silent.includes(true)) return { route, found };
+    }
+  }
+
+  async function partnerLink(env: Required<FlightEnv>, q: { origin: string; destination: string; date: string; adults: number }): Promise<string | null> {
     const key = `${q.origin}|${q.destination}|${q.date}|${q.adults}`;
     const cached = store.get<string>(`link:${key}`, now());
     if (cached) return cached;
@@ -374,40 +466,51 @@ export function createFlightService({
     const { TRAVELPAYOUTS_TOKEN: token, TRAVELPAYOUTS_MARKER: marker, TRAVELPAYOUTS_TRS: trs } = env;
     if (!token) {
       console.warn("[flights] TRAVELPAYOUTS_TOKEN is not set");
-      return { status: "unavailable", month: null, direct: null, withStops: null, liveUrl: null };
+      return { status: "unavailable", month: null, airports: null, direct: null, withStops: null, liveUrl: null };
     }
     const month = q.date.slice(0, 7);
-    const key = `${q.origin}|${q.destination}|${month}`;
-    let found: Found | null = store.get<Found>(`month:${key}`, now()) ?? null;
-    if (!found) {
-      let request = inFlight.get(key);
-      if (!request) {
-        request = lookUp(token, q, month).finally(() => inFlight.delete(key));
-        inFlight.set(key, request);
-      }
-      found = await request;
-      // An error isn't remembered, so a later visit asks again.
-      if (found && !found.partial) store.set(`month:${key}`, found, now() + PRICES_CACHE_MS);
-    }
+    const { route, found } = await findRoute(token, q, month);
     // Without a partner link there is no button: never a plain Aviasales link.
     const liveUrl =
       marker && trs && /^\d+$/.test(marker) && /^\d+$/.test(trs)
-        ? await partnerLink({ TRAVELPAYOUTS_TOKEN: token, TRAVELPAYOUTS_MARKER: marker, TRAVELPAYOUTS_TRS: trs }, q)
+        ? await partnerLink(
+            { TRAVELPAYOUTS_TOKEN: token, TRAVELPAYOUTS_MARKER: marker, TRAVELPAYOUTS_TRS: trs },
+            { origin: route.from.code, destination: route.to.code, date: q.date, adults: q.adults },
+          )
         : null;
-    if (!found) return { status: "unavailable", month: null, direct: null, withStops: null, liveUrl };
-    const { tickets } = found;
-    let changes: Changes[] = [];
-    if (tickets.length && tickets.every((t) => t.transfers > 0)) {
-      const viaKey = `${q.origin}|${q.destination}|${found.month}`;
+    if (!("tickets" in found)) {
+      return { status: "unavailable", month: null, airports: null, direct: null, withStops: null, liveUrl };
+    }
+    const best = cheapest(found.tickets);
+    // Every figure is for the cheapest ticket's two airports, which the card names.
+    const tickets = found.tickets.filter(
+      (t) => t.origin_airport === best?.origin_airport && t.destination_airport === best.destination_airport,
+    );
+    let changes: TicketChanges[] = [];
+    if (best && best.transfers > 0) {
+      const viaKey = `${routeKey(route)}|${found.month}`;
       let request = changesInFlight.get(viaKey);
       if (!request) {
         // The same month as the prices: a card never mixes months.
-        request = askChanges(token, q, found.month).finally(() => changesInFlight.delete(viaKey));
+        request = askChanges(token, route, found.month).finally(() => changesInFlight.delete(viaKey));
         changesInFlight.set(viaKey, request);
       }
-      changes = await request;
+      changes = (await request).filter((t) => t.from === best.origin_airport && t.to === best.destination_airport);
     }
-    return { ...summarise(tickets, changes), month: tickets.length ? found.month : null, liveUrl };
+    const airport = ({ airports }: FlightEnd, iata?: string) => airports.find((a) => a.iata === iata) ?? airports[0];
+    const airports: FlightAirports = {
+      from: airport(route.from, best?.origin_airport),
+      to: airport(route.to, best?.destination_airport),
+      fromReplaced: route.from !== q.from[0],
+      toReplaced: route.to !== q.to[0],
+      several: route.from.airports.length > 1 || route.to.airports.length > 1,
+    };
+    return {
+      ...summarise(tickets, changes.map((t) => t.at)),
+      month: best ? found.month : null,
+      airports,
+      liveUrl,
+    };
   }
 
   return { getFlightPreview };

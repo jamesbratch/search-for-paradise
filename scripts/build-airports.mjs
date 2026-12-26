@@ -1,5 +1,7 @@
 // Builds src/data/place-airports.json: each place's nearest airport with scheduled
 // flights in the same country, if one is within 80 km. Uses OurAirports data (public domain).
+// And src/data/other-airports.json: the others within 80 km, nearest first, for a city's
+// second airport and for when the nearest has no flights (airportOptions, src/lib/transport.ts).
 //
 //   npm run build:airports                 # downloads airports.csv
 //   npm run build:airports -- airports.csv # or reads a copy
@@ -44,6 +46,16 @@ export function parseAirports(csvText) {
     .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng));
 }
 
+/** Every airport in the same country within 80 km, nearest first. */
+export function airportsNear(place, airports) {
+  return airports
+    .filter((a) => a.countryCode === place.countryCode)
+    .map((a) => ({ iata: a.iata, name: a.name, distanceKm: distanceKm(place, a) }))
+    .filter((a) => a.distanceKm <= MAX_AIRPORT_KM)
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .map((a) => ({ ...a, distanceKm: Math.round(a.distanceKm) }));
+}
+
 /**
  * The nearest airport in the same country within 80 km, or null. Koh Lipe's nearest,
  * Langkawi, is in Malaysia: a flight there is not a way to a Thai stop.
@@ -65,19 +77,18 @@ export function nearestAirport(place, airports) {
  * line is across the water (Moalboal's is on Bohol), the override names the one
  * travellers use. It wins over the nearest and may be over 80 km away. Its code
  * must be an airport in the data with scheduled flights in the place's country, and
- * its place must exist: anything else stops the build.
+ * its place must exist: anything else stops the build. One marked fallbackOnly doesn't
+ * replace the nearest: it joins the place's other airports, for when the nearest has no flights.
  */
-export function applyOverrides(result, places, airports, overrides) {
-  for (const { placeId, airport: iata } of overrides) {
+export function applyOverrides(result, places, airports, overrides, others = {}) {
+  for (const { placeId, airport: iata, fallbackOnly } of overrides) {
     const place = places.find((p) => p.id === placeId);
     if (!place) throw new Error(`Airport override for unknown place ${placeId}`);
     const airport = airports.find((a) => a.iata === iata && a.countryCode === place.countryCode);
     if (!airport) throw new Error(`Airport override for ${placeId}: no airport ${iata} in the data`);
-    result[placeId] = {
-      iata,
-      name: airport.name,
-      distanceKm: Math.round(distanceKm(place, airport)),
-    };
+    const chosen = { iata, name: airport.name, distanceKm: Math.round(distanceKm(place, airport)) };
+    if (fallbackOnly) others[placeId] = [...(others[placeId] ?? []), chosen];
+    else result[placeId] = chosen;
   }
   return result;
 }
@@ -99,6 +110,7 @@ async function main() {
   ];
 
   const result = {};
+  const others = {};
   const summary = {};
   for (const place of places) {
     const totals = (summary[place.countryCode] ??= { places: 0, withAirport: 0 });
@@ -107,16 +119,22 @@ async function main() {
     if (airport) {
       totals.withAirport++;
       result[place.id] = airport;
+      others[place.id] = airportsNear(place, airports);
     }
   }
 
-  applyOverrides(result, places, airports, await readJson("../src/data/airport-overrides.json"));
+  applyOverrides(result, places, airports, await readJson("../src/data/airport-overrides.json"), others);
+  for (const [id, list] of Object.entries(others)) {
+    others[id] = list.filter((a) => a.iata !== result[id].iata);
+    if (others[id].length === 0) delete others[id];
+  }
 
-  const sorted = Object.fromEntries(
-    Object.entries(result).sort(([a], [b]) => a.localeCompare(b)),
-  );
-  const out = fileURLToPath(new URL("../src/data/place-airports.json", import.meta.url));
-  await writeFile(out, `${JSON.stringify(sorted, null, 1)}\n`);
+  const sort = (object) => Object.fromEntries(Object.entries(object).sort(([a], [b]) => a.localeCompare(b)));
+  const save = (name, text) => writeFile(fileURLToPath(new URL(`../src/data/${name}`, import.meta.url)), `${text}\n`);
+  const sorted = sort(result);
+  await save("place-airports.json", JSON.stringify(sorted, null, 1));
+  // One place a line.
+  await save("other-airports.json", `{\n${Object.entries(sort(others)).map(([id, list]) => ` ${JSON.stringify(id)}: ${JSON.stringify(list)}`).join(",\n")}\n}`);
 
   console.log(`${airports.length} airports with scheduled flights and an IATA code`);
   console.table(summary);

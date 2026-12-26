@@ -10,6 +10,8 @@ import {
   type FlightPreview,
   flightPreviewText,
   flightSourceNote,
+  replacedAirportLines,
+  ticketAirportsText,
 } from "@/lib/flights/preview";
 import { KLOOK_DISCLOSURE as AFFILIATE_DISCLOSURE } from "@/lib/klook";
 import { flightAirportsText, LEG_GUIDE_TEXT, type Leg, withTravelDate } from "@/lib/legs";
@@ -222,7 +224,7 @@ function FlightLines({
   checking: boolean;
 }) {
   const flight = leg.flight!;
-  const airports = flightAirportsText(flight.from, flight.to);
+  const airports = (flights && ticketAirportsText(flights)) ?? flightAirportsText(flight.from, flight.to);
   const text = flights ? flightPreviewText(flights, leg.date) : null;
   const liveUrl = flights?.liveUrl ?? null;
   const route = `${leg.from.name} to ${leg.to.name}`;
@@ -262,6 +264,13 @@ function FlightLines({
       ) : (
         <p className="text-slate-600">{airports}</p>
       )}
+      {!checking &&
+        flights &&
+        replacedAirportLines(flights).map((line) => (
+          <p key={line} className="text-slate-600">
+            {line}
+          </p>
+        ))}
       {liveUrl && !checking && (
         <>
           <a

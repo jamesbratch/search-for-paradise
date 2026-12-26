@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { buildLeg } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
-import { transportFor } from "@/lib/transport";
+import { flightEndsFor, transportFor } from "@/lib/transport";
 import { visitorOf } from "@/lib/visitor";
 
 const MAX_ADULTS = 9;
@@ -46,8 +46,8 @@ export async function GET(request: NextRequest) {
   if (!flight) return Response.json({ error: "Not a flight leg" }, { status: 404 });
 
   const preview = await platform.flightPreview({
-    origin: flight.from.iata,
-    destination: flight.to.iata,
+    from: flightEndsFor(from.id),
+    to: flightEndsFor(to.id),
     date,
     adults,
     market: from.countryCode.toLowerCase(),

@@ -59,7 +59,7 @@ export const tripArcs = (stops: Point[]) => ({
   })),
 });
 
-export type LegMode = "flight" | "ferry" | "road" | "unknown";
+export type LegMode = "local" | "flight" | "ferry" | "road" | "unknown";
 
 const ROAD: TransportType[] = ["bus", "van", "taxi"];
 
@@ -78,6 +78,7 @@ export function legMode({
   airports: { from: string | null; to: string | null };
   timetable: Timetable | null;
 }): LegMode {
+  if (guide === "local") return "local";
   if (guide === "flight" && airports.from && airports.to && airports.from !== airports.to) {
     return "flight";
   }
@@ -90,6 +91,7 @@ export function legMode({
 }
 
 export const LEG_MODE_ICON: Record<LegMode, { icon: string; label: string }> = {
+  local: { icon: "🚕", label: "Short local trip" },
   flight: { icon: "✈", label: "Usually by flight" },
   ferry: { icon: "⛴", label: "12Go's timetable lists ferries only" },
   road: { icon: "🚐", label: "12Go's timetable lists road transport only" },

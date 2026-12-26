@@ -1,4 +1,5 @@
 import { distanceKm } from "./geo";
+import { needsBoat } from "./islands";
 import { TWELVE_GO_AFFILIATE_ID } from "./timetable/names.mjs";
 import type { Place } from "./types";
 
@@ -26,18 +27,27 @@ export const NO_TRANSPORT: PlaceTransport = { airport: null, twelveGoSlug: null 
 /** Below this, a leg is usually by ferry, boat, bus or van. */
 export const SHORT_LEG_KM = 250;
 
-export type LegGuide = "short" | "flight" | "long";
+/** Below this, and with no water or border between, a leg is a local ride: nothing to look up. */
+export const LOCAL_TRIP_KM = 25;
+
+export type LegGuide = "local" | "short" | "flight" | "long";
 
 export const LEG_GUIDE_TEXT: Record<LegGuide, string> = {
+  local: "Short local trip · taxi or ride-hailing",
   short: "Usually ferry, boat, bus or van",
   flight: "Usually by flight",
   long: "Long journey: check options",
 };
 
-export function legGuide(km: number, bothHaveAirports: boolean): LegGuide {
+export function legGuide(km: number, bothHaveAirports: boolean, local = false): LegGuide {
+  if (local) return "local";
   if (km < SHORT_LEG_KM) return "short";
   return bothHaveAirports ? "flight" : "long";
 }
+
+/** Under 25 km in one country by road. Gili Trawangan to Gili Air is not: only boats go. */
+export const isLocalTrip = (from: Pick<Place, "id" | "countryCode">, to: Pick<Place, "id" | "countryCode">, km: number) =>
+  km < LOCAL_TRIP_KM && from.countryCode === to.countryCode && !needsBoat(from, to);
 
 /**
  * "Bohol-Panglao International Airport" → "Bohol-Panglao", "Clark International
@@ -120,7 +130,7 @@ export type Leg = {
   guide: LegGuide;
   /** Shown only on legs that are usually flown, between two different airports. */
   flight: { from: Airport; to: Airport } | null;
-  /** Null when 12Go knows neither place: the card shows the rough guide only. */
+  /** Null on a local trip, or when 12Go knows neither place: the card shows the rough guide only. */
   link: TwelveGoLink | null;
   /** The ends we have no confirmed 12Go slug for yet. */
   unmatched: Place[];
@@ -144,7 +154,7 @@ export function buildLeg({
   const km = Math.round(distanceKm(from, to));
   const a = fromTransport.airport;
   const b = toTransport.airport;
-  const guide = legGuide(km, a !== null && b !== null);
+  const guide = legGuide(km, a !== null && b !== null, isLocalTrip(from, to, km));
   return {
     from,
     to,
@@ -152,11 +162,11 @@ export function buildLeg({
     km,
     guide,
     flight: guide === "flight" && a && b && a.iata !== b.iata ? { from: a, to: b } : null,
-    unmatched: [
+    unmatched: guide === "local" ? [] : [
       ...(fromTransport.twelveGoSlug ? [] : [from]),
       ...(toTransport.twelveGoSlug ? [] : [to]),
     ],
-    link: twelveGoLink({
+    link: guide === "local" ? null : twelveGoLink({
       fromSlug: fromTransport.twelveGoSlug,
       toSlug: toTransport.twelveGoSlug,
       fromName: from.name,

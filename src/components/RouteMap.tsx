@@ -9,7 +9,7 @@ import { type CSSProperties, useEffect, useRef, useSyncExternalStore } from "rea
 import { createMap } from "@/lib/create-map";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { distanceKm } from "@/lib/geo";
-import { legGuide, type PlaceTransport } from "@/lib/legs";
+import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { Place } from "@/lib/types";
@@ -118,8 +118,9 @@ export default function RouteMap({
         from: transport[from.id]?.airport?.iata ?? null,
         to: transport[to.id]?.airport?.iata ?? null,
       };
+      const km = Math.round(distanceKm(from, to));
       const mode = legMode({
-        guide: legGuide(Math.round(distanceKm(from, to)), !!airports.from && !!airports.to),
+        guide: legGuide(km, !!airports.from && !!airports.to, isLocalTrip(from, to, km)),
         airports,
         timetable: legInfo.get(legKey(from.id, to.id))?.timetable ?? null,
       });

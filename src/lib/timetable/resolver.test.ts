@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "../store";
 import type { Place } from "../types";
 import { createBlockGate } from "./block-gate";
-import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, sameNamePlaces } from "./coverage";
+import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, RECHECK, sameNamePlaces } from "./coverage";
 import { timetablePage } from "./fixtures/page";
 import { createNameStore, fileNames, type NameEntry } from "./name-store";
 import { toSlug } from "./names.mjs";
@@ -28,7 +28,7 @@ const HUB = known("agoda-9395", "Bangkok");
 
 type Answer = "route" | "none" | "unknown" | "timeout" | "block" | "other-slug";
 
-function setUp(places: CoveragePlace[], entries: NameEntry[], answer: (from: string, to: string) => Answer, lookups: Lookup[] = []) {
+function setUp(places: CoveragePlace[], entries: NameEntry[], answer: (from: string, to: string) => Answer, lookups: Lookup[] = [], recheck?: ReadonlySet<string>) {
   let time = START;
   const asked: string[] = [];
   const lines: string[] = [];
@@ -48,10 +48,10 @@ function setUp(places: CoveragePlace[], entries: NameEntry[], answer: (from: str
   const store = createMemoryStore();
   const gate = createBlockGate({ now, log: () => {}, store });
   const byId = new Map(entries.map((e) => [e.placeId, e]));
-  const names = createNameStore({ entries: byId, gate, now, store, log });
+  const names = createNameStore({ entries: byId, gate, now, store, log, recheck });
   const build = () =>
     createResolver({
-      places, entries: byId, lookups: new Map(lookups.map((l) => [l.placeId, l])), names, gate, store, now, fetchFn, log,
+      places, entries: byId, lookups: new Map(lookups.map((l) => [l.placeId, l])), names, gate, store, now, fetchFn, log, recheck,
       pause: async (ms) => { pauses.push(ms); time += ms; },
     });
   return { resolver: build(), build, names, gate, asked, lines, pauses, wait: (ms: number) => (time += ms) };
@@ -114,6 +114,39 @@ describe("resolver", () => {
     expect(names.get("hand")).toMatchObject({ slug: null, source: "reviewed" });
     expect(resolver.learnedNames().map((e) => e.placeId)).toEqual(["alone", "beach", "big", "old", "slow", "small"]);
     expect(resolver.lookups()).toEqual([]);
+  });
+
+  describe("reviewed places to check again", () => {
+    const places = [BANGKOK, spot("beach", "Beachtown", 1, { traveller: true }), spot("again", "Againtown", 2), spot("hand", "Handtown", 3)];
+    const reviewed = (id: string, name: string) => known(id, name, { slug: null, source: "reviewed" });
+    const entries = [HUB, reviewed("again", "Againtown"), reviewed("hand", "Handtown")];
+    const recheck = new Set(["again"]);
+
+    it("go first, and a slug of their own is used; other reviewed places are never asked about", async () => {
+      const { resolver, names, asked } = setUp(places, entries, () => "route", [], recheck);
+      expect(resolver.progress().waitingInLine).toMatchObject({ "reviewed, to check again": 1, "traveller places never tried": 1 });
+      for (let i = 0; i < 4; i++) await resolver.runOnce();
+      expect(asked.map((a) => a.split(">")[1])).toEqual(["Againtown", "Beachtown"]);
+      expect(names.slugOf("again")).toBe("againtown");
+      expect(names.get("hand")).toEqual(reviewed("hand", "Handtown"));
+    });
+
+    it("keep their review when 12Go points elsewhere or doesn't know them, and wait 30 days", async () => {
+      for (const answer of ["other-slug", "unknown"] as const) {
+        const { resolver, names, asked } = setUp([BANGKOK, places[2]], entries, () => answer, [], recheck);
+        await resolver.runOnce();
+        const requests = asked.length;
+        expect(requests).toBeGreaterThan(0);
+        await resolver.runOnce();
+        expect(asked).toHaveLength(requests);
+        expect(names.get("again")).toEqual(reviewed("again", "Againtown"));
+      }
+    });
+
+    it("are four real places, each reviewed without a slug", () => {
+      expect([...RECHECK].map((id) => coveragePlaces.find((p) => p.place.id === id)?.place.name)).toEqual(["Canggu", "Uluwatu", expect.stringMatching(/^H. ?.*Long/), "Jakarta"]);
+      for (const id of RECHECK) expect(fileNames.get(id)).toMatchObject({ slug: null, source: "reviewed" });
+    });
   });
 
   it("stores nothing without a route link to the place itself, and waits 30 days", async () => {

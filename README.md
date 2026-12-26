@@ -121,11 +121,16 @@ Before going live:
 ## Getting between stops
 
 Each pair of stops on `/trip` gets a leg card on the travel day: the straight-line
-distance, a rough guide (under 250 km "Usually ferry, boat, bus or van"; otherwise
-"Usually by flight" when both stops have an airport, else "Long journey: check
+distance, a rough guide (under 25 km "Short local trip · taxi or ride-hailing"; under
+250 km "Usually ferry, boat, bus or van"; otherwise "Usually by flight" when both stops have an airport, else "Long journey: check
 options") and a link to 12Go; flight legs also get recent Aviasales prices (see
 "Flight prices" below). The app never states times, prices or schedules of its own.
 The rules are in `src/lib/legs.ts`.
+
+A local trip looks nothing up: no 12Go link or timetable, no flight. A leg under 25 km
+over water or a border keeps the ferry and 12Go card instead (Gili Trawangan to Gili
+Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand in
+`src/lib/islands.ts`.
 
 - **Airports** (`src/data/place-airports.json`): the nearest airport with scheduled
   flights and an IATA code, within 80 km and in the same country, from OurAirports
@@ -135,6 +140,10 @@ The rules are in `src/lib/legs.ts`.
   names the airport travellers use instead, with the reason and the date checked (Moalboal:
   Cebu's, not Bohol's; Anda: Bohol's, not Camiguin's). An override wins and may be over
   80 km away; the build stops if its code is not in OurAirports' data.
+  The build also writes `src/data/other-airports.json`: the airports to turn to, nearest
+  first and by the same rule, when the first has no flight data. An override with
+  `"fallbackOnly": true` adds one there and leaves the nearest alone (Port Barton: San
+  Vicente first, then Puerto Princesa, 87 km away).
 - **12Go names** (`data/12go-names.json`, `npm run build:12go-names`): for each place,
   the name 12Go's Timetable Service knows it by and 12Go's own URL slug, found only
   through the official Timetable Service. The script asks for all routes from a
@@ -216,8 +225,10 @@ The rules are in `src/lib/legs.ts`.
   (`MAJOR_HUBS`), 30 s apart, at most 8 requests. Order: traveller places never tried, no
   route from neighbours, timed out, other places by hotel count, entries over 30 days
   old. "Not found" and "no route" stand for 30 days; a failure waits a day, doubling; 3
-  failures in a row rest it for an hour, doubling up to a day. It never asks about
-  reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
+  failures in a row rest it for an hour, doubling up to a day. Before all of these go
+  the reviewed places in `RECHECK` (`coverage.ts`: Canggu, Uluwatu, Hạ Long, Jakarta): a
+  slug of their own, by the usual rule, is used, and anything else leaves the review as
+  it is. It never asks about other reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
   countries without a confirmed place (Myanmar, Brunei, Timor-Leste). Checking and
   committing its results: `docs/cloudflare-deploy.md`.
 - **Coverage audit** (`npm run audit:12go`, no requests): every place's status, every pair
@@ -306,6 +317,16 @@ The rules are in `src/lib/legs.ts`.
   links.
 
 ## Flight prices (Travelpayouts / Aviasales)
+
+**Which airports are searched** (`src/lib/flights/airports.ts`): a city with several
+airports is searched by its city code (Singapore SIN, Jakarta JKT, Kuala Lumpur KUL,
+Bangkok BKK, Yogyakarta JOG, Bandung BDO), and the card names the airports of the
+cheapest ticket, "Cheapest ticket: Phuket (HKT) to Changi (SIN)"; its figures are for
+that pair only. Manila is MNL alone: Clark (CRK) is a city of its own to Travelpayouts.
+An airport with no tickets from or to anywhere in any month, or one Travelpayouts
+doesn't know, gives way to the next nearest, and the card says so: "Flights from Puerto
+Princesa (PPS), the nearest airport with flight data". An airport that is only quiet on
+this route is not replaced. Which airports have nothing is remembered for 7 days.
 
 On a leg the card shows as a flight (an airport at each end, 250 km or more apart),
 the card asks `/api/flights` once it is on screen, and shows what recent Aviasales

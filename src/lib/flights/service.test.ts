@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flightCity } from "./cities";
-import { aviasalesSearchCode, aviasalesSearchUrl, flightPreviewText, flightSourceNote, formatFlightTime } from "./preview";
+import { aviasalesSearchCode, aviasalesSearchUrl, flightPreviewText, flightSourceNote, formatFlightTime, replacedAirportLines, ticketAirportsText } from "./preview";
 import {
   createFlightService,
   DEFAULT_BACKOFF_MS,
@@ -8,6 +8,7 @@ import {
   LINK_CACHE_MS,
   nearbyMonths,
   PRICES_CACHE_MS,
+  SILENT_CACHE_MS,
   summarise,
   VIA_RETRY_MS,
 } from "./service";
@@ -15,7 +16,15 @@ import {
 // The Travelpayouts APIs are always mocked: no test sends a real request.
 const TOKEN = "test-token-not-real";
 const ENV = { TRAVELPAYOUTS_TOKEN: TOKEN, TRAVELPAYOUTS_MARKER: "11111", TRAVELPAYOUTS_TRS: "22222" };
-const QUERY: FlightQuery = { origin: "MNL", destination: "CEB", date: "2027-02-04", adults: 2, market: "ph" };
+const only = (iata: string) => [{ code: iata, airports: [{ iata, name: `${iata} Airport` }] }];
+const QUERY: FlightQuery = { from: only("MNL"), to: only("CEB"), date: "2027-02-04", adults: 2, market: "ph" };
+const AIRPORTS = {
+  from: { iata: "MNL", name: "MNL Airport" },
+  to: { iata: "CEB", name: "CEB Airport" },
+  fromReplaced: false,
+  toReplaced: false,
+  several: false,
+};
 const PARTNER = "https://tp.media/r?campaign_id=100&marker=11111&p=4114&sub_id=sfp-flight&trs=22222&u=x";
 
 const ticket = (price: number, transfers: number, duration_to: number | null = 90, extra = {}) => ({
@@ -110,7 +119,7 @@ describe("flight preview wording", () => {
   });
 
   it("writes only what the data says", () => {
-    const base = { status: "ok" as const, month: "2027-02", liveUrl: null, direct: null, withStops: null };
+    const base = { status: "ok" as const, month: "2027-02", airports: null, liveUrl: null, direct: null, withStops: null };
     expect(flightPreviewText({ ...base, direct: { priceUsd: 31, durationMinutes: 75 } }, DAY)).toBe(
       "Direct flights found · about 1 h 15 min · from US$31",
     );
@@ -126,6 +135,7 @@ describe("flight preview wording", () => {
       flightPreviewText({
         status: "ok",
         month: "2027-02",
+        airports: null,
         liveUrl: null,
         direct: null,
         withStops: { priceUsd: 108, transfers: 1, via: null, totalMinutes: null, ...stops },
@@ -145,7 +155,7 @@ describe("flight preview wording", () => {
   });
 
   it("names the month the prices are for", () => {
-    const ok = { status: "ok" as const, liveUrl: null, direct: { priceUsd: 31, durationMinutes: 75 }, withStops: null };
+    const ok = { status: "ok" as const, airports: null, liveUrl: null, direct: { priceUsd: 31, durationMinutes: 75 }, withStops: null };
     expect(flightSourceNote({ ...ok, month: "2027-02" }, DAY)).toBe("From recent searches in February 2027 on Aviasales, not live.");
     const near = { ...ok, month: "2027-03" };
     expect(flightPreviewText(near, DAY)).toBe(
@@ -214,6 +224,7 @@ describe("createFlightService", () => {
     expect(preview).toEqual({
       status: "ok",
       month: "2027-02",
+      airports: AIRPORTS,
       direct: { priceUsd: 31, durationMinutes: 90 },
       withStops: null,
       liveUrl: PARTNER,
@@ -290,6 +301,7 @@ describe("createFlightService", () => {
     expect(await getFlightPreview(QUERY)).toEqual({
       status: "none",
       month: null,
+      airports: AIRPORTS,
       direct: null,
       withStops: null,
       liveUrl: PARTNER,
@@ -378,6 +390,102 @@ describe("createFlightService", () => {
     });
   });
 
+  describe("cities with several airports, and airports without flights", () => {
+    const at = (iata: string) => ({ iata, name: `${iata} Airport` });
+    const BANGKOK = [{ code: "BKK", airports: [at("DMK"), at("BKK")] }];
+    const PORT_BARTON = [...only("SWL"), ...only("PPS")];
+    const row = (from: string, to: string, price: number, transfers = 0, minutes = 90) =>
+      ticket(price, transfers, minutes, { origin_airport: from, destination_airport: to, flight_number: `${from}${to}${price}`, duration: minutes + 100 });
+    /** Answers from a table of tickets, as Travelpayouts does for a code, a pair or one end. */
+    const world = (rows: ReturnType<typeof row>[], { unknown = [] as string[], cities = { BKK: ["BKK", "DMK"] } as Record<string, string[]> } = {}) =>
+      vi.fn<typeof fetch>(async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/links/v1/create") return new Response("{}", { status: 500 });
+        if (url.pathname === "/graphql/v1/query") return graphql([]);
+        const get = (key: string) => url.searchParams.get(key);
+        const bad = [get("origin"), get("destination")].find((code) => code && unknown.includes(code));
+        if (bad) return Response.json({ error: `bad request: unknown location code \`${bad}\``, status: 400, success: false }, { status: 400 });
+        const fits = (code: string | null, iata: string) => !code || (cities[code] ?? [code]).includes(iata);
+        return prices(
+          rows.filter(
+            (t) => fits(get("origin"), t.origin_airport) && fits(get("destination"), t.destination_airport) && (get("direct") !== "true" || t.transfers === 0),
+          ),
+        );
+      });
+    const sentTo = (fetchFn: ReturnType<typeof world>) =>
+      priceCalls(fetchFn as never).map((c) => `${urlOf(c).searchParams.get("origin") ?? "*"}>${urlOf(c).searchParams.get("destination") ?? "*"}`);
+
+    it("searches by the city's code and names the cheapest ticket's airports, with that pair's figures only", async () => {
+      const fetchFn = world([row("HKT", "BKK", 25, 0, 90), row("HKT", "DMK", 30, 0, 200), row("HKT", "BKK", 20, 1)]);
+      const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
+      const preview = await getFlightPreview({ ...QUERY, from: only("HKT"), to: BANGKOK });
+      expect(new Set(sentTo(fetchFn))).toEqual(new Set(["HKT>BKK"]));
+      expect(preview.direct).toEqual({ priceUsd: 25, durationMinutes: 90 });
+      expect(preview.airports).toMatchObject({ to: { iata: "BKK" }, several: true, toReplaced: false });
+      expect(ticketAirportsText(preview)).toBe("Cheapest ticket: HKT (HKT) to BKK (BKK)");
+    });
+
+    it("never takes a neighbouring city's tickets: Manila's are never Clark's", async () => {
+      // Even if Travelpayouts ever answered a search for Manila with them.
+      const fetchFn = world([row("CRK", "CEB", 10), row("MNL", "CEB", 40)], { cities: { MNL: ["MNL", "CRK"] } });
+      const preview = await createFlightService({ env: ENV, fetchFn }).getFlightPreview(QUERY);
+      expect(preview).toMatchObject({ direct: { priceUsd: 40 }, airports: { from: { iata: "MNL" } } });
+    });
+
+    it("uses the next nearest airport when the nearest has no flight data at all, and says so", async () => {
+      let time = 0;
+      const fetchFn = world([row("PPS", "CEB", 45), row("MNL", "CEB", 40)]);
+      const { getFlightPreview } = createFlightService({ env: ENV, fetchFn, now: () => time });
+      const leg = { ...QUERY, from: PORT_BARTON };
+      const preview = await getFlightPreview(leg);
+      expect(preview).toMatchObject({ status: "ok", direct: { priceUsd: 45 }, airports: { from: { iata: "PPS" }, fromReplaced: true, toReplaced: false } });
+      expect(replacedAirportLines(preview)).toEqual(["Flights from PPS (PPS), the nearest airport with flight data"]);
+      expect(sentTo(fetchFn)).toEqual(expect.arrayContaining(["SWL>*", "*>SWL"]));
+      // San Vicente isn't asked about again for a week, on any route.
+      const before = fetchFn.mock.calls.length;
+      time += PRICES_CACHE_MS + 1;
+      await getFlightPreview({ ...leg, to: only("MNL") });
+      expect(fetchFn.mock.calls.slice(before).some((c) => String(c[0]).includes("SWL"))).toBe(false);
+      time += SILENT_CACHE_MS;
+      await getFlightPreview(leg);
+      expect(sentTo(fetchFn).filter((r) => r === "SWL>*")).toHaveLength(2);
+    });
+
+    it("keeps the nearest airport when only this route has no tickets", async () => {
+      const fetchFn = world([row("KBV", "DMK", 20), row("HKT", "CEB", 90)]);
+      const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
+      const preview = await getFlightPreview({ ...QUERY, from: [...only("KBV"), ...only("HKT")] });
+      expect(preview).toMatchObject({ status: "none", airports: { from: { iata: "KBV" }, fromReplaced: false } });
+      expect(replacedAirportLines(preview)).toEqual([]);
+    });
+
+    it("does the same for an airport Travelpayouts doesn't know, at either end", async () => {
+      const fetchFn = world([row("MNL", "KOS", 120, 1)], { unknown: ["DSY"] });
+      const { getFlightPreview } = createFlightService({ env: ENV, fetchFn });
+      const preview = await getFlightPreview({ ...QUERY, to: [...only("DSY"), ...only("KOS")] });
+      expect(preview).toMatchObject({ withStops: { priceUsd: 120 }, airports: { to: { iata: "KOS" }, toReplaced: true } });
+      expect(replacedAirportLines(preview)).toEqual(["Flights to KOS (KOS), the nearest airport with flight data"]);
+      // With no other airport: no data, rather than "unavailable".
+      expect((await getFlightPreview({ ...QUERY, to: only("DSY") })).status).toBe("none");
+    });
+
+    it("searches nothing when both ends would use one airport", async () => {
+      const fetchFn = world([row("PPS", "CEB", 45)], { unknown: ["SWL"] });
+      const preview = await createFlightService({ env: ENV, fetchFn }).getFlightPreview({ ...QUERY, from: PORT_BARTON, to: only("PPS") });
+      expect(preview).toMatchObject({ status: "none", airports: { from: { iata: "SWL" }, fromReplaced: false } });
+      expect(sentTo(fetchFn)).not.toContain("PPS>PPS");
+    });
+
+    it("doesn't replace an airport when that couldn't be checked", async () => {
+      const answer = world([row("PPS", "CEB", 45)]);
+      const fetchFn = vi.fn<typeof fetch>(async (input, init) =>
+        String(input).includes("destination=") || !String(input).includes("origin=SWL") ? answer(input, init) : new Response("", { status: 500 }),
+      );
+      const preview = await createFlightService({ env: ENV, fetchFn }).getFlightPreview({ ...QUERY, from: PORT_BARTON });
+      expect(preview).toMatchObject({ status: "none", airports: { fromReplaced: false } });
+    });
+  });
+
   describe("where connecting flights change", () => {
     const stops = [ticket(108, 1, 125, { duration: 250 })];
 
@@ -446,7 +554,7 @@ describe("createFlightService", () => {
     const { getFlightPreview } = createFlightService({ env: ENV, fetchFn, dailyCalls: 3 });
     expect((await getFlightPreview(QUERY)).status).toBe("ok");
     // The next route needs 2 calls; only 1 is left.
-    expect((await getFlightPreview({ ...QUERY, destination: "IAO" })).status).toBe("unavailable");
+    expect((await getFlightPreview({ ...QUERY, to: only("IAO") })).status).toBe("unavailable");
     expect(priceCalls(fetchFn)).toHaveLength(3);
     // Cached routes still answer.
     expect((await getFlightPreview(QUERY)).status).toBe("ok");
@@ -506,6 +614,7 @@ describe("createFlightService", () => {
     expect(await getFlightPreview(QUERY)).toEqual({
       status: "unavailable",
       month: null,
+      airports: null,
       direct: null,
       withStops: null,
       liveUrl: null,

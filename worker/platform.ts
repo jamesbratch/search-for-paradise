@@ -45,7 +45,7 @@ export const platform: Platform = {
       return await shared("flights").flightPreview(query);
     } catch (error) {
       failed("flights", error);
-      return { status: "unavailable", month: null, direct: null, withStops: null, liveUrl: null };
+      return { status: "unavailable", month: null, airports: null, direct: null, withStops: null, liveUrl: null };
     }
   },
 

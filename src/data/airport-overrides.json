@@ -10,5 +10,36 @@
     "airport": "TAG",
     "reason": "Bohol island; CGM is on Camiguin",
     "checkedAt": "2026-12-22"
+  },
+  {
+    "placeId": "agoda-4064",
+    "airport": "SIN",
+    "reason": "Changi; Seletar (XSP) is a little nearer but has few airlines",
+    "checkedAt": "2026-12-26"
+  },
+  {
+    "placeId": "agoda-8691",
+    "airport": "CGK",
+    "reason": "Soekarno-Hatta is the main airport; Halim (HLP) is nearer but has far fewer flights",
+    "checkedAt": "2026-12-26"
+  },
+  {
+    "placeId": "agoda-14524",
+    "airport": "KUL",
+    "reason": "KLIA is the main airport; Subang (SZB) is nearer but has far fewer flights",
+    "checkedAt": "2026-12-26"
+  },
+  {
+    "placeId": "agoda-14018",
+    "airport": "YIA",
+    "reason": "Yogyakarta's flights use the newer airport; Adisutjipto (JOG) has almost none",
+    "checkedAt": "2026-12-26"
+  },
+  {
+    "placeId": "area-port-barton",
+    "airport": "PPS",
+    "fallbackOnly": true,
+    "reason": "San Vicente (SWL) has no flight data; Puerto Princesa is the next nearest, 87 km away",
+    "checkedAt": "2026-12-26"
   }
 ]

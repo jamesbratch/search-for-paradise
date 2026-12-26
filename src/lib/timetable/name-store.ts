@@ -72,6 +72,7 @@ export function createNameStore({
   gate = createBlockGate({ now, log }),
   persist = () => {},
   store = createMemoryStore(),
+  recheck = new Set(),
 }: {
   entries?: ReadonlyMap<string, NameEntry>;
   fetchFn?: typeof fetch;
@@ -84,6 +85,8 @@ export function createNameStore({
   persist?: (entry: NameEntry) => void;
   /** Names found at runtime (`name:`) and places to leave alone for now (`failed:`). */
   store?: Store;
+  /** Reviewed places whose missing slug a lookup may still fill in (RECHECK). */
+  recheck?: ReadonlySet<string>;
 } = {}) {
   const inFlight = new Map<string, Promise<void>>();
   const allowed = createRateLimiter(lookupsPerMinute, 60_000);
@@ -99,10 +102,17 @@ export function createNameStore({
     }
   }
 
-  /** Found at runtime wins over the file, except over an entry checked by hand. */
+  /**
+   * Found at runtime wins over the file, except over an entry checked by hand; one to
+   * check again, reviewed without a slug, gives way to a slug found since.
+   */
   const get = (placeId: string): NameEntry | undefined => {
     const onFile = entries.get(placeId);
-    return onFile?.source === "reviewed" ? onFile : (store.get<NameEntry>(`name:${placeId}`, now()) ?? onFile);
+    const found = () => store.get<NameEntry>(`name:${placeId}`, now());
+    if (onFile?.source !== "reviewed") return found() ?? onFile;
+    if (onFile.slug !== null || !recheck.has(placeId)) return onFile;
+    const again = found();
+    return again?.slug ? again : onFile;
   };
 
   /** The place's 12Go slug, when one is known. Never a guess. */
@@ -173,9 +183,9 @@ export function createNameStore({
     return lookup;
   }
 
-  /** Keeps a finished lookup's answer. Never changes an entry checked by hand. */
+  /** Keeps a finished lookup's answer. Never changes an entry checked by hand, but for `recheck`. */
   function record(placeId: string, answer: { timetableName: string; slug: string } | null) {
-    if (get(placeId)?.source === "reviewed") return;
+    if (get(placeId)?.source === "reviewed" && !recheck.has(placeId)) return;
     confirm({
       placeId,
       timetableName: answer?.timetableName ?? null,

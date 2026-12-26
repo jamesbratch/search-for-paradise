@@ -3,7 +3,7 @@ import { nearbyMonths } from "../src/lib/flights/service";
 import { distanceKm } from "../src/lib/geo";
 import { buildLeg } from "../src/lib/legs";
 import type { Place } from "../src/lib/types";
-import { airportPairs, askAll, audit, changesOf, csvRows, flightStatus, keep, legsOf, MAX_REQUESTS_A_DAY, overall, readCache, summary } from "./audit-coverage.mjs";
+import { airportPairs, askAll, audit, changesOf, csvRows, flightStatus, keep, legsOf, MAX_REQUESTS_A_DAY, overall, quietEnds, readCache, searchOf, summary } from "./audit-coverage.mjs";
 
 // No test sends a real request.
 const TODAY = "2026-12-25";
@@ -18,15 +18,22 @@ const transportFor = (id: string) => {
   const [iata, slug] = TRANSPORT[id].split("/");
   return { airport: iata ? { iata, name: iata, distanceKm: 1 } : null, twelveGoSlug: slug || null };
 };
-const PLACES = [spot("a", "TH", 0), spot("b", "TH", 5, 30), spot("c", "TH", 2.5, 20), spot("d", "TH", 1), spot("e", "TH", 2.4), spot("v", "VN", 6), spot("far", "VN", 14)];
-const legs = legsOf(PLACES, { buildLeg, transportFor, distanceKm });
+const flightEndsFor = (id: string) => {
+  const { airport } = transportFor(id);
+  const end = (...airports: { iata: string; name: string }[]) => ({ code: airports[0].iata, airports });
+  // V is a city with two airports; C has another airport further away.
+  if (id === "v") return [{ code: "VCT", airports: [airport!, { iata: "VV2", name: "VV2" }] }];
+  return airport ? [end(airport), ...(id === "c" ? [end({ iata: "CC2", name: "CC2" })] : [])] : [];
+};
+const PLACES = [spot("a", "TH", 0), spot("b", "TH", 5, 30), spot("c", "TH", 2.5, 20), spot("d", "TH", 1), spot("e", "TH", 2.1), spot("v", "VN", 6), spot("far", "VN", 14)];
+const legs = legsOf(PLACES, { buildLeg, transportFor, flightEndsFor, distanceKm } as never);
 type Leg = (typeof legs)[number];
 const label = (l: Leg) => `${l.a.place.id}-${l.b.place.id}`;
 const leg = (name: string) => legs.find((l: Leg) => label(l) === name)!;
 
 const LINK = "/search/PQC0202VCS1?t=VJ18015957001801634700000650PQCSGNVCS_248d92787c4e7666b9511f3268f74586_9000&search_date=21122026";
 const row = (extra = {}) => ({ origin_airport: "PQC", destination_airport: "VCS", departure_at: "2027-02-02T19:15:00+07:00", price: 108, transfers: 1, link: LINK, ...extra });
-const PAIR = { key: "PQC-VCS", origin: "PQC", destination: "VCS", market: "vn" };
+const PAIR = { key: "PQC-VCS", origin: "PQC", destination: "VCS", airports: [["PQC"], ["VCS"]], market: "vn" };
 
 describe("legs", () => {
   it("takes near pairs of one country, and pairs up to 1,500 km with two airports in any", () => {
@@ -41,12 +48,38 @@ describe("legs", () => {
   });
 
   it("searches flights only for legs the card shows as flights, once per airport pair", () => {
-    expect(leg("a-d").flight).toBeNull();
-    expect(leg("a-e").flight).toBeNull(); // the same airport
+    expect(leg("a-d").ends).toBeNull();
+    expect(leg("a-e").ends).toBeNull(); // the same airport
     const keys = airportPairs(legs).map((p) => p.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys.filter((k) => k === "AAA-BBB")).toHaveLength(1); // a-b and b-e
-    expect(airportPairs([leg("a-v")])).toEqual([{ key: "AAA-VVV", origin: "AAA", destination: "VVV", market: "th" }]);
+    expect(airportPairs([leg("a-v")])).toEqual([
+      { key: "AAA-VVV+VV2", origin: "AAA", destination: "VCT", airports: [["AAA"], ["VVV", "VV2"]], market: "th", replaced: [] },
+    ]);
+  });
+
+  it("uses the next airport for one with no data at all, and none when none is left", () => {
+    expect(searchOf(leg("b-c"), new Set())).toMatchObject({ key: "BBB-CCC", replaced: [] });
+    expect(searchOf(leg("b-c"), new Set(["CCC"]))).toMatchObject({ key: "BBB-CC2", replaced: ["CC2"] });
+    expect(searchOf(leg("b-c"), new Set(["CCC", "CC2"]))).toBeNull();
+  });
+
+  it("asks about an airport alone only when no pair has tickets and it has another to turn to", () => {
+    const ticket = [{ day: "2027-02-01", price: 1, stops: 0, via: [] }];
+    const some = [leg("b-c"), leg("c-v")];
+    const quiet = quietEnds(some, new Set(), new Map([["BBB-CCC", []], ["CCC-VVV+VV2", []]]));
+    expect(quiet.map((q: { key: string }) => q.key)).toEqual(["CCC"]);
+    expect(quiet[0].searches).toEqual([
+      { key: "CCC>*", origin: "CCC", market: "th" },
+      { key: "*>CCC", destination: "CCC", market: "th" },
+    ]);
+    expect(quietEnds(some, new Set(), new Map([["BBB-CCC", []], ["CCC-VVV+VV2", ticket]]))).toEqual([]);
+  });
+
+  it("marks a leg under 25 km as a local trip, good without flights or names", () => {
+    const near = [spot("a", "TH", 0), spot("d", "TH", 0.1)];
+    const [local] = legsOf(near, { buildLeg, transportFor, flightEndsFor, distanceKm } as never);
+    expect(local).toMatchObject({ twelveGo: "local trip", ends: null });
   });
 });
 
@@ -93,6 +126,8 @@ describe("results", () => {
     expect(judge("timetable possible", false, ground)).toBe("good");
     expect(judge("timetable possible", false, ground, [5, 0])).toBe("partial");
     expect(judge("one end", false, ground)).toBe("empty");
+    expect(judge("local trip", false, ground)).toBe("good");
+    expect(judge("local trip", false, ground, [5, 0])).toBe("partial");
     expect(judge("neither", true, flight("direct", "2027-02"))).toBe("good");
     expect(judge("neither", true, flight("connecting", "2027-03"))).toBe("partial");
     expect(judge("timetable possible", true, flight("none"))).toBe("partial");
@@ -111,7 +146,7 @@ describe("results", () => {
     expect(text).toContain("Traveller places: D (TH).");
     const [head, first] = csvRows(rows, "2027-02", (iata: string) => iata);
     expect(first).toHaveLength(head.length);
-    expect(first.slice(9, 14)).toEqual(["nearby month", "direct", "2027-03", undefined, 50]);
+    expect(first.slice(10, 15)).toEqual(["nearby month", "direct", "2027-03", undefined, 50]);
   });
 });
 
