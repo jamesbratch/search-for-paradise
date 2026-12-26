@@ -63,13 +63,26 @@ describe("data/12go-names.json", () => {
   });
 
   it("has no slug for places whose 12Go page pointed at a nearby place", () => {
-    // Jakarta → Tangerang, Ha Long → Quang Ninh, Tagaytay → Manila, Shah Alam → Selangor.
-    for (const id of ["agoda-8691", "agoda-17182", "agoda-18218", "agoda-5435"]) {
+    // Jakarta → Tangerang, Tagaytay → Manila, Shah Alam → Selangor.
+    for (const id of ["agoda-8691", "agoda-18218", "agoda-5435"]) {
       expect(fileNames.get(id)).toMatchObject({ status: "ok", slug: null, source: "reviewed" });
     }
     // Their timetable names still work for the per-leg timetable.
     expect(fileNames.get("agoda-8691")?.timetableName).toBe("Jakarta");
-    expect(fileNames.get("agoda-17182")?.timetableName).toBe("Ha-Long");
+  });
+
+  it("has the slugs chosen by hand for places that share a name", () => {
+    const slugs = Object.fromEntries(
+      ["agoda-390132", "agoda-719582", "agoda-512930", "agoda-512911", "agoda-212144", "agoda-716262", "agoda-215124", "agoda-669666", "agoda-17182"].map((id) => [id, fileNames.get(id)?.slug]),
+    );
+    expect(slugs).toEqual({
+      "agoda-390132": "gorontalo",
+      "agoda-719582": null, // Goron Talo, on Flores: another place, though spelt alike
+      "agoda-512930": "pagadian", "agoda-512911": "pagadian",
+      "agoda-212144": "tanjong-malim", "agoda-716262": "tanjong-malim",
+      "agoda-215124": undefined, "agoda-669666": undefined, // Phu Tho, two places: left unmatched
+      "agoda-17182": "halong-bay",
+    });
   });
 });
 

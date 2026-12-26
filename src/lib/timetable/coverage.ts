@@ -92,13 +92,12 @@ export const MAJOR_HUBS = [
 
 /**
  * Reviewed without a slug, because 12Go's page for them pointed at another place (Bali,
- * Quang Ninh, Tangerang), but asked about again, before any other place: a slug of their
+ * Tangerang), but asked about again, before any other place: a slug of their
  * own, by the usual rule, is used; anything else leaves the review as it is.
  */
 export const RECHECK: ReadonlySet<string> = new Set([
   "area-canggu",
   "area-uluwatu",
-  "agoda-17182", // Hạ Long
   "agoda-8691", // Jakarta
 ]);
 

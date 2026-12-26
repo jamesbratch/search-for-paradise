@@ -183,9 +183,9 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
   to its next name. A place with no such neighbour falls back to its page of all
   routes. `--all-routes` forces the old method; `--pair` uses pairs for a full run.
   Entries marked `"source": "reviewed"` were checked by hand and are never looked up
-  or changed again: Jakarta, Ha Long, Tagaytay, Shah Alam, Canggu, Uluwatu, Palawan,
+  or changed again: Jakarta, Tagaytay, Shah Alam, Canggu, Uluwatu, Palawan,
   Bohol and the Gili Islands have no slug, because 12Go's page for them pointed at
-  another place (Tangerang, Quang Ninh, Manila, Selangor, Bali, Puerto Princesa,
+  another place (Tangerang, Manila, Selangor, Bali, Puerto Princesa,
   Tagbilaran, Gili Trawangan).
   `--first=150` does the full guides, areas and 150 biggest Agoda places;
   `--seeds-only` writes the 12 seeds known from earlier tasks.
@@ -239,7 +239,7 @@ Air, Koh Samui to Koh Pha-ngan); the places only boats reach are listed by hand 
   route from neighbours, timed out, other places by hotel count, entries over 30 days
   old. "Not found" and "no route" stand for 30 days; a failure waits a day, doubling; 3
   failures in a row rest it for an hour, doubling up to a day. Before all of these go
-  the reviewed places in `RECHECK` (`coverage.ts`: Canggu, Uluwatu, Hạ Long, Jakarta): a
+  the reviewed places in `RECHECK` (`coverage.ts`: Canggu, Uluwatu, Jakarta): a
   slug of their own, by the usual rule, is used, and anything else leaves the review as
   it is; and the places in `PRIORITY` (Sagada, asked from Quezon City, and Bataan). It never asks about other reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
   countries without a confirmed place (Myanmar, Brunei, Timor-Leste). Checking and

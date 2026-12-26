@@ -143,8 +143,8 @@ describe("resolver", () => {
       }
     });
 
-    it("are four real places, each reviewed without a slug", () => {
-      expect([...RECHECK].map((id) => coveragePlaces.find((p) => p.place.id === id)?.place.name)).toEqual(["Canggu", "Uluwatu", expect.stringMatching(/^H. ?.*Long/), "Jakarta"]);
+    it("are three real places, each reviewed without a slug", () => {
+      expect([...RECHECK].map((id) => coveragePlaces.find((p) => p.place.id === id)?.place.name)).toEqual(["Canggu", "Uluwatu", "Jakarta"]);
       for (const id of RECHECK) expect(fileNames.get(id)).toMatchObject({ slug: null, source: "reviewed" });
     });
   });
