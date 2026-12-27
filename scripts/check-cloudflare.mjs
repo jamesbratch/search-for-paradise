@@ -173,6 +173,20 @@ check("no password, no answer: pages, API, form, scripts, styles", async () => {
   assert.equal((await post("/api/suggest", IDEAS, { headers: { authorization: "" } })).status, 401);
   assert.deepEqual([sent["12go"], sent.gemini], [0, 0]);
 });
+check("www, workers.dev and plain HTTP go to the site, before any password; the site itself is locked", async () => {
+  const at = (url, init) => mf.dispatchFetch(url, { redirect: "manual", ...init });
+  for (const origin of ["https://www.searchforparadise.com", "http://searchforparadise.com", "https://search-for-paradise.example.workers.dev"]) {
+    const r = await at(`${origin}/trip?${TRIP}`);
+    assert.deepEqual([r.status, r.headers.get("location")], [301, `https://searchforparadise.com/trip?${TRIP}`], origin);
+    assert.equal(r.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.equal(r.headers.get("www-authenticate"), null);
+  }
+  for (const url of EVERY_KIND) {
+    const r = await at(`https://searchforparadise.com${url}`);
+    assert.deepEqual([r.status, r.headers.get("x-robots-tag")], [401, "noindex, nofollow"], url);
+    await r.text();
+  }
+});
 check("every answer keeps search engines out", async () => {
   const html = await (await get("/")).text();
   for (const url of ["/", "/api/places?q=ubud", "/nowhere", html.match(/\/_next\/static\/[\w./-]+\.js/)[0]]) {

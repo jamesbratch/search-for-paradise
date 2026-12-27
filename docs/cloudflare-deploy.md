@@ -1,7 +1,7 @@
 # Deploying the private preview to Cloudflare
 
 Every push to `main` deploys, through Workers Builds. The site is at
-`https://search-for-paradise.<your account>.workers.dev`, behind one password.
+<https://searchforparadise.com>, behind one password.
 
 The Worker is set up in `cloudflare.config.ts`, not a Wrangler file, so the tool is `cf`
 (Cloudflare's CLI, already in `node_modules`). Its login is separate from Wrangler's.
@@ -60,6 +60,16 @@ dashboard edit, even a new secret).
 Optional: `GEMINI_MODEL`, `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200),
 `AI_PROVIDER` (default `gemini`).
 
+## The address
+
+`domains` in `cloudflare.config.ts` lists `searchforparadise.com` and `www.searchforparadise.com`. Each
+deploy makes sure both lead to the Worker: Cloudflare keeps their DNS records and certificates, and
+replaces any other A, AAAA or CNAME record on those two names. Don't edit those records by hand; others
+(email, say) are left alone.
+
+`www`, the old `workers.dev` address and plain HTTP answer with a 301 to the same page on
+`https://searchforparadise.com`, before the password is asked for (`src/lib/site-address.ts`).
+
 ## The password
 
 Any username. Ten wrong passwords from one address lock that address out for 15 minutes, even with
@@ -75,7 +85,7 @@ Every 15 minutes the site looks up one more place's 12Go name by itself (a Cron 
 the deploy; the first run can take up to 15 minutes to start). To see how far it is, open this in the
 browser, with the usual password:
 
-`https://search-for-paradise.<your account>.workers.dev/api/admin/12go-names?view=progress`
+`https://searchforparadise.com/api/admin/12go-names?view=progress`
 
 Each lookup is also one line in the Worker's **Logs**: search for `12go-resolver`.
 
@@ -83,7 +93,7 @@ To review the names and keep them in the repository, from the project folder (`c
 password; `-f` leaves the file alone if anything is wrong):
 
 ```sh
-SITE=https://search-for-paradise.<your account>.workers.dev
+SITE=https://searchforparadise.com
 curl -f -u preview "$SITE/api/admin/12go-names" -o data/12go-names-learned.json
 curl -f -u preview "$SITE/api/admin/12go-names?view=lookups" -o data/12go-lookups.json
 git diff data/          # review

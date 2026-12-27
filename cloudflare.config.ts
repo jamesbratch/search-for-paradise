@@ -43,8 +43,10 @@ export default defineConfig(({ mode }) => ({
     name,
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-24",
-    // https://search-for-paradise.<account>.workers.dev is the only address: no second one
-    // per version or branch.
+    // The site, and www, which the Worker sends to it (src/lib/site-address.ts, not imported
+    // here for the reason at LIMIT_LOGIN). A deploy makes their DNS records and certificates.
+    domains: ["searchforparadise.com", "www.searchforparadise.com"],
+    // Kept only to send older links to the site. No address per version or branch.
     workersDev: true,
     previewUrls: false,
     // Logs in the dashboard, without trip dates and places from the addresses.

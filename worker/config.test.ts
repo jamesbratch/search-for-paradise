@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAX_FAILED_LOGINS } from "../src/lib/preview-lock.ts";
+import { SITE_HOST } from "../src/lib/site-address.ts";
 import config, { KEYS, OPTIONAL_SETTINGS, PASSWORD } from "../cloudflare.config.ts";
 
 const workerFor = (mode: string) =>
@@ -34,7 +35,11 @@ describe("cloudflare.config.ts", () => {
     expect(workerFor("production").triggers).toEqual([{ type: "scheduled", schedule: "*/15 * * * *" }]);
   });
 
-  it("sends every request through the password, at one address only", () => {
+  it("serves the site and www, which it sends to the site", () => {
+    expect(workerFor("production").domains).toEqual([SITE_HOST, `www.${SITE_HOST}`]);
+  });
+
+  it("sends every request through the password, with no address per version", () => {
     const worker = workerFor("production");
     expect(worker.assets).toMatchObject({ runWorkerFirst: true });
     expect(worker).toMatchObject({ workersDev: true, previewUrls: false });
