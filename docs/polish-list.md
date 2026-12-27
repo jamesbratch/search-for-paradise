@@ -13,6 +13,16 @@ Small jobs agreed on. Tick one when it is done.
 - [ ] **Note by the share button** in My trips (`src/components/MyTrips.tsx`): "People with this
   link see your latest changes". A share link shows the trip as last saved.
 
+## Launch checklist
+
+Before the preview password goes.
+
+- [ ] **Gemini paid tier.** Google's terms allow only paid use for apps offered to people in the EEA, UK or
+  Switzerland. Then take the free-tier sentence out of the privacy notice (`src/app/privacy/page.tsx`).
+- [ ] **JOIC registration** (James): register with the Jersey Office of the Information Commissioner.
+- [ ] **Workers Paid**: D1 then keeps backups for 30 days, not 7. Change the privacy notice at the same time.
+- [ ] **If we add Cloudflare Web Analytics**, change the "no analytics" line in the privacy notice.
+
 ## Done
 
 - [x] **Merge duplicate places** (2026-12-26): Pagadian City and Pagadian are now "Pagadian"

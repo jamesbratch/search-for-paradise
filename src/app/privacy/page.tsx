@@ -9,8 +9,8 @@ export const metadata: Metadata = {
   description: "What Search for Paradise knows about you, and what you can do about it",
 };
 
-/** Not settled yet. None may be left when this page goes live. */
-const Check = ({ children }: { children: ReactNode }) => <mark className="bg-amber-200 px-1">[CHECK: {children}]</mark>;
+/** The day this text went live: change it with the text. */
+const UPDATED = "27 December 2026";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-8 space-y-3">
@@ -49,9 +49,7 @@ export default function PrivacyPage() {
         <span aria-hidden="true">‹&nbsp;</span>Home
       </Link>
       <h1 className="text-2xl font-semibold">Privacy</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Last updated: <Check>date it goes live</Check>
-      </p>
+      <p className="mt-1 text-sm text-slate-600">Last updated: {UPDATED}</p>
       <p className="mt-4">
         You can plan a trip without an account. If you sign in, we keep your email address and the trips you save. We don’t
         sell your data, show adverts or use analytics.
@@ -60,7 +58,7 @@ export default function PrivacyPage() {
       <Section title="Who we are">
         <p>
           Search for Paradise is run by James Bratch in Jersey, Channel Islands, who is responsible for your data (the “controller”).
-          Contact: <Mail to={CONTACT_EMAIL} />. <Check>add a postal address?</Check>
+          Contact: <Mail to={CONTACT_EMAIL} />.
         </p>
       </Section>
 
@@ -105,9 +103,6 @@ export default function PrivacyPage() {
             ["To show maps and hotel pictures (legitimate interests)", "your browser loads them from the companies below."],
           ]}
         />
-        <p>
-          <Check>a data protection adviser should confirm these legal bases</Check>
-        </p>
         <p>We don’t make automated decisions that have legal or similarly serious effects on you.</p>
       </Section>
 
@@ -119,11 +114,7 @@ export default function PrivacyPage() {
             ["Resend", "sends the sign-in email, so it gets your email address and the link."],
             [
               "Google Gemini",
-              <>
-                gets what you type when you describe a trip, or the options you choose, to suggest places. Not your email address,
-                account or IP address. Please don’t type anything private there.{" "}
-                <Check>on Gemini’s free tier Google may use this text to improve its products, and people may read it; on the paid tier it doesn’t</Check>
-              </>,
+              "gets what you type when you describe a trip, or the options you choose, to suggest places. Not your email address, account or IP address. Please don’t type anything private there: we use Gemini’s free tier, where Google may use this text to improve its products, and people may read it.",
             ],
             ["openrouteservice", "gets the positions of places on a route, to work out drive times. Nothing about you."],
           ]}
@@ -147,9 +138,8 @@ export default function PrivacyPage() {
       <Section title="Data that goes abroad">
         <p>
           Our database is in the EU, but some of these companies are in, or use, other countries, including the United States.
-          Resend keeps its records there. Where a country’s law doesn’t protect data as Jersey’s does, we rely on the standard
-          data protection clauses in our contracts with Cloudflare, Google and Resend.{" "}
-          <Check>confirm each contract has them, with the addition Jersey needs</Check> Ask us for a copy.
+          Resend keeps its records there. Where a country’s law doesn’t protect data as Jersey’s does, we rely on the
+          safeguards in these companies’ data processing terms, such as standard contractual clauses. Ask us for details.
         </p>
       </Section>
 
