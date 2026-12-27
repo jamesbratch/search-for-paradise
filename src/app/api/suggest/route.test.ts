@@ -2,10 +2,10 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The AI is always mocked here.
-const suggestRoutes = vi.fn();
+const askForJson = vi.fn();
 vi.mock("@/lib/ai", async (original) => ({
   ...(await original<typeof import("@/lib/ai")>()),
-  getAiProvider: () => ({ label: "Test AI", suggestRoutes }),
+  getAiProvider: () => ({ label: "Test AI", askForJson }),
 }));
 
 const BODY = {
@@ -41,14 +41,14 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: new Date("2027-01-10T10:00:00Z") });
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  suggestRoutes.mockResolvedValue(GOOD);
+  askForJson.mockResolvedValue(GOOD);
   vi.resetModules();
   ({ POST } = await import("./route"));
   // The same copy as the route's, after the reset.
   ({ AiError } = await import("@/lib/ai"));
 });
 afterEach(() => {
-  suggestRoutes.mockReset();
+  askForJson.mockReset();
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -78,11 +78,11 @@ describe("POST /api/suggest", () => {
     ["personal details", { ...BODY, adults: 2 }],
   ])("rejects %s", async (_, body) => {
     expect((await post(body)).status).toBe(400);
-    expect(suggestRoutes).not.toHaveBeenCalled();
+    expect(askForJson).not.toHaveBeenCalled();
   });
 
   it("says busy, with Retry-After, on Gemini's 429", async () => {
-    suggestRoutes.mockRejectedValue(new AiError("busy", "429"));
+    askForJson.mockRejectedValue(new AiError("busy", "429"));
     const { status, json, response } = await post(BODY);
     expect([status, json.error, response.headers.get("Retry-After")]).toEqual([429, "busy", "60"]);
   });
@@ -101,17 +101,17 @@ describe("POST /api/suggest", () => {
   });
 
   it("reports a friendly error when no option survives", async () => {
-    suggestRoutes.mockResolvedValue({ options: [] });
+    askForJson.mockResolvedValue({ options: [] });
     expect(await post(BODY)).toMatchObject({ status: 502, json: { error: "no-options" } });
   });
 
   it("reports other failures", async () => {
-    suggestRoutes.mockRejectedValue(new AiError("failed", "500"));
+    askForJson.mockRejectedValue(new AiError("failed", "500"));
     expect(await post(BODY)).toMatchObject({ status: 503, json: { error: "failed" } });
   });
 
   it("tells a lasting failure (a rejected key) from one worth trying again", async () => {
-    suggestRoutes.mockRejectedValue(new AiError("rejected", "403"));
+    askForJson.mockRejectedValue(new AiError("rejected", "403"));
     expect(await post(BODY)).toMatchObject({ status: 501, json: { error: "unavailable" } });
   });
 

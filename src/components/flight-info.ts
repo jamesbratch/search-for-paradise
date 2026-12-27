@@ -45,7 +45,8 @@ function read(body: unknown): FlightPreview {
   const stopsPrice = number(withStops?.priceUsd);
   const transfers = withStops?.transfers;
   const total = withStops?.totalMinutes as Record<string, unknown> | null | undefined;
-  const [shortest, longest] = [number(total?.shortest), number(total?.longest)];
+  const [shortest, longest, cheapest] = [number(total?.shortest), number(total?.longest), number(total?.cheapest)];
+  const otherTransfers = number(withStops?.otherTransfers);
   const via =
     Array.isArray(withStops?.via) && withStops.via.length > 0 && withStops.via.every((v) => typeof v === "string")
       ? (withStops.via as string[])
@@ -58,7 +59,14 @@ function read(body: unknown): FlightPreview {
     direct: directPrice ? { priceUsd: directPrice, durationMinutes: number(direct?.durationMinutes) } : null,
     withStops:
       stopsPrice && typeof transfers === "number" && Number.isInteger(transfers) && transfers > 0
-        ? { priceUsd: stopsPrice, transfers, via, totalMinutes: shortest && longest ? { shortest, longest } : null }
+        ? {
+            priceUsd: stopsPrice,
+            tickets: number(withStops?.tickets) ?? 0,
+            transfers,
+            ...(otherTransfers && { otherTransfers }),
+            via,
+            totalMinutes: shortest && longest ? { shortest, longest, ...(cheapest && { cheapest }) } : null,
+          }
         : null,
     liveUrl,
   };

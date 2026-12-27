@@ -3,8 +3,6 @@
 
 export const KLOOK_AID = "111906";
 export const KLOOK_REL = "sponsored noopener noreferrer";
-export const KLOOK_DISCLOSURE =
-  "Affiliate link: we may earn a commission at no extra cost to you.";
 
 /**
  * A place's Klook destination, from data/klook-destinations.json. Ids come from

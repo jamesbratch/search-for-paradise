@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { AREAS, areaId, assignHotels, buildPlaces, median, wholeWords } from "./build-places.mjs";
+import { AREAS, areaId, assignHotels, buildPlaces, median, pinOf, wholeWords } from "./build-places.mjs";
 
 // The fixture (made-up hotels) starts with a byte-order mark, as Agoda's file does,
 // and has a quoted overview containing a comma, a newline and quotes.
@@ -53,6 +53,15 @@ describe("build-places", async () => {
       },
     );
     expect(result.report.find((r) => r.name === "Canggu")?.matches).toBe(0);
+  });
+
+  it("pins a place with scattered hotels on its main village, others on the median", () => {
+    const bromo = [-7.9217, -7.9218, -7.9216].map((lat) => ({ lat, lng: 112.9655 }));
+    const elsewhere = [1, 2, 3, 4].map((n) => ({ lat: -7.9, lng: 113 + n / 50 }));
+    expect(pinOf(716194, [...bromo, ...elsewhere])).toEqual({ lat: -7.9217, lng: 112.9655 });
+    expect(pinOf(1, [...bromo, ...elsewhere])).toEqual({ lat: -7.9, lng: 113.02 });
+    // Nothing there any more: the median, never an empty pin.
+    expect(pinOf(716194, elsewhere)).toEqual({ lat: -7.9, lng: 113.05 });
   });
 
   it("matches area terms as whole words only", () => {

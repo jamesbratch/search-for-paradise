@@ -2,6 +2,7 @@
 
 import { env } from "cloudflare:workers";
 import type { Database } from "../src/lib/accounts/database";
+import { sendSignInEmail } from "../src/lib/accounts/email";
 import { type Accounts, createAccounts } from "../src/lib/accounts/service";
 import type { LimitedRoute, Platform } from "../src/lib/platform/types";
 import type { LegTimetable } from "../src/lib/timetable/twelve-go";
@@ -26,17 +27,23 @@ const failed = (name: SharedStateName, error: unknown) =>
   console.error(`[shared-state] ${name}: ${error instanceof Error ? error.name : "error"}`);
 
 /**
- * A local trial (docs/accounts.md): a deployed Worker has none of these, so accounts are
- * off there. Links go to the console, as there is no email provider yet.
+ * Off without the database, the secret or a way to send links (docs/accounts.md).
+ * MAGIC_LINKS_TO_CONSOLE=1 is for local runs, and wins: they then never send an email.
  */
 function accountsFrom(settings: Record<string, unknown>): Accounts | null {
   const { DB, BETTER_AUTH_SECRET: secret, GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = settings;
-  if (!DB || typeof secret !== "string" || !secret || settings.MAGIC_LINKS_TO_CONSOLE !== "1") return null;
+  const { RESEND_API_KEY: resendKey } = settings;
+  const toConsole = settings.MAGIC_LINKS_TO_CONSOLE === "1";
+  if (!DB || typeof secret !== "string" || !secret) return null;
+  if (!toConsole && (typeof resendKey !== "string" || !resendKey)) return null;
   return createAccounts({
     db: DB as Database,
     secret,
     google: typeof clientId === "string" && typeof clientSecret === "string" && clientId && clientSecret ? { clientId, clientSecret } : null,
-    deliver: async (_email, url) => console.log(`[accounts] sign-in link (trial, no email sent): ${url}`),
+    deliver: async (email, url) => {
+      if (toConsole) console.log(`[accounts] sign-in link (local, no email sent): ${url}`);
+      else await sendSignInEmail(resendKey as string, email, url);
+    },
     allowAddress: (key) => shared("login").linkAllowed(key),
   });
 }
@@ -84,6 +91,24 @@ export const platform: Platform = {
   async suggest(request, visitor) {
     try {
       return await shared("suggest").suggest(request, visitor);
+    } catch (error) {
+      failed("suggest", error);
+      return { ok: false, error: "failed" };
+    }
+  },
+
+  async understand(text, visitor) {
+    try {
+      return await shared("suggest").understand(text, visitor);
+    } catch (error) {
+      failed("suggest", error);
+      return { ok: false, error: "failed" };
+    }
+  },
+
+  async ideas(request, visitor) {
+    try {
+      return await shared("suggest").ideas(request, visitor);
     } catch (error) {
       failed("suggest", error);
       return { ok: false, error: "failed" };

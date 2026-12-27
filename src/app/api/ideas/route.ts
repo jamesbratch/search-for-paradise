@@ -1,0 +1,27 @@
+import type { NextRequest } from "next/server";
+import { isKnownPlace } from "@/lib/place-index";
+import { platform } from "@/lib/platform";
+import { describeRequestSchema, ideasRequestSchema } from "@/lib/suggest/describe";
+import { errorResponse } from "@/lib/suggest/errors";
+import { visitorOf } from "@/lib/visitor";
+
+/**
+ * POST /api/ideas. With { text }, a trip described in words: what we understood of it.
+ * With that, as ids and choices: 4 to 6 places from our list. One limit covers both, with
+ * /api/suggest's.
+ */
+export async function POST(request: NextRequest) {
+  const body: unknown = await request.json().catch(() => null);
+  const words = describeRequestSchema.safeParse(body);
+  const wanted = ideasRequestSchema.safeParse(body);
+  if (!words.success && !(wanted.success && wanted.data.anchorIds.every(isKnownPlace))) {
+    return Response.json({ error: "invalid" }, { status: 400 });
+  }
+
+  const visitor = visitorOf(request);
+  if (!(await platform.allow("suggest", visitor))) return errorResponse("busy");
+  const result = words.success ? await platform.understand(words.data.text, visitor) : await platform.ideas(wanted.data!, visitor);
+  if (!result.ok) return errorResponse(result.error);
+  const { generatedBy } = result;
+  return Response.json("ideas" in result ? { generatedBy, ideas: result.ideas } : { generatedBy, understood: result.understood });
+}

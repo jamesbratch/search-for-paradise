@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { SiteFooter } from "@/components/PrivacyLink";
 import { safeNext } from "@/lib/accounts/paths";
 import { platform } from "@/lib/platform";
 
@@ -20,7 +21,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/sign-in/
   const { token, next } = await searchParams;
   if (typeof token !== "string") redirect("/sign-in");
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-4 pt-8">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-8">
       <h1 className="text-2xl font-semibold">Sign in</h1>
       <form method="post" action="/api/account/confirm">
         <input type="hidden" name="token" value={token} />
@@ -30,6 +31,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/sign-in/
           Sign in
         </button>
       </form>
+      <SiteFooter />
     </main>
   );
 }

@@ -26,12 +26,12 @@ const GOOD = {
   ],
 };
 
-let suggestRoutes: ReturnType<typeof vi.fn<AiProvider["suggestRoutes"]>>;
-const service = (dailyCap = 200, provider: AiProvider | null = { label: "Test AI", suggestRoutes }) =>
+let askForJson: ReturnType<typeof vi.fn<AiProvider["askForJson"]>>;
+const service = (dailyCap = 200, provider: AiProvider | null = { label: "Test AI", askForJson }) =>
   createSuggestionService({ getProvider: () => provider, entries: placeEntries, dailyCap });
 
 beforeEach(() => {
-  suggestRoutes = vi.fn<AiProvider["suggestRoutes"]>().mockResolvedValue(GOOD);
+  askForJson = vi.fn<AiProvider["askForJson"]>().mockResolvedValue(GOOD);
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -48,7 +48,7 @@ describe("suggestion service", () => {
   });
 
   it("shows a region the model named (Palawan) as its picker, not as a stop", async () => {
-    suggestRoutes.mockResolvedValue({
+    askForJson.mockResolvedValue({
       options: [
         {
           title: "Islands",
@@ -72,7 +72,7 @@ describe("suggestion service", () => {
 
   it("sends only the country, month, nights, interests and pace", async () => {
     await service()(REQUEST, "ip");
-    const { prompt, instructions, responseSchema } = suggestRoutes.mock.calls[0][0];
+    const { prompt, instructions, responseSchema } = askForJson.mock.calls[0][0];
     const sent = JSON.parse(prompt);
     expect(Object.keys(sent)).toEqual(["country", "month", "nights", "interests", "pace", "candidates"]);
     expect(sent).toMatchObject({
@@ -88,8 +88,8 @@ describe("suggestion service", () => {
   it("asks a relaxed pace for 2 to 3 stops, and never more stops than nights", async () => {
     await service()({ ...REQUEST, pace: "relaxed" }, "ip");
     await service()({ ...REQUEST, pace: "packed", endDate: "2027-11-06" }, "ip");
-    expect(suggestRoutes.mock.calls[0][0].instructions).toContain("2 to 3 stops");
-    expect(suggestRoutes.mock.calls[1][0].instructions).toContain("3 to 3 stops");
+    expect(askForJson.mock.calls[0][0].instructions).toContain("2 to 3 stops");
+    expect(askForJson.mock.calls[1][0].instructions).toContain("3 to 3 stops");
   });
 
   it("caches the same request for 24 hours, for any dates in the same month", async () => {
@@ -97,23 +97,23 @@ describe("suggestion service", () => {
     const now = Date.parse("2027-01-01T00:00:00Z");
     await suggest(REQUEST, "ip", now);
     await suggest({ ...REQUEST, startDate: "2027-11-05", endDate: "2027-11-26", interests: ["diving", "beaches"] }, "ip", now);
-    expect(suggestRoutes).toHaveBeenCalledTimes(1);
+    expect(askForJson).toHaveBeenCalledTimes(1);
 
     await suggest({ ...REQUEST, pace: "packed" }, "ip", now);
-    expect(suggestRoutes).toHaveBeenCalledTimes(2);
+    expect(askForJson).toHaveBeenCalledTimes(2);
 
     await suggest(REQUEST, "ip2", now + 24 * 3600_000 + 1);
-    expect(suggestRoutes).toHaveBeenCalledTimes(3);
+    expect(askForJson).toHaveBeenCalledTimes(3);
   });
 
   it("makes one AI call for the same request at the same time", async () => {
     const suggest = service();
     await Promise.all([suggest(REQUEST, "a"), suggest(REQUEST, "b")]);
-    expect(suggestRoutes).toHaveBeenCalledTimes(1);
+    expect(askForJson).toHaveBeenCalledTimes(1);
   });
 
   it("does not cache failures", async () => {
-    suggestRoutes.mockRejectedValueOnce(new AiError("failed", "500"));
+    askForJson.mockRejectedValueOnce(new AiError("failed", "500"));
     const suggest = service();
     expect(await suggest(REQUEST, "ip")).toEqual({ ok: false, error: "failed" });
     expect((await suggest(REQUEST, "ip")).ok).toBe(true);
@@ -137,27 +137,27 @@ describe("suggestion service", () => {
     expect(await suggest({ ...REQUEST, pace: "relaxed" }, "c", now)).toEqual({ ok: false, error: "busy" });
     // Cached answers cost nothing, so they are still given.
     expect((await suggest(REQUEST, "d", now)).ok).toBe(true);
-    expect(suggestRoutes).toHaveBeenCalledTimes(2);
+    expect(askForJson).toHaveBeenCalledTimes(2);
   });
 
   it("reports the AI's rate limit as busy", async () => {
-    suggestRoutes.mockRejectedValueOnce(new AiError("busy", "429"));
+    askForJson.mockRejectedValueOnce(new AiError("busy", "429"));
     expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "busy" });
   });
 
   it("reports no options when nothing survives checking", async () => {
-    suggestRoutes.mockResolvedValueOnce({ options: [{ title: "x", stops: [{ placeId: "atlantis", nights: 21 }] }] });
+    askForJson.mockResolvedValueOnce({ options: [{ title: "x", stops: [{ placeId: "atlantis", nights: 21 }] }] });
     expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "no-options" });
   });
 
   it("does not call the AI where there are too few places", async () => {
     expect(await service()({ ...REQUEST, countryCode: "SG" }, "ip")).toEqual({ ok: false, error: "too-few-places" });
-    expect(suggestRoutes).not.toHaveBeenCalled();
+    expect(askForJson).not.toHaveBeenCalled();
   });
 
   it("is unavailable without a configured provider, or when the AI rejects our key", async () => {
     expect(await service(200, null)(REQUEST, "ip")).toEqual({ ok: false, error: "unavailable" });
-    suggestRoutes.mockRejectedValue(new AiError("rejected", "403"));
+    askForJson.mockRejectedValue(new AiError("rejected", "403"));
     expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "unavailable" });
   });
 
@@ -173,21 +173,21 @@ describe("suggestion service", () => {
     it("asks the AI again, past the cache, sending the routes already shown", async () => {
       const suggest = service();
       await suggest(REQUEST, "ip");
-      suggestRoutes.mockResolvedValue(NEW);
+      askForJson.mockResolvedValue(NEW);
       const result = await suggest(REFRESH, "ip");
-      expect(suggestRoutes).toHaveBeenCalledTimes(2);
-      expect(JSON.parse(suggestRoutes.mock.calls[1][0].prompt).avoidRoutes).toEqual(SHOWN);
+      expect(askForJson).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(askForJson.mock.calls[1][0].prompt).avoidRoutes).toEqual(SHOWN);
       expect(result.ok && result.options.map((o) => o.title)).toEqual(["Slow and easy"]);
       // The first answer is still cached for everyone else.
       await suggest(REQUEST, "other");
-      expect(suggestRoutes).toHaveBeenCalledTimes(2);
+      expect(askForJson).toHaveBeenCalledTimes(2);
     });
 
     it("drops a repeat of a route already shown, and sends only known place ids", async () => {
       const suggest = service();
-      suggestRoutes.mockResolvedValue({ options: [GOOD.options[0], NEW.options[0]] });
+      askForJson.mockResolvedValue({ options: [GOOD.options[0], NEW.options[0]] });
       const result = await suggest({ ...REFRESH, avoid: [[...SHOWN[0], "not-a-place"], ["also-unknown"]] }, "ip");
-      expect(JSON.parse(suggestRoutes.mock.calls[0][0].prompt).avoidRoutes).toEqual(SHOWN);
+      expect(JSON.parse(askForJson.mock.calls[0][0].prompt).avoidRoutes).toEqual(SHOWN);
       expect(result.ok && result.options.map((o) => o.title)).toEqual(["Slow and easy"]);
     });
 
@@ -196,7 +196,7 @@ describe("suggestion service", () => {
       const suggest = service();
       for (let i = 0; i < 30; i++) await suggest({ ...REFRESH, refresh: 1 }, "ip", now);
       expect(await suggest(REFRESH, "ip", now)).toEqual({ ok: false, error: "busy" });
-      expect(suggestRoutes).toHaveBeenCalledTimes(30);
+      expect(askForJson).toHaveBeenCalledTimes(30);
 
       const capped = service(1);
       expect((await capped(REQUEST, "a", now)).ok).toBe(true);

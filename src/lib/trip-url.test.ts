@@ -148,6 +148,13 @@ describe("older links", () => {
     ]);
   });
 
+  it("open a town once listed twice as the one that is left", () => {
+    const ids = (stops: string) => parse(`${DATES}&stops=${stops}`)?.stops.map((s) => [s.destinationId, s.nights]);
+    expect(ids("agoda-512911:7,phuket:14")).toEqual([["agoda-512930", 7], ["phuket", 14]]);
+    expect(ids("agoda-716262:7,phuket:14")).toEqual([["agoda-212144", 7], ["phuket", 14]]);
+    expect(ids("agoda-212144:7,phuket:8,agoda-716262:6")).toEqual([["agoda-212144", 13], ["phuket", 8]]);
+  });
+
   it("still reject any other place named twice", () => {
     expect(parse(`${DATES}&stops=phuket:5,koh-lanta:6,phuket:10`)).toBeNull();
   });

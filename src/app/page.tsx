@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { PlacePicker } from "@/components/PlacePicker";
-import { getPlace, isKnownPlace, placeEntries } from "@/lib/place-index";
+import { SiteFooter } from "@/components/PrivacyLink";
+import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
 import { suggestPlaces } from "@/lib/suggest-places";
 import { keptParams, parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
@@ -26,6 +27,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
         <Picker searchParams={searchParams} />
       </Suspense>
+      <SiteFooter />
     </main>
   );
 }
@@ -60,6 +62,7 @@ async function Picker({ searchParams }: { searchParams: SearchParams }) {
       trip={trip}
       kept={trip ? keptParams(params).text : ""}
       tripPlaces={tripPlaces}
+      splits={splitsFor(tripPlaces.map((p) => p.id))}
       initialSuggestions={suggestPlaces(placeEntries, tripPlaces)}
       popular={suggestPlaces(placeEntries, [])}
     />

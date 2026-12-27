@@ -53,7 +53,8 @@ async function readCityHotels(agodaCityId: number): Promise<Hotel[]> {
 }
 
 export async function getHotels(place: Place): Promise<Hotel[]> {
-  // Mactan also has the hotels Agoda files under its own small "Lapu-Lapu City".
+  // Mactan also has the hotels Agoda files under its own small "Lapu-Lapu City", and a
+  // town Agoda lists twice has both lists'.
   const cityIds = [agodaCityIdOf(place), ...extraAgodaCityIdsOf(place.id)];
   const cityHotels = (await Promise.all(cityIds.map(readCityHotels))).flat();
   // A retired area (the Gili Islands, from older links) keeps all of its hotels.

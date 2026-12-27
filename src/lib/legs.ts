@@ -86,6 +86,21 @@ export const shortAirportName = (name: string) =>
 export const flightAirportsText = (from: Airport, to: Airport) =>
   `Nearest airports: ${shortAirportName(from.name)} (${from.iata}) and ${shortAirportName(to.name)} (${to.iata})`;
 
+/** For a pair of airports that recent searches found non-stop tickets between. Never a time or a price. */
+export function directFlightText(from: { iata: string; name: string }, to: { iata: string; name: string; onward?: "road" | "sea" }): string {
+  const then = to.onward && (to.onward === "road" ? ", then a long road trip" : ", then on by boat");
+  return `Direct flights found: ${shortAirportName(from.name)} (${from.iata}) to ${shortAirportName(to.name)} (${to.iata})${then ?? ""}`;
+}
+
+/** One line on how to get there, from the same facts as the leg card, for a place not yet in the trip. */
+export function legHint(leg: Leg): string {
+  if (isFlightLeg(leg)) return LEG_GUIDE_TEXT.flight;
+  if (leg.guide === "local") return LEG_GUIDE_TEXT.local;
+  if (leg.byLand) return BY_LAND_TEXT;
+  // The same airport at both ends is no flight.
+  return leg.guide === "flight" ? LEG_GUIDE_TEXT.long : LEG_GUIDE_TEXT[leg.guide];
+}
+
 export type TwelveGoLink = { href: string; label: string };
 
 /** Adds the travel date to a 12Go link unless it has passed (or `today` is unknown: keep it). */

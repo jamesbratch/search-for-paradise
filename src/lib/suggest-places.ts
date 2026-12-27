@@ -5,7 +5,7 @@ import travellerPlaces from "../data/traveller-places.json";
 import { distanceKm } from "./geo";
 import type { SearchEntry } from "./place-search";
 import { isPickerOnly, REGIONS } from "./regions";
-import type { Place } from "./types";
+import type { CountryCode, Place } from "./types";
 
 /** Where travellers stay: the full guides, every area and the popular places (Task 7's list). */
 export const TRAVELLER_PLACE_IDS: ReadonlySet<string> = new Set([
@@ -34,8 +34,34 @@ function coveredRegions(chosenIds: Set<string>): Set<string> {
   );
 }
 
-type Candidate = { place: Place; km: number; hotelCount: number; traveller: boolean };
+/** `km`: to the nearest of the chosen places, in a straight line. */
+type Candidate = { place: Place; km: number; nearest: Place; hotelCount: number; traveller: boolean };
 const byDistance = (a: Candidate, b: Candidate) => a.km - b.km || b.hotelCount - a.hotelCount;
+
+/**
+ * Every place we would offer beside the chosen ones, with its distance to the nearest of
+ * them in the same country; with `countryCode`, every one in that country instead,
+ * wherever the chosen ones are.
+ */
+export function nearestPlaces(
+  entries: SearchEntry[],
+  chosen: Place[],
+  { travellerIds = TRAVELLER_PLACE_IDS, countryCode }: { travellerIds?: ReadonlySet<string>; countryCode?: CountryCode } = {},
+): Candidate[] {
+  const chosenIds = new Set(chosen.map((p) => p.id));
+  const covered = coveredRegions(chosenIds);
+  return entries.flatMap(({ place, hotelCount }) => {
+    if (chosenIds.has(place.id) || isPickerOnly(place.id) || covered.has(place.id)) return [];
+    const traveller = travellerIds.has(place.id);
+    if (!traveller && hotelCount < MIN_HOTELS_OTHER) return [];
+    if (countryCode && place.countryCode !== countryCode) return [];
+    const [closest] = chosen
+      .filter((c) => countryCode || c.countryCode === place.countryCode)
+      .map((c) => ({ nearest: c, km: Math.round(distanceKm(c, place)) }))
+      .sort((a, b) => a.km - b.km);
+    return closest ? [{ place, ...closest, hotelCount, traveller }] : [];
+  });
+}
 
 /**
  * Up to 6 places near the chosen ones, in the same country as the chosen place they
@@ -51,17 +77,7 @@ export function nearbyPlaces(
   chosen: Place[],
   travellerIds: ReadonlySet<string> = TRAVELLER_PLACE_IDS,
 ): Suggestion[] {
-  const chosenIds = new Set(chosen.map((p) => p.id));
-  const covered = coveredRegions(chosenIds);
-  const candidates: Candidate[] = entries.flatMap(({ place, hotelCount }) => {
-    if (chosenIds.has(place.id) || isPickerOnly(place.id) || covered.has(place.id)) return [];
-    const traveller = travellerIds.has(place.id);
-    if (!traveller && hotelCount < MIN_HOTELS_OTHER) return [];
-    const sameCountry = chosen.filter((c) => c.countryCode === place.countryCode);
-    if (sameCountry.length === 0) return [];
-    const km = Math.round(Math.min(...sameCountry.map((c) => distanceKm(c, place))));
-    return [{ place, km, hotelCount, traveller }];
-  });
+  const candidates = nearestPlaces(entries, chosen, { travellerIds });
 
   const near = (c: Candidate) => c.km <= NEARBY_KM;
   const tiers = [

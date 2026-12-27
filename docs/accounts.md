@@ -1,9 +1,9 @@
-# Accounts and saved trips (local trial)
+# Accounts and saved trips
 
-On the `accounts-trial` branch only. Nothing is deployed: there is no production database, no
-secret on the Worker and no email provider.
+Sign in with Google or an emailed link; no passwords. The privacy notice is `src/app/privacy/page.tsx`:
+change it in the same commit as anything here that changes what is kept or who gets it.
 
-## Try it
+## Try it locally
 
 ```bash
 npm run accounts:setup      # once: a random secret and the local database's tables
@@ -11,11 +11,21 @@ npm run dev:cloudflare      # http://localhost:3001; sign-in links appear in thi
 ```
 
 `npm run dev` has no D1 database, so accounts are off there: no buttons, and 404 on their pages.
+Local runs use a database on this computer and never send an email.
 
-**Google (optional):** make an OAuth client (type "Web application") in the Google Cloud console,
-with the redirect address `http://localhost:3001/api/auth/callback/google`. Put its
-`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.development.local`. Without them there is
-no Google button.
+## Live
+
+| Part | Where |
+| --- | --- |
+| Database | D1 `search-for-paradise-accounts`, made with jurisdiction `eu`, which can't be changed. `DATABASE` in `cloudflare.config.ts` |
+| Tables | A deploy doesn't make them. Before deploying a new file in `migrations/`: `npx cf d1 migrations apply e9c62ddc-dc32-4741-a16b-b193da0d0637` |
+| Backups | D1 Time Travel: 7 days on the Workers Free plan. **30 days on Workers Paid**: change the privacy notice first |
+| Email | Resend, from `signin@searchforparadise.com`, replies to `hello@`. `src/lib/accounts/email.ts` |
+| Google | Redirect address `https://searchforparadise.com/api/auth/callback/google`; scopes `openid email` |
+
+Secrets on the Worker: `BETTER_AUTH_SECRET` (a new one signs everybody out), `RESEND_API_KEY`,
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without either of the first two, accounts are off;
+without the Google pair there is no Google button. Never set `MAGIC_LINKS_TO_CONSOLE` there.
 
 ## What is kept
 
@@ -32,9 +42,7 @@ The cron run deletes sessions and links past their time.
 
 ## How it works
 
-- `src/lib/accounts/` holds everything; `platform.accounts` is null wherever accounts are off,
-  which includes any Worker without the D1 binding, `BETTER_AUTH_SECRET` and
-  `MAGIC_LINKS_TO_CONSOLE=1`. `cloudflare.config.ts` declares the database for local runs only.
+- `src/lib/accounts/` holds everything; `platform.accounts` is null wherever accounts are off.
 - Better Auth does the sign-in. Of its own addresses only Google's callback is open; the rest is
   reached through `src/app/api/account/`.
 - A link opens a page with a button, as mail scanners open links too. The button uses it up.
@@ -52,8 +60,3 @@ The cron run deletes sessions and links past their time.
 
 `src/lib/accounts/accounts.test.ts` runs every flow on a local D1 with Google mocked.
 `npm run check:cloudflare -- --accounts` does the same on the built Worker, and measures CPU.
-
-## Before it could go live
-
-A production D1 and its migration, an email provider in place of the console, the secrets on the
-Worker, a fixed site address for links, a privacy notice, and CPU within the plan's limit.

@@ -4,9 +4,10 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatNights } from "@/lib/format";
-import { buildStops, checkTripDates, MAX_TRIP_NIGHTS } from "@/lib/trip-logic";
+import { buildStops, checkTripDates, MAX_TRIP_NIGHTS, replaceStop } from "@/lib/trip-logic";
 import { CURRENCIES } from "@/lib/schemas";
 import { suggestPath } from "@/lib/suggest/links";
+import type { RegionPicker } from "@/lib/place-index";
 import type { Suggestions } from "@/lib/suggest-places";
 import {
   DEFAULT_ADULTS,
@@ -18,6 +19,7 @@ import { useToday } from "@/lib/use-today";
 import { ChosenPlaces } from "./ChosenPlaces";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
 import { PlaceSearch } from "./PlaceSearch";
+import { TripIdeas } from "./TripIdeas";
 
 const DATE_ERRORS = {
   "invalid-date": "Choose your arrive and leave dates.",
@@ -30,6 +32,7 @@ export function PlacePicker({
   trip,
   kept = "",
   tripPlaces,
+  splits = {},
   initialSuggestions,
   popular,
 }: {
@@ -37,6 +40,8 @@ export function PlacePicker({
   /** keptParams' text: a saved trip stays that trip after "Edit". */
   kept?: string;
   tripPlaces: Place[];
+  /** Those that are regions since split up, with the towns to choose from. */
+  splits?: Record<string, RegionPicker>;
   /** The chips for tripPlaces, worked out on the server. */
   initialSuggestions: Suggestions;
   /** The chips for an empty list. */
@@ -47,8 +52,12 @@ export function PlacePicker({
   const [arrive, setArrive] = useState(trip?.startDate ?? "");
   const [leave, setLeave] = useState(trip?.endDate ?? "");
   const [chosen, setChosen] = useState(tripPlaces);
+  /** The trip's stops, for their nights: a town chosen for a split region takes its nights. */
+  const [previous, setPrevious] = useState(trip?.stops ?? []);
   const [adults, setAdults] = useState(trip?.adults ?? DEFAULT_ADULTS);
   const [currency, setCurrency] = useState(trip?.currency ?? DEFAULT_CURRENCY);
+  /** The trip described in words whose ideas are shown. Never put in the URL. */
+  const [ideasFor, setIdeasFor] = useState<string | null>(null);
   const chosenIds = chosen.map((p) => p.id);
   const suggestions = useSuggestions(
     chosenIds,
@@ -59,7 +68,7 @@ export function PlacePicker({
 
   const range = checkTripDates(arrive, leave, today ?? "");
   const built = range.ok
-    ? buildStops(trip?.stops ?? [], chosenIds, range.nights)
+    ? buildStops(previous, chosenIds, range.nights)
     : null;
 
   let problem: string | null = null;
@@ -71,6 +80,15 @@ export function PlacePicker({
   function addPlace(place: Place) {
     setChosen((places) =>
       places.some((p) => p.id === place.id) ? places : [...places, place],
+    );
+  }
+
+  function replacePlace(id: string, town: Place) {
+    setPrevious((stops) => replaceStop(stops, id, town.id));
+    setChosen((places) =>
+      places.some((p) => p.id === town.id)
+        ? places.filter((p) => p.id !== id)
+        : places.map((p) => (p.id === id ? town : p)),
     );
   }
 
@@ -104,7 +122,12 @@ export function PlacePicker({
             }),
           )
         }
+        ideasFor={ideasFor}
+        onDescribe={setIdeasFor}
       />
+      {ideasFor !== null && (
+        <TripIdeas key={ideasFor} text={ideasFor} chosenIds={chosenIds} onAdd={addPlace} onClose={() => setIdeasFor(null)} />
+      )}
 
       <div className="mt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -116,6 +139,8 @@ export function PlacePicker({
         </div>
         <ChosenPlaces
           places={chosen}
+          splits={splits}
+          onReplace={replacePlace}
           onRemove={(id) =>
             setChosen((places) => places.filter((p) => p.id !== id))
           }

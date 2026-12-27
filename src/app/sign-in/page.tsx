@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PrivacyLink } from "@/components/PrivacyLink";
 import { SignInForm } from "@/components/SignInForm";
 import { LINK_MINUTES } from "@/lib/accounts/limits";
 import { safeNext } from "@/lib/accounts/paths";
@@ -16,7 +17,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   return (
     <main className="mx-auto min-h-dvh max-w-md px-4 pt-8">
       <h1 className="text-2xl font-semibold">Sign in</h1>
-      <p className="mt-1 text-sm text-slate-600">To save trips and share them. We keep your email address and your trips, not your name or picture.</p>
+      <p className="mt-1 text-sm text-slate-600">To save trips and share them. We keep your email address and your trips, not your name or picture. <PrivacyLink /></p>
       {error && (
         <p role="alert" className="mt-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
           {error === "INVALID_TOKEN"

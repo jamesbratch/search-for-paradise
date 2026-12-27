@@ -25,5 +25,5 @@ export function getAiProvider(env: Env = process.env): AiProvider | null {
   return provider;
 }
 
-export type { AiProvider } from "./types";
+export type { AiProvider, AiRequest } from "./types";
 export { AiError } from "./types";

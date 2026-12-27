@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAX_FAILED_LOGINS } from "../src/lib/preview-lock.ts";
-import config, { KEYS, OPTIONAL_SETTINGS, PASSWORD } from "../cloudflare.config.ts";
+import { SITE_HOST } from "../src/lib/site-address.ts";
+import config, { DATABASE, KEYS, LOCAL_DATABASE, OPTIONAL_SETTINGS, PASSWORD } from "../cloudflare.config.ts";
 
 const workerFor = (mode: string) =>
   (config({ isPreview: false, mode }) as { worker: { env: Record<string, { type: string }> } & Record<string, unknown> }).worker;
@@ -26,9 +27,9 @@ describe("cloudflare.config.ts", () => {
     expect(values.filter((type) => type === "secret" || type === "text")).toEqual([]);
   });
 
-  it("has the accounts database in local runs only: a deploy with it would create one", () => {
-    expect(envFor("development").DB.type).toBe("d1");
-    expect(Object.values(envFor("production")).map((binding) => binding.type)).not.toContain("d1");
+  it("keeps local runs away from the real accounts database", () => {
+    expect(envFor("development").DB).toMatchObject({ type: "d1", id: LOCAL_DATABASE });
+    expect(envFor("production").DB).toMatchObject({ type: "d1", ...DATABASE });
   });
 
   it("limits wrong passwords as the lock does", () => {
@@ -39,7 +40,11 @@ describe("cloudflare.config.ts", () => {
     expect(workerFor("production").triggers).toEqual([{ type: "scheduled", schedule: "*/15 * * * *" }]);
   });
 
-  it("sends every request through the password, at one address only", () => {
+  it("serves the site and www, which it sends to the site", () => {
+    expect(workerFor("production").domains).toEqual([SITE_HOST, `www.${SITE_HOST}`]);
+  });
+
+  it("sends every request through the password, with no address per version", () => {
     const worker = workerFor("production");
     expect(worker.assets).toMatchObject({ runWorkerFirst: true });
     expect(worker).toMatchObject({ workersDev: true, previewUrls: false });

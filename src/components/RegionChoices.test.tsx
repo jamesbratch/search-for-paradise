@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { klookDestinationsFor } from "@/lib/klook-data";
-import { getPlace, isKnownPlace, regionPicker } from "@/lib/place-index";
+import { getPlace, isKnownPlace, regionPicker, splitsFor } from "@/lib/place-index";
 import { parseTripParams } from "@/lib/trip-url";
 import { pickerQuestion, splitNote } from "@/lib/regions";
+import { AFFILIATE_NOTE } from "./Affiliate";
 import { ChosenPlaces } from "./ChosenPlaces";
 import { ItineraryPanel } from "./ItineraryPanel";
 import { RegionChoices } from "./RegionChoices";
@@ -79,6 +80,55 @@ describe("StopCard from an older link", () => {
   });
 });
 
+describe("Your places, opened from an older link", () => {
+  const list = (id: string, splits = splitsFor([id])) =>
+    renderToStaticMarkup(<ChosenPlaces places={[getPlace(id)!]} splits={splits} onReplace={noop} onRemove={noop} onMove={noop} />);
+
+  it("says a split region is now split and offers its towns", () => {
+    const html = list("agoda-16185");
+    expect(html).toContain("Palawan is now split: pick where you’ll stay");
+    expect(html).toContain("El Nido");
+    expect(html).not.toContain("Not sure yet");
+  });
+
+  it("shows no note on a place that isn't, Bali included", () => {
+    for (const id of ["area-el-nido", "agoda-17193"]) expect(list(id)).not.toContain("now split");
+  });
+});
+
+describe("the trip page's affiliate sentence", () => {
+  const panel = (stops: string) => {
+    const trip = parseTripParams(new URLSearchParams(`start=2027-02-01&end=2027-02-07&stops=${stops}`), isKnownPlace)!;
+    const ids = trip.stops.map((s) => s.destinationId);
+    return renderToStaticMarkup(
+      <ItineraryPanel
+        trip={trip}
+        places={ids.map((id) => getPlace(id)!)}
+        transport={{}}
+        splits={splitsFor(ids)}
+        expanded
+        onToggleExpanded={noop}
+        onEditStops={noop}
+        undoStops={null}
+        onSuggestOrder={noop}
+        onCoveredHeightChange={noop}
+      />,
+    );
+  };
+
+  it("is there once, after the last stop, however many links there are", () => {
+    for (const stops of ["phuket:6", "phuket:2,koh-phi-phi:2,koh-lanta:2"]) {
+      const html = panel(stops);
+      expect(html.split("commission")).toHaveLength(2);
+      expect(html.indexOf(AFFILIATE_NOTE)).toBeGreaterThan(html.lastIndexOf("on Klook"));
+    }
+  });
+
+  it("is left out when the page has no such link", () => {
+    expect(panel("agoda-16185:6")).not.toMatch(/Affiliate|commission/);
+  });
+});
+
 describe("StopCard: things to do", () => {
   const card = (id: string, extra: Partial<Parameters<typeof StopCard>[0]> = {}) =>
     renderToStaticMarkup(
@@ -105,7 +155,8 @@ describe("StopCard: things to do", () => {
     expect(html).toContain('href="https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=111906"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="sponsored noopener noreferrer"');
-    expect(html).toContain("Affiliate link: we may earn a commission at no extra cost to you.");
+    expect(html).toMatch(/on Klook.*>Affiliate<\/span>/);
+    expect(html).not.toContain("commission");
   });
 
   it("searches Klook for a place without an id", () => {
@@ -128,7 +179,7 @@ describe("StopCard: things to do", () => {
     const html = card("agoda-16185", { split: regionPicker("agoda-16185"), onReplace: noop });
     expect(html).toContain("Palawan is now split");
     expect(html).not.toContain("Klook");
-    expect(html).not.toContain("Affiliate link");
+    expect(html).not.toContain("Affiliate");
   });
 });
 

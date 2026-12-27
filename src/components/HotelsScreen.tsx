@@ -20,6 +20,7 @@ import type { Hotel, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { HotelCard } from "./HotelCard";
 import { HotelFilterChips } from "./HotelFilterChips";
+import { PrivacyLink } from "./PrivacyLink";
 import { useHotelPrices } from "./use-hotel-prices";
 
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
@@ -245,7 +246,8 @@ export function HotelsScreen({
       <footer className="border-t border-slate-200 px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-600 md:border-r">
         {noHotels
           ? "Affiliate link: we may earn a commission at no extra cost to you."
-          : "Prices from Agoda for your dates. Affiliate links: we may earn a commission at no extra cost to you."}
+          : "Prices from Agoda for your dates. Affiliate links: we may earn a commission at no extra cost to you."}{" "}
+        <PrivacyLink />
       </footer>
     </main>
   );

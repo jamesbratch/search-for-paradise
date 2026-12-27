@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MyTrips, type TripRow } from "@/components/MyTrips";
+import { SiteFooter } from "@/components/PrivacyLink";
 import { pageSession } from "@/lib/accounts/page-session";
 import { MY_TRIPS, readTrip } from "@/lib/accounts/paths";
 import { formatDatesWithYear } from "@/lib/format";
@@ -29,12 +30,13 @@ export default async function MyTripsPage() {
     };
   });
   return (
-    <main className="mx-auto min-h-dvh max-w-xl px-4 pt-2 pb-8">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
       <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
         <span aria-hidden="true">‹&nbsp;</span>New trip
       </Link>
       <h1 className="text-2xl font-semibold">My trips</h1>
       <MyTrips email={session.email} trips={trips} />
+      <SiteFooter />
     </main>
   );
 }

@@ -5,8 +5,7 @@ import { TripPlanner } from "@/components/TripPlanner";
 import { saveStateFor } from "@/lib/accounts/save-state";
 import { fullGuidePlaces } from "@/lib/destinations";
 import { klookDestinationsFor } from "@/lib/klook-data";
-import { getPlace, isKnownPlace, type RegionPicker, regionPicker } from "@/lib/place-index";
-import { isPickerOnly } from "@/lib/regions";
+import { getPlace, isKnownPlace, splitsFor } from "@/lib/place-index";
 import { transportForPlaces } from "@/lib/transport";
 import {
   INVALID_TRIP_PATH,
@@ -38,9 +37,7 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
 
   const ids = trip.stops.map((s) => s.destinationId);
   // Older links may hold a region since split up ("Palawan"): offer its towns.
-  const splits: Record<string, RegionPicker> = Object.fromEntries(
-    ids.filter(isPickerOnly).map((id) => [id, regionPicker(id)!]),
-  );
+  const splits = splitsFor(ids);
   const optionIds = Object.values(splits).flatMap((s) => s.options.map((p) => p.id));
   // Stops added on this page are full guides or a split region's towns.
   const placeIds = [...ids, ...optionIds, ...fullGuidePlaces.map((p) => p.id)];

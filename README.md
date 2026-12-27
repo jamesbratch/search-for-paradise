@@ -3,7 +3,8 @@
 Mobile-first island-hopping trip planner for Southeast Asia. So far: pick dates and
 search for places at `/`, then adjust the route, order and nights on a map at `/trip`,
 and see each stop's hotels with live Agoda prices at `/trip/hotels`. Typing a country
-in search offers AI route suggestions at `/suggest`.
+in search offers AI route suggestions at `/suggest`; describing the trip in words offers
+places to add, on the same page.
 
 The trip lives only in the URL, so a refresh keeps it:
 `/trip?start=2027-11-03&end=2027-11-17&stops=agoda-9395:5,koh-lanta:5,area-ubud:4&adults=2&currency=USD`
@@ -25,7 +26,7 @@ npm run dev:cloudflare                  # http://localhost:3001, real keys from 
 npm run build:cloudflare
 npm run check:cloudflare                # every route and CPU times, offline with mocks
 npm run check:cloudflare -- --serve     # the built Worker with mocks, port 8790
-npm run check:cloudflare -- --accounts  # the accounts trial (docs/accounts.md)
+npm run check:cloudflare -- --accounts  # accounts (docs/accounts.md)
 ```
 
 The preview needs a password (`PREVIEW_PASSWORD`, any username; `src/lib/preview-lock.ts`).
@@ -66,7 +67,9 @@ Vicente" within 5 km of Port Barton, which is in that municipality; plain "Cebu"
 3 km of Cebu City), and `alsoCities` gives an area every hotel of another Agoda city:
 "Mactan (Lapu-Lapu)" has replaced Agoda's small "Lapu-Lapu City", whose hotels it
 shows too, and older links with Lapu-Lapu City open Mactan (`MOVED_PLACES` in
-`src/lib/regions.ts`). The Gili Islands area is retired (`src/data/retired-areas.json`)
+`src/lib/regions.ts`). Two towns Agoda lists twice, Pagadian and Tanjong Malim, are one
+place each in the same way, with both listings' hotels; the hotel files in the R2 bucket
+follow at the next `npm run cf:setup`. The Gili Islands area is retired (`src/data/retired-areas.json`)
 so older links still open.
 
 **Regions** (`src/lib/regions.ts`): Bali, Badung, Lombok, Palawan, Cebu, Bohol, Ilocos
@@ -127,21 +130,25 @@ drive time, source, one 12Go button, and at most one of Aviasales' or Klook's), 
 the facts in `src/lib/legs.ts`. The first tier that fits:
 
 1. **timetable**: 12Go has typical times, whatever the distance, short boat hops and local
-   rides too. Each mode with its typical price and time, and the route's page on 12Go when
+   rides too. Each mode with its typical price and time (a price range over three times its lowest
+   shows as "from US$12"; the open timetable has it whole), and the route's page on 12Go when
    both slugs are known, else 12Go's search form, filled in.
 2. Without a timetable, always with 12Go's search form:
    - **flight**: usually flown (250 km or more with an airport at both ends, or a far
      airport, below). Aviasales leads; the form is one quieter line.
    - **road**: by the road's length, under 30 km "Local trip · usually tricycle, taxi or
-     van (rough guide)", else "Usually bus or van (rough guide)", with "120 km by road ·
-     about 2 h 40 min without traffic (rough guide)" from openrouteservice (below), which
+     van", else "Usually bus or van", with "120 km by road · about 2 h 40 min without
+     traffic" from openrouteservice (below), which
      knows no traffic. Until the length is known, a leg of 30 km or more in a straight
      line is a bus or van, as the road is longer still. A distance or time is never
      estimated.
-   - **boat**: no road goes all the way. "Usually by boat (rough guide) · check locally or
+   - **boat**: no road goes all the way. "Usually by boat · check locally or
      search 12Go", never a drive time.
    - Road and boat legs get one Klook link, a search for private transfers, when an end is
      an airport town (its airport within 15 km) or one of `MAJOR_HUBS` (`coverage.ts`).
+
+"(rough guide)" ends the last of a card's rough lines, once. On a road leg under 30 km the
+12Go link is quiet, plain text, with or without a timetable: few book a local ride ahead.
 
 A card never has two 12Go links. A flight leg with a timetable keeps Aviasales' prices and
 button beside the one 12Go link. The app never states times, prices or schedules of its own.
@@ -345,8 +352,9 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
   Each open form is its own frame and loads the form script again (12Go sends no
   cache headers).
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
-  `rel="sponsored noopener noreferrer"`, and the trip page says they are affiliate
-  links.
+  `rel="sponsored noopener noreferrer"`, and have the "Affiliate" tag, as Aviasales' and
+  Klook's do; the route list ends with one sentence saying what it means
+  (`src/components/Affiliate.tsx`).
 
 ## Road distances (openrouteservice)
 
@@ -400,9 +408,10 @@ searches found for the two airports in the leg's month:
 - "✈ No direct flights found in recent searches · usually 1 stop via Ho Chi Minh City ·
   about 4 h 10 min · from US$108": no non-stop ticket; the most common number of
   `transfers` and the cheapest price. The time is `duration`, the whole trip with the
-  waits (`duration_to` is time in the air only), of the tickets with that many stops;
-  when the longest is over 25% more than the shortest both show ("3 h 10 min to 13 h
-  10 min"). The city shows when most of those tickets change there (names in
+  waits (`duration_to` is time in the air only), of all those tickets; when the longest is over 25% more than the shortest it
+  is "fastest 3 h 10 min · from US$108, taking 13 h 10 min", with the cheapest ticket's
+  own time where that differs. "usually" needs three tickets: with fewer the line has no
+  such word and ends "· from 1 recent search" or "· from 2 recent searches". The city shows when most of those tickets change there (names in
   `src/lib/flights/cities.ts`, else the airport code). What the data doesn't give is
   left out.
 - Always followed by "From recent searches in February 2027 on Aviasales, not live.":
@@ -417,7 +426,7 @@ searches found for the two airports in the leg's month:
 - "See live flights" opens Aviasales' search (`https://www.aviasales.com/search/MNL0402CEB2`:
   origin, DDMM, destination, adults) as a Travelpayouts partner link with
   `sub_id=sfp-flight`, in a new tab (`rel="sponsored noopener noreferrer"`), with the
-  affiliate line under it. If the link can't be converted the button is hidden: never
+  "Affiliate" tag. If the link can't be converted the button is hidden: never
   a plain Aviasales link.
 - Flights lead on these legs: 12Go's "Checking 12Go…" and "Typical times unavailable"
   lines are hidden, and the 12Go search button gives way to one quieter line, "Ferry or bus instead? Search on
@@ -459,8 +468,7 @@ Endpoints (`src/lib/flights/service.ts`):
 
 Each stop card links "Things to do in <place> on Klook", with our affiliate id
 `aid=111906` on every link (always `www.klook.com`, never `s.klook.com`), in a new tab
-with `rel="sponsored noopener noreferrer"` and the line "Affiliate link: we may earn a
-commission at no extra cost to you." A place listed in `data/klook-destinations.json`
+with `rel="sponsored noopener noreferrer"` and the "Affiliate" tag. A place listed in `data/klook-destinations.json`
 goes to its destination page (`/destination/c7-phuket/1-things-to-do/` for a Klook city,
 `p…` for a Klook place); any other goes to Klook's search for its name. The ids come
 from klook.com addresses found by web search (each entry keeps its `sourceUrl`) and are
@@ -486,8 +494,45 @@ Set `GEMINI_API_KEY` in `.env.local`. Optional: `AI_PROVIDER` (default `gemini`)
 day for everyone, default 200). Each address may make 5 requests a minute and 30 a day.
 Like the price cache, these counts are held in memory per server instance.
 
+Google's limits for a key count requests a minute, input tokens a minute and requests a
+day, per project rather than per key; the day starts at midnight Pacific time. Google
+publishes no free-tier numbers for `gemini-3.5-flash-lite`
+([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), read 26 Dec 2026): it
+says a project's own limits "can be viewed in Google AI Studio", at
+<https://aistudio.google.com/rate-limit>. On a 429 the server waits (as long as Google
+asks, at most 10 seconds, else 4) and asks once more before "Ideas are busy right now";
+not when the day's quota is used. The log line names the limit that was hit and its size.
+
 To add another provider, write a file like `src/lib/ai/gemini.ts` that implements
 `AiProvider` and list it in `src/lib/ai/index.ts`.
 
 On Gemini's free tier, Google may use the prompts to improve its products. The prompts
-hold nothing personal, but use a paid tier if that matters.
+of the country flow hold nothing personal, but a trip described in words is sent as
+typed (the search box says so). Use a paid tier if that matters.
+
+## Describe your trip in words
+
+A description in the search box ("two quiet weeks near Siargao"), or text no place
+matches, offers "✨ Get ideas". `POST /api/ideas` then answers in two steps, one AI call
+each (`src/lib/suggest/understand.ts` and `ideas.ts`):
+
+1. `{ text }`, at most 200 characters, returns what was understood: places, country,
+   length, month and interests, shown as chips to correct. The words are sent as quoted
+   data, and the reply is checked: a place counts only if it is named in the text and is
+   ours; one that fits several places is asked about; others are "Not covered yet".
+   Well-known places elsewhere (`far-places.ts`) are listed even when the AI skips them.
+2. Those chips, as our own ids and choices, return 4 to 6 places for the named ones:
+   traveller places near them (under 250 km by road or boat) or with direct flights from
+   their airport (up to 1,000 km, same country), at least one of each where we have both.
+   With interests given, only places the AI says are known for one of them count: no
+   flight is added for the mix, and only nearby places make up the four.
+   Other places only make up the four. Direct flights are those recent Aviasales searches
+   found, in any month (one search per airport and market, kept 24 hours, within the
+   flight cards' daily cap); without that data no flight is claimed. The
+   words never reach this prompt. The AI picks from at most 24 of our places and gives
+   a reason each; other ids are rejected, and reasons with prices, times, distances or
+   availability are dropped. Distances and how to get there come from our own data.
+
+Both steps share the country flow's limits (5 a minute and 30 a day per address, and
+`SUGGEST_DAILY_CAP`) and its 24-hour cache. The words are never logged, and only a
+SHA-256 fingerprint of them is stored.

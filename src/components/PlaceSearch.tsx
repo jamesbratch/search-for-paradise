@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useId, useState } from "react";
 import type { RegionPicker } from "@/lib/place-index";
 import { MIN_QUERY_LENGTH } from "@/lib/place-search";
 import { pickerQuestion } from "@/lib/regions";
+import { looksLikeSentence, MAX_TEXT, offersIdeas } from "@/lib/suggest/describe";
 import type { CountryEntry } from "@/lib/suggest/countries";
 import type { Place } from "@/lib/types";
 import { CoverageLabel, placeSubtitle } from "./CoverageLabel";
@@ -20,8 +21,9 @@ type SearchResult = {
   failed: boolean;
 };
 
-/** Countries first: each leads to AI suggestions. Then places to add. */
+/** The offer of ideas for a description, then countries, which lead to AI suggestions, then places to add. */
 type Option =
+  | { type: "ideas"; text: string }
   | { type: "country"; country: CountryEntry }
   | { type: "place"; place: Place };
 
@@ -65,22 +67,32 @@ export function PlaceSearch({
   chosenIds,
   onChoose,
   onChooseCountry,
+  ideasFor,
+  onDescribe,
 }: {
   chosenIds: string[];
   onChoose: (place: Place) => void;
   onChooseCountry: (country: CountryEntry) => void;
+  /** The description whose ideas are open: the list stays shut for it. */
+  ideasFor: string | null;
+  onDescribe: (text: string) => void;
 }) {
   const id = useId();
   const [text, setText] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   /** A region chosen from the results: its towns are offered instead. */
   const [picking, setPicking] = useState<RegionPicker | null>(null);
-  const result = usePlaceResults(text.trim());
+  const query = text.trim();
+  const sentence = looksLikeSentence(query);
+  // A description isn't a place's name, and stays out of web addresses.
+  const result = usePlaceResults(sentence ? "" : query);
+  const matches = result && !result.failed && result.query === query ? result.countries.length + result.places.length : null;
   const pickerOf = (place: Place) => result?.pickers.find((p) => p.place.id === place.id);
   // While a region's towns are offered, the results step aside.
-  const options: Option[] = picking
+  const options: Option[] = picking || query === ideasFor
     ? []
     : [
+        ...(offersIdeas(query, matches) ? [{ type: "ideas" as const, text: query }] : []),
         ...(result?.countries ?? []).map((country) => ({
           type: "country" as const,
           country,
@@ -99,6 +111,10 @@ export function PlaceSearch({
   }
 
   function choose(option: Option) {
+    if (option.type === "ideas") {
+      setActiveIndex(-1);
+      return onDescribe(option.text);
+    }
     if (option.type === "country") return onChooseCountry(option.country);
     const picker = pickerOf(option.place);
     if (picker) return setPicking(picker);
@@ -122,7 +138,8 @@ export function PlaceSearch({
     } else if (event.key === "Enter") {
       // Never submit the whole form from the search box.
       event.preventDefault();
-      if (options[activeIndex]) choose(options[activeIndex]);
+      const option = options[activeIndex] ?? (sentence ? options[0] : undefined);
+      if (option) choose(option);
     } else if (event.key === "Escape") {
       updateText("");
     }
@@ -130,13 +147,13 @@ export function PlaceSearch({
 
   let message = "";
   if (result?.failed) message = "Search isn’t working right now. Try again.";
-  else if (result && !options.length && !picking)
+  else if (result && !options.length && !picking && query !== ideasFor)
     message = `No places found for “${result.query}”.`;
 
   return (
     <div className="mt-3">
       <label htmlFor={`${id}-input`} className="text-sm font-medium">
-        Search a place in Southeast Asia
+        Where in Southeast Asia?
       </label>
       <input
         id={`${id}-input`}
@@ -152,7 +169,8 @@ export function PlaceSearch({
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="search"
-        placeholder="e.g. Ubud, Hoi An, Koh Tao"
+        placeholder="Search a place, or describe your trip"
+        maxLength={MAX_TEXT}
         value={text}
         onChange={(event) => updateText(event.target.value)}
         onKeyDown={handleKeyDown}
@@ -174,6 +192,20 @@ export function PlaceSearch({
             className:
               "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-slate-100 aria-disabled:cursor-default aria-disabled:text-slate-500 aria-selected:bg-teal-100",
           } as const;
+          if (option.type === "ideas") {
+            return (
+              <li key="ideas" role="option" aria-selected={index === activeIndex} {...common}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold break-words">
+                    <span aria-hidden="true">✨ </span>Get ideas: “{option.text}”
+                  </span>
+                  <span className="block text-sm text-slate-600">
+                    Your words go to Google’s AI. Leave out personal details.
+                  </span>
+                </span>
+              </li>
+            );
+          }
           if (option.type === "country") {
             const { country } = option;
             return (

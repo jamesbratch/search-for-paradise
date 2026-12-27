@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLeg, isRoadLeg } from "../legs";
-import { coveragePlaces } from "../timetable/coverage";
+import { coveragePlaces, NEW_PLACES } from "../timetable/coverage";
 import { transportFor } from "../transport";
 import { roadLegs } from "./legs";
 
@@ -32,6 +32,12 @@ describe("the legs looked up in the background", () => {
     const traveller = new Set(coveragePlaces.filter((p) => p.traveller).map((p) => p.place.id));
     const counts = legs.map(({ from, to }) => Number(traveller.has(from.id)) + Number(traveller.has(to.id)));
     expect(counts).toEqual(counts.toSorted((a, b) => b - a));
+    // Of the first kind, those of the places added by hand lead.
+    const isNew = legs.map(({ from, to }) => NEW_PLACES.includes(from.id) || NEW_PLACES.includes(to.id));
+    const between = isNew.slice(0, counts.filter((n) => n === 2).length);
+    const lead = between.indexOf(false);
+    expect(lead).toBeGreaterThan(15);
+    expect(between.slice(lead)).not.toContain(true);
     expect(counts.filter((n) => n === 2).length).toBeGreaterThan(150);
   });
 });

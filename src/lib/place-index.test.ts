@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import rawPlaces from "../data/places.json";
 import { destinations, fullGuidePlaces } from "./destinations";
-import { displayName, getPlace, isKnownPlace, placeEntries } from "./place-index";
+import { displayName, extraAgodaCityIdsOf, getPlace, isKnownPlace, placeEntries } from "./place-index";
 
 const places = placeEntries.map((e) => e.place);
 
@@ -21,10 +21,20 @@ describe("place index", () => {
   it("lists each Agoda city once, with the curated place winning", () => {
     const cityIds = places.flatMap((p) => (p.kind === "area" ? [] : p.agodaCityId));
     expect(new Set(cityIds).size).toBe(cityIds.length);
-    // Less Lapu-Lapu City, which the Mactan area has replaced.
-    expect(cityIds).toHaveLength(rawPlaces.length - 1);
+    // Less Lapu-Lapu City, which the Mactan area has replaced, and two towns listed twice.
+    expect(cityIds).toHaveLength(rawPlaces.length - 3);
     expect(cityIds).not.toContain(175418);
     expect(isKnownPlace("agoda-16056")).toBe(false);
+  });
+
+  it("has one Pagadian and one Tanjong Malim, with both listings' hotels", () => {
+    const named = (text: string) => placeEntries.filter((e) => e.place.name.startsWith(text)).map((e) => [e.place.id, e.place.name, e.hotelCount]);
+    expect(named("Pagadian")).toEqual([["agoda-512930", "Pagadian", 46]]);
+    expect(named("Tanjong Malim")).toEqual([["agoda-212144", "Tanjong Malim", 65]]);
+    expect(extraAgodaCityIdsOf("agoda-212144")).toEqual([716262]);
+    expect(extraAgodaCityIdsOf("area-mactan-lapu-lapu")).toEqual([175418]);
+    // Two different towns, 30 km apart.
+    expect(named("Phu Tho")).toHaveLength(2);
   });
 
   it("gets all three kinds of place", () => {

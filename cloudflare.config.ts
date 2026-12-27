@@ -26,9 +26,10 @@ export const OPTIONAL_SETTINGS = [
   "AI_PROVIDER",
   "GEMINI_MODEL",
   "SUGGEST_DAILY_CAP",
-  // The accounts trial (docs/accounts.md): local only.
+  // Accounts (docs/accounts.md): off unless all but MAGIC_LINKS_TO_CONSOLE, which is local only, are there.
   "BETTER_AUTH_SECRET",
   "MAGIC_LINKS_TO_CONSOLE",
+  "RESEND_API_KEY",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
 ];
@@ -36,9 +37,10 @@ export const OPTIONAL_SETTINGS = [
 export const PASSWORD = "PREVIEW_PASSWORD";
 
 /**
- * The accounts trial's database, in .cloudflare/state on this computer. Never in a build: a
- * deploy would create a real one. The id is made up, as `cf` wants a UUID. scripts/accounts-setup.mjs uses this id.
+ * Accounts and saved trips. In the EU, fixed when it was made (docs/accounts.md).
  */
+export const DATABASE = { id: "e9c62ddc-dc32-4741-a16b-b193da0d0637", name: "search-for-paradise-accounts" };
+/** For local runs, in .cloudflare/state on this computer. The id is made up; scripts/accounts-setup.mjs uses it too. */
 export const LOCAL_DATABASE = "00000000-0000-4000-8000-000000000001";
 
 /**
@@ -62,8 +64,10 @@ export default defineConfig(({ mode }) => ({
     name,
     entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-24",
-    // https://search-for-paradise.<account>.workers.dev is the only address: no second one
-    // per version or branch.
+    // The site, and www, which the Worker sends to it (src/lib/site-address.ts, not imported
+    // here for the reason at LIMIT_LOGIN). A deploy makes their DNS records and certificates.
+    domains: ["searchforparadise.com", "www.searchforparadise.com"],
+    // Kept only to send older links to the site. No address per version or branch.
     workersDev: true,
     previewUrls: false,
     // Logs in the dashboard, without trip dates and places from the addresses.
@@ -86,6 +90,7 @@ export default defineConfig(({ mode }) => ({
       // Agoda's licence: this bucket must stay private. Never turn on its r2.dev address
       // or connect a domain to it.
       HOTELS: bindings.r2({ name: "search-for-paradise-hotels" }),
+      DB: bindings.d1(DATABASE),
       SHARED: bindings.durableObject({ worker: name, exportName: "SharedState" }),
       LIMIT_PRICES: perMinute("1001", REQUESTS_PER_MINUTE.prices),
       LIMIT_FLIGHTS: perMinute("1002", REQUESTS_PER_MINUTE.flights),
@@ -98,7 +103,7 @@ export default defineConfig(({ mode }) => ({
       // MAX_FAILED_LOGINS in src/lib/preview-lock.ts. Not imported: `vite dev` can't load a
       // file in the Worker once this one has imported it.
       LIMIT_LOGIN: perMinute("1006", 10),
-      ...(mode === "development" ? { DB: bindings.d1({ id: LOCAL_DATABASE, name: "accounts-trial" }), ...localKeys() } : {}),
+      ...(mode === "development" ? { DB: bindings.d1({ id: LOCAL_DATABASE, name: "accounts-local" }), ...localKeys() } : {}),
     },
   }),
 }));

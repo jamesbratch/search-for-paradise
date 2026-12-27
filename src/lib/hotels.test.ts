@@ -92,6 +92,12 @@ describe("getHotels", () => {
     expect(mactan.length).toBeGreaterThan(50);
   });
 
+  it("shows a town Agoda lists twice the hotels of both", async () => {
+    const hotels = ids(await getHotels(getPlace("agoda-212144")!));
+    expect(hotels).toEqual(expect.arrayContaining([7386857, 255149]));
+    expect(hotels).toHaveLength(35);
+  });
+
   it("returns none for a city without a file", async () => {
     const place = { ...getPlace("phuket")!, agodaCityId: 1 } as Place;
     expect(await getHotels(place)).toEqual([]);

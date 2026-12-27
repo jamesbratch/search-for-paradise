@@ -1,4 +1,4 @@
-// The Cloudflare Worker: the preview password, then vinext serves the app. SharedState
+// The Cloudflare Worker: one address, the preview password, then vinext serves the app. SharedState
 // holds what every server must agree on.
 
 /// <reference types="vite/types/importMeta.d.ts" />
@@ -6,6 +6,7 @@ import app from "vinext/server/fetch-handler";
 import type { Database } from "../src/lib/accounts/database";
 import { deleteExpired } from "../src/lib/accounts/trips";
 import { type LoginGuard, previewLock, withNoIndex } from "../src/lib/preview-lock";
+import { siteAddressFor } from "../src/lib/site-address";
 import { visitorOf } from "../src/lib/visitor";
 import type { SharedState, SharedStateName } from "./shared-state";
 
@@ -42,6 +43,8 @@ function guardFor(env: Env): LoginGuard {
 
 export default {
   async fetch(request, env, ctx) {
+    const address = siteAddressFor(request.url);
+    if (address) return withNoIndex(new Response(null, { status: 301, headers: { Location: address } }));
     const refused = await previewLock({
       authorization: request.headers.get("authorization"),
       visitor: visitorOf(request),
@@ -59,12 +62,10 @@ export default {
 
   /** Every 15 minutes (cloudflare.config.ts). Waits, as the lookups would stop with this run. */
   async scheduled(_controller, env) {
-    // Only the local trial has a database (cloudflare.config.ts).
-    const { DB } = env as unknown as { DB?: Database };
     const runs = [
       sharedState(env, "12go").resolveNext(),
       sharedState(env, "roads").warmRoads(),
-      ...(DB ? [deleteExpired(DB)] : []),
+      deleteExpired(env.DB as unknown as Database),
     ];
     // Neither stops the other; one that failed still fails the run.
     await Promise.allSettled(runs);

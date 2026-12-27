@@ -24,7 +24,7 @@ describe("TwelveGoSearch", () => {
     await act(async () => root.render(card));
     expect(host.querySelector("iframe")).toBeNull();
     const button = host.querySelector("button")!;
-    expect(button.textContent).toBe("Search this leg on 12Go");
+    expect(button.textContent).toBe("Search this leg on 12GoAffiliate");
 
     await act(async () => button.click());
     const frames = host.querySelectorAll("iframe");
@@ -46,10 +46,10 @@ describe("TwelveGoSearch", () => {
 
   it("on flight legs, one quieter line opens the same sandboxed form", async () => {
     const root = createRoot(host);
-    await act(async () => root.render(<TwelveGoSearch from="Manila" to="Cebu" date="2027-02-04" quiet />));
+    await act(async () => root.render(<TwelveGoSearch from="Manila" to="Cebu" date="2027-02-04" quiet="flight" />));
     expect(host.querySelector("iframe")).toBeNull();
     const button = host.querySelector("button")!;
-    expect(button.textContent).toBe("Ferry or bus instead?\u00a0Search on 12Go");
+    expect(button.textContent).toBe("Ferry or bus instead?\u00a0Search on 12GoAffiliate");
     expect(button.className).not.toContain("font-semibold");
     await act(async () => button.click());
     const frame = host.querySelector("iframe")!;

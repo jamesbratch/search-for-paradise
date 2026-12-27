@@ -246,7 +246,7 @@
  "agoda-711797": [{"iata":"BCD","name":"Bacolod-Silay International Airport","distanceKm":50}],
  "agoda-711920": [{"iata":"KOS","name":"Sihanouk International Airport","distanceKm":41}],
  "agoda-715373": [{"iata":"MNL","name":"Ninoy Aquino International Airport","distanceKm":64}],
- "agoda-716194": [{"iata":"SUB","name":"Juanda International Airport","distanceKm":64}],
+ "agoda-716194": [{"iata":"SUB","name":"Juanda International Airport","distanceKm":63}],
  "agoda-717267": [{"iata":"CRK","name":"Clark International Airport / Clark Air Base","distanceKm":46},{"iata":"SFS","name":"Subic Bay International Airport / Naval Air Station Cubi Point","distanceKm":64}],
  "agoda-717436": [{"iata":"SFS","name":"Subic Bay International Airport / Naval Air Station Cubi Point","distanceKm":67}],
  "agoda-717445": [{"iata":"CRM","name":"Catarman National Airport","distanceKm":66},{"iata":"DRP","name":"Bicol International Airport","distanceKm":67}],

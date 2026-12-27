@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SiteFooter } from "@/components/PrivacyLink";
 import { SaveTrip } from "@/components/SaveTrip";
 import { pageSession } from "@/lib/accounts/page-session";
 import { readTrip } from "@/lib/accounts/paths";
@@ -29,7 +30,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
   const text = serializeTrip(trip);
   const dates = stopDates(trip.startDate, trip.stops);
   return (
-    <main className="mx-auto min-h-dvh max-w-xl px-4 pt-8 pb-8">
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-8">
       <p className="text-sm text-slate-600">Shared trip</p>
       <h1 className="text-2xl font-semibold break-words">{shared.title}</h1>
       <p className="mt-1 text-sm text-slate-700">{formatDatesWithYear(trip.startDate, trip.endDate)}</p>
@@ -53,6 +54,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
         {ownId ? "Open in the planner" : "Open a copy in the planner"}
       </Link>
       {session && !ownId && <SaveTrip trip={text} copy />}
+      <SiteFooter />
     </main>
   );
 }

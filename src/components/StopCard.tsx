@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDates, formatNights } from "@/lib/format";
-import { KLOOK_DISCLOSURE, KLOOK_REL, type KlookDestination, klookLink } from "@/lib/klook";
+import { KLOOK_REL, type KlookDestination, klookLink } from "@/lib/klook";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
 import type { RegionPicker } from "@/lib/place-index";
 import { regionTownNote, splitNote } from "@/lib/regions";
 import type { Place } from "@/lib/types";
+import { AffiliateTag } from "./Affiliate";
 import { CoverageLabel } from "./CoverageLabel";
 import { RegionChoices } from "./RegionChoices";
 
@@ -162,10 +163,10 @@ export function StopCard({
           >
             <span>
               Things to do in {klook?.linkName ?? name} on Klook<span aria-hidden="true">&nbsp;›</span>
-              <span className="sr-only"> (opens in a new tab)</span>
+              <span className="sr-only"> (opens in a new tab)</span>{" "}
+              <AffiliateTag />
             </span>
           </a>
-          <p className="-mt-1.5 text-[11px] leading-4 text-slate-600">{KLOOK_DISCLOSURE}</p>
         </div>
       )}
     </div>

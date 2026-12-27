@@ -55,7 +55,7 @@ describe("a leg card while 12Go is slow", () => {
     expect(text()).not.toMatch(/unavailable|No typical/);
 
     await act(async () => { answer({ status: "none", timetable: null, slugs: {} }); await vi.advanceTimersByTimeAsync(0); });
-    expect(text()).toContain("Usually by boat (rough guide)");
+    expect(text()).toContain("Usually by boat · check locally or search 12Go (rough guide)");
     expect(text()).toContain("Search this leg on 12Go");
     expect(text()).not.toMatch(/checking|unavailable|No typical/i);
   });

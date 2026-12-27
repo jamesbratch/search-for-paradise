@@ -53,6 +53,15 @@ type Progress = { list: number; next: number; failed: { id: string; after: numbe
 /** One for both directions. */
 const legId = ({ from, to }: PointLeg) => (from.id < to.id ? `${from.id}>${to.id}` : `${to.id}>${from.id}`);
 
+/** Places whose pin has moved, and how often: answers stored for the old pin are no longer used. */
+const MOVED_PINS: Record<string, number> = {
+  "agoda-19476": 1, // Banaue
+  "agoda-716194": 1, // Bromo
+  "agoda-512968": 1, // Samosir
+};
+const roadKey = (id: string) =>
+  `road:${id.split(">").map((place) => (MOVED_PINS[place] ? `${place}#${MOVED_PINS[place]}` : place)).join(">")}`;
+
 /** Differs, all but surely, when a leg is added, removed or moved. */
 function checksum(ids: string[]) {
   let sum = 0;
@@ -104,7 +113,7 @@ export function createRoadService({
     };
     const keep = (road: Stored["road"]): Stored => {
       const answer = { road, checkedAt: now() };
-      store.set(`road:${id}`, answer, FOREVER);
+      store.set(roadKey(id), answer, FOREVER);
       return answer;
     };
     try {
@@ -156,7 +165,7 @@ export function createRoadService({
    */
   async function getRoad(from: Point, to: Point): Promise<RoadInfo | null> {
     const key = env.ORS_API_KEY;
-    const known = store.get<Stored>(`road:${legId({ from, to })}`, now());
+    const known = store.get<Stored>(roadKey(legId({ from, to })), now());
     if (known && (!key || now() - known.checkedAt < RECHECK_MS)) return roadInfo(known, { from, to });
     if (!key) return null;
     const request = ask(key, { from, to });
@@ -179,7 +188,7 @@ export function createRoadService({
     const list = checksum(ids);
     const saved = store.get<Progress>("road-warm", now());
     let { next, failed } = saved?.list === list ? saved : { next: 0, failed: [] };
-    const isStored = (id: string) => store.get(`road:${id}`, now()) !== undefined;
+    const isStored = (id: string) => store.get(roadKey(id), now()) !== undefined;
 
     let asked = 0;
     let stored = 0;

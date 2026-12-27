@@ -125,10 +125,19 @@ export const REGIONS: Region[] = [
 /**
  * Places replaced by another, old id to new. Agoda's "Lapu-Lapu City" (17 hotels)
  * is now the area "Mactan (Lapu-Lapu)", with the Cebu hotels on Mactan too. Older
- * trip links open the new stop.
+ * trip links open the new stop. Towns Agoda lists twice are one place, the listing with
+ * more hotels, which shows the other's hotels too.
  */
 export const MOVED_PLACES: Readonly<Record<string, string>> = {
   "agoda-175418": "area-mactan-lapu-lapu",
+  "agoda-512911": "agoda-512930", // Pagadian, 1.5 km from Pagadian City
+  "agoda-716262": "agoda-212144", // Tanjong Malim (Selangor), 4 km from Tanjong Malim (Perak)
+};
+
+/** What a town listed twice is called now that it is one place. */
+export const MERGED_NAMES: Readonly<Record<string, string>> = {
+  "agoda-512930": "Pagadian",
+  "agoda-212144": "Tanjong Malim",
 };
 
 /** The id a place has now: its own, or its replacement's. */

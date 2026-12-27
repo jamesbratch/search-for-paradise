@@ -4,8 +4,8 @@
 //
 //   npm run build:cloudflare && npm run build:place-hotels && npm run check:cloudflare
 //
-// --accounts checks and measures only the accounts trial (docs/accounts.md), which is off in
-// every other check, as it is when deployed.
+// --accounts checks and measures only accounts (docs/accounts.md), which are off in every other
+// check: their secrets are missing.
 // --serve keeps the Worker running with the same mocks, to try it in a browser.
 
 import assert from "node:assert/strict";
@@ -34,6 +34,7 @@ const SECRETS = {
   ORS_API_KEY: "fake-ors-key",
 };
 const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, gemini: 0, roads: 0, unexpected: [] };
+const sentMail = [];
 let twelveGoBlocks = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const slug = (name) => name.toLowerCase();
@@ -66,7 +67,7 @@ async function outside(request) {
     const q = url.searchParams;
     return MfResponse.json({
       success: true,
-      data: Array.from({ length: 30 }, (_, i) => ({ origin_airport: q.get("origin"), destination_airport: q.get("destination"), price: 31 + i, transfers: 0, duration_to: 90 })),
+      data: Array.from({ length: 30 }, (_, i) => ({ origin_airport: q.get("origin"), destination_airport: q.get("destination") ?? "CEB", price: 31 + i, transfers: 0, duration_to: 90 })),
     });
   }
   if (url.hostname === "api.heigit.org") {
@@ -78,13 +79,26 @@ async function outside(request) {
   if (url.hostname === "generativelanguage.googleapis.com") {
     sent.gemini++;
     await wait(50);
+    const reply = (answer) => MfResponse.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(answer) }] } }] });
+    const asked = await request.text();
+    if (asked.includes("mentions")) {
+      return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });
+    }
+    if (asked.includes("goingTo")) {
+      return reply({ ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "agoda-1", reason: "Not ours." }] });
+    }
     const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
       title,
       summary: "Beaches.",
       seasonNote: null,
       stops: [["phuket", "krabi-ao-nang"], ["koh-lanta", "koh-lipe"], ["phuket", "koh-lanta"], ["koh-phi-phi", "koh-lipe"]][i].map((placeId, n) => ({ placeId, nights: 10 + n })),
     }));
-    return MfResponse.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ options }) }] } }] });
+    return reply({ options });
+  }
+  if (url.hostname === "api.resend.com") {
+    assert.equal(request.headers.get("authorization"), "Bearer fake-resend-key");
+    sentMail.push(await request.json());
+    return MfResponse.json({ id: "1" });
   }
   sent.unexpected.push(url.origin + url.pathname);
   return new MfResponse("unexpected", { status: 599 });
@@ -110,6 +124,7 @@ const start = (extra = {}) =>
       compatibilityDate: config.compatibilityDate,
       compatibilityFlags: config.compatibilityFlags,
       bindings: SECRETS,
+      d1Databases: { DB: "accounts" },
       r2Buckets: { HOTELS: config.env.HOTELS.name },
       durableObjects: { SHARED: { className: "SharedState", useSQLite: true } },
       ratelimits: Object.fromEntries(
@@ -133,23 +148,26 @@ const start = (extra = {}) =>
     }),
   );
 
-/** With what the accounts trial needs, and a database of its own that goes with the runtime. */
+/** With what accounts need, and a database of its own that goes with the runtime. */
 const ACCOUNTS = {
-  bindings: { ...SECRETS, BETTER_AUTH_SECRET: "fake-kX92mQpL7vR4tZ8wB3nY6cD1sF5hJ0gA", MAGIC_LINKS_TO_CONSOLE: "1" },
-  d1Databases: { DB: "accounts" },
+  bindings: { ...SECRETS, BETTER_AUTH_SECRET: "fake-kX92mQpL7vR4tZ8wB3nY6cD1sF5hJ0gA", RESEND_API_KEY: "fake-resend-key" },
   resourcePersistencePath: undefined,
 };
-async function startAccounts() {
-  const runtime = start(ACCOUNTS);
-  const url = await runtime.ready;
+async function makeTables(runtime) {
   const db = await runtime.getD1Database("DB");
   const sql = (await readFile("migrations/0001_accounts.sql", "utf8")).replace(/^\s*--.*$/gm, "");
   await db.batch(sql.split(";").filter((s) => s.trim()).map((s) => db.prepare(s)));
-  return { runtime, url, db };
+  return db;
+}
+async function startAccounts() {
+  const runtime = start(ACCOUNTS);
+  const url = await runtime.ready;
+  return { runtime, url, db: await makeTables(runtime) };
 }
 
 let mf = start(process.argv.includes("--serve") ? { port: 8790 } : {});
 let base = await mf.ready;
+if (!process.argv.includes("--accounts")) await makeTables(mf); // the cron run cleans them
 let visitor = 0;
 const basic = (password, user = "anyone") => `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
 /** Each call is a new visitor unless given an address, so limits don't get in the way. */
@@ -181,6 +199,20 @@ check("no password, no answer: pages, API, form, scripts, styles", async () => {
   }
   assert.equal((await post("/api/suggest", IDEAS, { headers: { authorization: "" } })).status, 401);
   assert.deepEqual([sent["12go"], sent.gemini], [0, 0]);
+});
+check("www, workers.dev and plain HTTP go to the site, before any password; the site itself is locked", async () => {
+  const at = (url, init) => mf.dispatchFetch(url, { redirect: "manual", ...init });
+  for (const origin of ["https://www.searchforparadise.com", "http://searchforparadise.com", "https://search-for-paradise.example.workers.dev"]) {
+    const r = await at(`${origin}/trip?${TRIP}`);
+    assert.deepEqual([r.status, r.headers.get("location")], [301, `https://searchforparadise.com/trip?${TRIP}`], origin);
+    assert.equal(r.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.equal(r.headers.get("www-authenticate"), null);
+  }
+  for (const url of EVERY_KIND) {
+    const r = await at(`https://searchforparadise.com${url}`);
+    assert.deepEqual([r.status, r.headers.get("x-robots-tag")], [401, "noindex, nofollow"], url);
+    await r.text();
+  }
 });
 check("every answer keeps search engines out", async () => {
   const html = await (await get("/")).text();
@@ -270,6 +302,21 @@ check("AI suggestions: 5 visitors at once share one call", async () => {
   for (const a of answers) assert.ok(a.options?.length > 0, JSON.stringify(a).slice(0, 200));
   assert.equal(sent.gemini, 1);
 });
+check("a trip in words: understood, then ideas from our list, each asked for once", async () => {
+  const before = sent.gemini;
+  const prices = sent.prices;
+  const ask = async (body) => (await Promise.all(Array.from({ length: 2 }, async () => (await post("/api/ideas", body)).json())))[1];
+  const { understood } = await ask({ text: "I'd like to go to Siargao Island, can you suggest other places I can go" });
+  assert.deepEqual(understood.anchors.map((p) => p.id), ["agoda-18041"]);
+  const { ideas } = await ask({ anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [] });
+  assert.equal(ideas.length, 4);
+  assert.ok(ideas.some((i) => i.place.id === "area-anda" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
+  // The flight data comes from the other object, asked for once.
+  assert.ok(ideas.some((i) => i.from.flight && i.from.how.includes("(CEB)")), JSON.stringify(ideas.map((i) => i.from)));
+  assert.equal(sent.prices, prices + 2);
+  assert.equal(sent.gemini, before + 2);
+  assert.ok(!logs.some((line) => line.includes("Siargao Island, can you")));
+});
 check("timetable: 5 visitors at once share one request", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));
   for (const a of answers) assert.deepEqual([a.status, a.slugs], ["ok", { from: "phuket", to: "koh-phi-phi" }]);
@@ -306,14 +353,15 @@ check("the cron run looks up one 12Go name and five road legs, and the export ha
   assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
   assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
 });
-check("accounts are off without their settings, as when deployed", async () => {
+check("accounts are off without their secrets", async () => {
   for (const url of ["/sign-in", "/sign-in/confirm?token=x", "/trips", "/shared/x", "/api/auth/callback/google"]) {
     assert.equal((await get(url)).status, 404, url);
   }
   assert.equal((await post("/api/account/link", { email: "a@example.com" })).status, 404);
   assert.equal((await post("/api/trips", { trip: TRIP })).status, 404);
   assert.doesNotMatch(await (await get(`/trip?${TRIP}`)).text(), /Save trip/);
-  assert.equal(config.env.DB, undefined);
+  assert.equal(config.env.DB.type, "d1");
+  assert.equal((await get("/privacy")).status, 200);
 });
 check("without PREVIEW_PASSWORD everything is shut, whatever is sent", async () => {
   const others = { ...SECRETS };
@@ -360,7 +408,7 @@ check("a 12Go block stops every request, and outlives a restart, like the caches
   assert.deepEqual({ ...sent }, before);
 });
 
-// ---- The accounts trial ----
+// ---- Accounts ----
 
 const cookiesOf = (r) => r.headers.getSetCookie().filter((c) => !/max-age=0/i.test(c)).map((c) => c.split(";")[0]).join("; ");
 /** A request from one of our own pages. */
@@ -374,14 +422,8 @@ const own = (method, url, { cookie, body, form, ...init } = {}) =>
 let mails = 0;
 const askLink = (next, email = `test${++mails}@example.com`, init) => own("POST", "/api/account/link", { ...init, body: { email, next } });
 async function newLink(next) {
-  const seen = logs.length;
   assert.equal((await askLink(next)).status, 200);
-  for (let i = 0; i < 100; i++) {
-    const url = logs.slice(seen).flatMap((line) => /\[accounts\] sign-in link.*?(http\S+)/.exec(line)?.[1] ?? [])[0];
-    if (url) return new URL(url);
-    await wait(10);
-  }
-  throw new Error("no link in the log");
+  return new URL(/^http\S+$/m.exec(sentMail.at(-1).text)[0]);
 }
 const press = (url) => own("POST", "/api/account/confirm", { form: Object.fromEntries(url.searchParams) });
 
@@ -392,6 +434,8 @@ async function accountsFlow() {
   assert.equal((await get("/trips")).headers.get("location"), "/sign-in?next=/trips");
 
   const link = await newLink(next);
+  assert.equal(sentMail.at(-1).to.length, 1);
+  assert.ok(!logs.some((line) => line.includes("token=")), "no link in the log");
   const page = await get(link.pathname + link.search);
   assert.match(await page.text(), /name="referrer" content="same-origin"/);
   const signedIn = await press(link);

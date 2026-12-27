@@ -1,8 +1,8 @@
-/** What any AI provider is asked for. Nothing here is specific to one provider. */
-export type RouteSuggestionInput = {
+/** What any AI provider is asked for: routes, ideas or what a message says. Nothing here is specific to one provider. */
+export type AiRequest = {
   /** Fixed rules, sent as system instructions. */
   instructions: string;
-  /** The request itself. Never contains keys or anything personal. */
+  /** The request itself. Never contains keys, nor anything about the traveller beyond their own words. */
   prompt: string;
   /** JSON Schema the reply must follow. */
   responseSchema: object;
@@ -12,7 +12,7 @@ export interface AiProvider {
   /** Shown to users, e.g. "Google Gemini". */
   readonly label: string;
   /** Returns the parsed JSON reply, unchecked. Throws AiError on failure. */
-  suggestRoutes(input: RouteSuggestionInput): Promise<unknown>;
+  askForJson(input: AiRequest): Promise<unknown>;
 }
 
 /**

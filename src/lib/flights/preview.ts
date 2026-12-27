@@ -12,16 +12,23 @@ export const FLIGHT_SUB_ID = "sfp-flight";
 export type FlightStops = {
   /** The cheapest ticket with stops. */
   priceUsd: number;
+  /** How many tickets the figures are from: "usually" needs USUAL_TICKETS. */
+  tickets: number;
   /** The most common number of stops. */
   transfers: number;
+  /** With too few tickets for "usually": the other's number of stops, where the two differ. */
+  otherTransfers?: number;
   /** Where those tickets usually change, in order ("Ho Chi Minh City"); null when the data doesn't say. */
   via: string[] | null;
   /**
-   * The whole trip with the waits, from the shortest to the longest of the tickets
-   * with that many stops; null when the data doesn't say.
+   * The whole trip with the waits, from the shortest to the longest of the tickets, and
+   * the cheapest one's where known; null when the data doesn't say.
    */
-  totalMinutes: { shortest: number; longest: number } | null;
+  totalMinutes: { shortest: number; longest: number; cheapest?: number } | null;
 };
+
+/** From this many tickets on, the card says "usually". */
+export const USUAL_TICKETS = 3;
 
 export type FlightAirports = {
   /** Those of the cheapest ticket, which every figure is for; without tickets, the main ones. */
@@ -120,15 +127,25 @@ export function formatFlightTime(minutes: number): string {
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
+const toFive = (minutes: number) => Math.round(minutes / 5) * 5;
+
 /**
- * "about 4 h 10 min" when the trips take much the same time, else "3 h 10 min to
- * 13 h 10 min": one figure would hide an overnight wait.
+ * "about 4 h 10 min · from US$108" when the trips take much the same time, else "fastest
+ * 3 h 10 min · from US$108, taking 13 h 10 min": the cheapest may have an overnight wait.
  */
-function totalTime({ shortest, longest }: { shortest: number; longest: number }): string {
-  const [from, to] = [shortest, longest].map((m) => Math.round(m / 5) * 5);
-  return longest <= shortest * 1.25
-    ? `about ${formatFlightTime(Math.round((shortest + longest) / 10) * 5)}`
-    : `${formatFlightTime(from)} to ${formatFlightTime(to)}`;
+function timeAndPrice(total: FlightStops["totalMinutes"], price: string): string[] {
+  if (!total) return [price];
+  const { shortest, longest, cheapest } = total;
+  if (longest <= shortest * 1.25) return [`about ${formatFlightTime(toFive((shortest + longest) / 2))}`, price];
+  const differs = cheapest !== undefined && toFive(cheapest) !== toFive(shortest);
+  return [`fastest ${formatFlightTime(toFive(shortest))}`, differs ? `${price}, taking ${formatFlightTime(toFive(cheapest))}` : price];
+}
+
+/** "usually 1 stop via Ho Chi Minh City"; from one or two tickets, never "usually". */
+function stopsText({ tickets, transfers, otherTransfers, via }: FlightStops): string {
+  if (otherTransfers) return `${Math.min(transfers, otherTransfers)} or ${Math.max(transfers, otherTransfers)} stops`;
+  const stops = `${transfers} ${transfers === 1 ? "stop" : "stops"}${via ? ` via ${via.join(" and ")}` : ""}`;
+  return tickets >= USUAL_TICKETS ? `usually ${stops}` : stops;
 }
 
 const usd = (price: number) => `US$${Math.round(price)}`;
@@ -137,7 +154,7 @@ const usd = (price: number) => `US$${Math.round(price)}`;
  * The card's flight line, only from what the data says:
  * "Direct flights found · about 1 h 30 min · from US$31" or
  * "No direct flights found in recent searches · usually 1 stop via Ho Chi Minh City ·
- * about 4 h 10 min · from US$108".
+ * about 4 h 10 min · from US$108", ending " · from 1 recent search" when that is all.
  * With tickets from another month than the leg's, " · from recent searches in March
  * 2027" follows. Null when there is nothing found (the card says so in its own words).
  */
@@ -157,13 +174,13 @@ export function flightPreviewText(preview: FlightPreview, date: string): string 
       .join(" · ");
   }
   if (preview.withStops) {
-    const { priceUsd, transfers, via, totalMinutes } = preview.withStops;
+    const { priceUsd, tickets, totalMinutes } = preview.withStops;
+    const few = tickets > 0 && tickets < USUAL_TICKETS;
     return [
       "No direct flights found in recent searches",
-      `usually ${transfers} ${transfers === 1 ? "stop" : "stops"}${via ? ` via ${via.join(" and ")}` : ""}`,
-      totalMinutes && totalTime(totalMinutes),
-      `from ${usd(priceUsd)}`,
-      elsewhen,
+      stopsText(preview.withStops),
+      ...timeAndPrice(totalMinutes, `from ${usd(priceUsd)}`),
+      few ? `from ${tickets} recent ${tickets === 1 ? "search" : "searches"}${other ? ` in ${monthName(other)}` : ""}` : elsewhen,
     ]
       .filter(Boolean)
       .join(" · ");

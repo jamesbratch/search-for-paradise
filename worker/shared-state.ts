@@ -1,10 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 import learnedNames from "../data/12go-names-learned.json";
 import { getAiProvider } from "../src/lib/ai";
+import type { FlightEnd } from "../src/lib/flights/airports";
 import { createFlightService, type FlightQuery } from "../src/lib/flights/service";
 import { getPlace, placeEntries } from "../src/lib/place-index";
 import { roadLegs } from "../src/lib/roads/legs";
 import { createRoadService } from "../src/lib/roads/service";
+import type { IdeasRequest } from "../src/lib/suggest/describe";
+import { createIdeasService } from "../src/lib/suggest/ideas";
 import type { SuggestRequest } from "../src/lib/suggest/options";
 import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/service";
 import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
@@ -12,6 +15,7 @@ import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
 import { type AdminView, createTwelveGo } from "../src/lib/timetable/twelve-go";
 import { createStoredLimiter } from "../src/lib/rate-limit";
+import { airportsWithin, flightEndsFor, transportFor } from "../src/lib/transport";
 import { createSqlStore } from "./sql-store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +41,7 @@ export class SharedState extends DurableObject<Env> {
   private twelveGo?: ReturnType<typeof createTwelveGo>;
   private flights?: ReturnType<typeof createFlightService>;
   private roads?: ReturnType<typeof createRoadService>;
+  private tripIdeas?: ReturnType<typeof createIdeasService>;
   private suggestions?: ReturnType<typeof createSuggestionService>;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -90,9 +95,16 @@ export class SharedState extends DurableObject<Env> {
     return this.go.adminExport(view);
   }
 
+  private get flightService() {
+    return (this.flights ??= createFlightService({ env: this.settings, store: this.store }));
+  }
+
   async flightPreview(query: FlightQuery) {
-    this.flights ??= createFlightService({ env: this.settings, store: this.store });
-    return this.flights.getFlightPreview(query);
+    return this.flightService.getFlightPreview(query);
+  }
+
+  async directAirports(from: FlightEnd, market: string) {
+    return this.flightService.getDirectAirports(from, market);
   }
 
   private get roadService() {
@@ -108,13 +120,40 @@ export class SharedState extends DurableObject<Env> {
     await this.roadService.warm(roadLegs());
   }
 
-  async suggest(request: SuggestRequest, visitor: string) {
-    this.suggestions ??= createSuggestionService({
+  /** For both ways to ask the AI: one store, so they share its limits. */
+  private get ai() {
+    return {
       getProvider: () => getAiProvider(this.settings),
       entries: placeEntries,
       dailyCap: dailyCapFrom(this.settings.SUGGEST_DAILY_CAP),
       store: this.store,
-    });
+    };
+  }
+
+  async suggest(request: SuggestRequest, visitor: string) {
+    this.suggestions ??= createSuggestionService(this.ai);
     return this.suggestions(request, visitor);
+  }
+
+  private get ideaService() {
+    return (this.tripIdeas ??= createIdeasService({
+      ...this.ai,
+      data: {
+        transportOf: transportFor,
+        flightEndsOf: flightEndsFor,
+        airportsOf: airportsWithin,
+        // Asked in the "flights" object, which keeps the answers and the daily cap.
+        directAirports: async (from, market) =>
+          (this.env.SHARED as unknown as DurableObjectNamespace<SharedState>).getByName("flights").directAirports(from, market),
+      },
+    }));
+  }
+
+  async understand(text: string, visitor: string) {
+    return this.ideaService.understand(text, visitor);
+  }
+
+  async ideas(request: IdeasRequest, visitor: string) {
+    return this.ideaService.ideas(request, visitor);
   }
 }
