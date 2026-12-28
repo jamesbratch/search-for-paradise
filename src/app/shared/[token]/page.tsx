@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/PrivacyLink";
+import { RoutePreview } from "@/components/RoutePreview";
 import { SaveTrip } from "@/components/SaveTrip";
 import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
@@ -30,12 +31,16 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
   const ownId = session && (await platform.accounts!.trips.ownShared(session.userId, token));
   const text = serializeTrip(trip);
   const dates = stopDates(trip.startDate, trip.stops);
+  const planner = `/trip?${text}${ownId ? `&saved=${ownId}` : "&copy=1"}`;
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
       <SiteHeader />
       <p className="mt-4 text-sm text-slate-600">Shared trip</p>
       <h1 className="text-2xl font-semibold break-words">{shared.title}</h1>
       <p className="mt-1 text-sm text-slate-700">{formatDatesWithYear(trip.startDate, trip.endDate)}</p>
+      <Link href={planner} prefetch={false} tabIndex={-1} className="mt-4 block overflow-hidden rounded-xl border border-slate-300">
+        <RoutePreview stops={trip.stops.map((stop) => getPlace(stop.destinationId)!)} />
+      </Link>
       <ol className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
         {trip.stops.map((stop, index) => (
           <li key={stop.destinationId} className="flex items-baseline justify-between gap-3 py-3">
@@ -49,7 +54,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
         ))}
       </ol>
       <Link
-        href={`/trip?${text}${ownId ? `&saved=${ownId}` : "&copy=1"}`}
+        href={planner}
         prefetch={false}
         className="mt-6 flex h-12 items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
       >

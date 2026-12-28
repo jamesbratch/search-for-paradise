@@ -60,3 +60,5 @@ The cron run deletes sessions and links past their time.
 
 `src/lib/accounts/accounts.test.ts` runs every flow on a local D1 with Google mocked.
 `npm run check:cloudflare -- --accounts` does the same on the built Worker, and measures CPU.
+`npm run check:mobile` checks the maps at 390 px wide in this computer's Chrome, on the built
+Worker (offline): the trip map, its panel and full screen, My trips and a shared trip.

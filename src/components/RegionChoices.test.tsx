@@ -106,8 +106,8 @@ describe("the trip page's affiliate sentence", () => {
         places={ids.map((id) => getPlace(id)!)}
         transport={{}}
         splits={splitsFor(ids)}
-        expanded
-        onToggleExpanded={noop}
+        snap="half"
+        onSnap={noop}
         onEditStops={noop}
         undoStops={null}
         onSuggestOrder={noop}
@@ -247,8 +247,8 @@ describe("dragging stops into a new order", () => {
         trip={trip}
         places={trip.stops.map((s) => getPlace(s.destinationId)!)}
         transport={{}}
-        expanded
-        onToggleExpanded={noop}
+        snap="half"
+        onSnap={noop}
         onEditStops={noop}
         undoStops={null}
         onSuggestOrder={noop}

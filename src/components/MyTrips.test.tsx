@@ -14,7 +14,7 @@ const TRIP: TripCard = {
   id: "7",
   title: "Honeymoon",
   shareToken: null,
-  route: { href: "/trip?x&saved=7", startDate: "2027-03-01", endDate: "2027-03-11", nights: 10, stopCount: 2, countries: [{ code: "TH", name: "Thailand" }], sketch: null },
+  route: { href: "/trip?x&saved=7", startDate: "2027-03-01", endDate: "2027-03-11", nights: 10, stopCount: 2, countries: [{ code: "TH", name: "Thailand" }], preview: <svg data-preview="" /> },
 };
 
 describe("My trips", () => {
@@ -50,7 +50,9 @@ describe("My trips", () => {
     const text = container.textContent;
     for (const part of ["Honeymoon", "1 Mar – 11 Mar 2027", "10 nights · 2 stops", "🇹🇭", "In 63 days", "Plan a new trip", "me@example.com"]) expect(text).toContain(part);
     expect(text).not.toContain("Shared");
-    expect(container.querySelector("a[href='/trip?x&saved=7']")!.textContent).toBe("Open trip: Honeymoon");
+    expect([...container.querySelectorAll("a[href='/trip?x&saved=7']")].map((a) => a.textContent)).toEqual(["", "Open trip: Honeymoon"]);
+    // The picture opens the trip too.
+    expect(container.querySelector("a[href='/trip?x&saved=7'] [data-preview]")).not.toBeNull();
   });
 
   it("has a menu for the keyboard: arrows go round, Escape closes and gives the focus back", async () => {

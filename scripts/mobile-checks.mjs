@@ -1,0 +1,229 @@
+// The maps on a phone (390 × 844), in a real Chrome on the built site: npm run check:mobile.
+// Offline, with an empty map; with `shots` (a folder) it saves screenshots on the real map.
+
+import assert from "node:assert/strict";
+import path from "node:path";
+import { startChrome } from "./chrome.mjs";
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Six stops, four of them round Cebu and Bohol: their pins used to hide each other. */
+const CLOSE = ["area-coron", "area-cebu-city", "area-moalboal", "area-malapascua", "area-loboc", "area-panglao"];
+const TRIPS = [
+  CLOSE,
+  ["area-ubud", "area-canggu", "area-gili-trawangan", "area-gili-air"],
+  ["phuket", "koh-phi-phi", "koh-lanta", "krabi-ao-nang", "koh-lipe"],
+  ["area-el-nido", "area-port-barton", "area-puerto-princesa"],
+  ["agoda-9395", "area-ubud"],
+  ["area-ubud"],
+];
+
+/** What is on the trip page's map, read in the page. */
+const READ_MAP = `(() => {
+  const box = (e) => { const r = e?.getBoundingClientRect(); return r?.width ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null; };
+  const button = (text) => [...document.querySelectorAll(".route-map button")].find((b) => b.textContent.trim() === text);
+  return {
+    pins: [...document.querySelectorAll('.route-map button[aria-label^="Stop "]')].map((pin) => {
+      const r = pin.firstElementChild.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      return { label: pin.getAttribute("aria-label"), x, y, r: r.width / 2, onTop: pin.contains(document.elementFromPoint(x, y)), name: getComputedStyle(pin.querySelector("[data-name]")).display !== "none" };
+    }),
+    panel: box(document.querySelector('[aria-label="Itinerary"]')),
+    map: box(document.querySelector(".route-map")),
+    label: box([...document.querySelectorAll(".route-map p")].find((p) => p.textContent.startsWith("Route order"))),
+    credit: box(document.querySelector(".route-map .maplibregl-ctrl-attrib")),
+    expand: box(button("Expand map")),
+    close: box(button("Close")),
+    handle: box(document.querySelector('[aria-label^="Resize map"]')),
+  };
+})()`;
+
+const touches = (pin, box) =>
+  box && Math.hypot(Math.max(box.left - pin.x, 0, pin.x - box.right), Math.max(box.top - pin.y, 0, pin.y - box.bottom)) < pin.r;
+
+/** Every number in sight, apart from the others, and what a tap there would hit. */
+function assertPins(map, count, covers) {
+  assert.equal(map.pins.length, count);
+  for (const pin of map.pins) {
+    assert.ok(pin.onTop, `${pin.label} is covered`);
+    assert.ok(pin.x - pin.r >= map.map.left && pin.x + pin.r <= map.map.right && pin.y - pin.r >= map.map.top && pin.y + pin.r <= map.map.bottom, `${pin.label} is off the map`);
+    for (const cover of covers) assert.ok(!touches(pin, map[cover]), `${pin.label} is under the ${cover}`);
+  }
+  for (const [i, a] of map.pins.entries()) {
+    for (const b of map.pins.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 40, `${a.label} and ${b.label} are too close`);
+  }
+}
+
+/** Returns how many failed. */
+export async function mobileChecks({ base, password, cookie, save, share, day, shots }) {
+  const urlOf = (stops) => `start=${day(40)}&end=${day(40 + 3 * stops.length)}&stops=${stops.map((s) => `${s}:3`).join()}&adults=2&currency=USD`;
+  const ids = [];
+  for (const stops of TRIPS) ids.push(await save(urlOf(stops)));
+  const token = await share(ids[0]);
+  const TRIP = `/trip?${urlOf(CLOSE)}`;
+  const chrome = await startChrome();
+
+  async function open(size) {
+    const page = await chrome.openPhone({ ...size, realMap: Boolean(shots) });
+    const [name, value] = cookie.split(/=(.*)/s);
+    await page.call("Network.setCookie", { name, value, url: String(base) });
+    // Chrome then remembers the preview password.
+    const first = Object.assign(new URL("/favicon.ico", base), { username: "anyone", password });
+    await page.goto(first.href);
+    const go = page.goto;
+    page.goto = (url) => go(new URL(url, base).href);
+    page.map = () => page.run(READ_MAP);
+    page.shot = async (file) => {
+      if (!shots) return;
+      await wait(4_000);
+      await page.screenshot(path.join(shots, `${file}.png`));
+    };
+    /** The panel has come to rest, and the map has been fitted above it. */
+    page.panelAt = async (share, what) => {
+      await page.until(`(() => { const r = document.querySelector('[aria-label="Itinerary"]').getBoundingClientRect(); return Math.abs(r.height - ${share === null ? 110 : share * 844}) < ${share === null ? 40 : 4}; })()`, 5_000).catch(() => assert.fail(`${what}: the panel isn't there`));
+      await wait(400);
+    };
+    page.tapOn = async (box) => page.tap((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    return page;
+  }
+
+  const checks = [
+    ["trip map: every pin clear of the others, the panel, the label and the header, at all three sizes", async () => {
+      const page = await open();
+      await page.goto(TRIP);
+      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
+      const over = ["panel", "label", "expand", "credit"];
+      await page.panelAt(0.5, "at first");
+      assertPins(await page.map(), 6, over);
+      await page.shot("after-trip-half");
+
+      const handle = async () => (await page.map()).handle;
+      const dragTo = async (y, ms) => {
+        const { left, right, top } = await handle();
+        const x = (left + right) / 2;
+        await page.drag({ x, y: top + 14 }, { x, y }, ms);
+      };
+      // Not quite there: it settles at the nearest.
+      await dragTo(844 * 0.35);
+      await page.panelAt(0.7, "dragged up");
+      assertPins(await page.map(), 6, over);
+      await page.shot("after-trip-small");
+      await dragTo(800);
+      await page.panelAt(null, "dragged down");
+      assertPins(await page.map(), 6, over);
+      assert.ok((await page.map()).pins.some((p) => p.name), "names show on the large map");
+      await page.shot("after-trip-large");
+      // Then taps go between half and large.
+      await page.tapOn({ ...(await handle()), bottom: (await handle()).top + 24 });
+      await page.panelAt(0.5, "tapped at large");
+      await page.tapOn({ ...(await handle()), bottom: (await handle()).top + 24 });
+      await page.panelAt(null, "tapped at half");
+      assert.deepEqual(page.errors, []);
+    }],
+    ["trip map: a tap on each pin shows its name", async () => {
+      const page = await open();
+      await page.goto(TRIP);
+      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
+      await page.panelAt(0.5, "at first");
+      for (let i = 0; i < 6; i++) {
+        const pin = (await page.map()).pins[i];
+        await page.tap(pin.x, pin.y);
+        await page.until(`getComputedStyle(document.querySelector('.route-map button[aria-label="${pin.label}"] [data-name]')).display !== "none"`, 3_000);
+      }
+    }],
+    ["full-screen map: fills the screen, and the phone's back gesture or Close closes it", async () => {
+      const page = await open();
+      await page.goto("/privacy");
+      await page.goto(TRIP);
+      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
+      await page.panelAt(0.5, "at first");
+      const address = await page.run("location.href");
+      const isOpen = `document.querySelector('[role="dialog"][aria-label="Route map"]') !== null`;
+      for (const closeIt of [
+        async () => page.run("history.back()"),
+        async () => page.tapOn((await page.map()).close),
+      ]) {
+        await page.tapOn((await page.map()).expand);
+        await page.until(isOpen, 3_000);
+        await wait(400);
+        const map = await page.map();
+        assert.deepEqual(map.map, { left: 0, top: 0, right: 390, bottom: 844 });
+        assertPins(map, 6, ["label", "close", "credit"]);
+        assert.equal(await page.run(`document.activeElement.textContent.trim()`), "Close");
+        assert.equal(await page.run(`document.querySelectorAll(".maplibregl-map").length`), 1);
+        await page.shot("after-full-screen");
+        await closeIt();
+        await page.until(`!(${isOpen})`, 3_000);
+        await wait(400);
+        assert.equal(await page.run("location.href"), address);
+        assertPins(await page.map(), 6, ["panel", "label", "expand", "credit"]);
+      }
+      assert.deepEqual(page.errors, []);
+    }],
+    ["My trips: each card's map comes as it scrolls into view, one live map at most, and opens the trip", async () => {
+      const page = await open();
+      await page.goto("/trips");
+      const pictures = `document.querySelectorAll('a[href^="/trip?"] img').length`;
+      await page.until(`${pictures} >= 1`);
+      await wait(1_000);
+      const early = await page.run(pictures);
+      assert.ok(early < TRIPS.length, `${early} of ${TRIPS.length} loaded before scrolling`);
+      await page.shot("after-my-trips");
+      await page.run(`window.mostMaps = 0; setInterval(() => (window.mostMaps = Math.max(window.mostMaps, document.querySelectorAll(".maplibregl-map").length)), 10)`);
+      const cards = await page.run(`[...document.querySelectorAll('a[href^="/trip?"] svg')].map((svg) => {
+        svg.scrollIntoView({ block: "center" });
+        const dots = [...svg.querySelectorAll("circle")].map((c) => ({ x: +c.getAttribute("cx"), y: +c.getAttribute("cy"), r: +c.getAttribute("r") }));
+        return { dots, numbers: [...svg.querySelectorAll("text")].map((t) => t.textContent.trim()).join() };
+      })`);
+      assert.deepEqual(cards.map((c) => c.numbers).sort(), TRIPS.map((stops) => stops.map((_, i) => i + 1).join()).sort());
+      for (const { dots } of cards) {
+        for (const [i, a] of dots.entries()) for (const b of dots.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 2 * a.r);
+      }
+      for (let i = 0; i < TRIPS.length; i++) {
+        await page.run(`document.querySelectorAll('a[href^="/trip?"] svg')[${i}].scrollIntoView({ block: "center" })`);
+        await page.until(`document.querySelectorAll('a[href^="/trip?"]:has(svg)')[${i}].querySelector("img") !== null`);
+      }
+      assert.ok((await page.run("window.mostMaps")) <= 1);
+      await page.until(`document.querySelectorAll(".maplibregl-map").length === 0`, 6_000);
+      const picture = await page.run(`(() => { const r = document.querySelector('a[href^="/trip?"]:has(svg)'); r.scrollIntoView({ block: "center" }); const b = r.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; })()`);
+      await page.tapOn(picture);
+      await page.until(`location.pathname === "/trip"`);
+      assert.deepEqual(page.errors, []);
+    }],
+    ["shared trip: the same preview", async () => {
+      const page = await open();
+      await page.goto(`/shared/${token}`);
+      await page.until(`document.querySelector('a[href^="/trip?"] img') !== null`);
+      assert.equal(await page.run(`document.querySelectorAll('a[href^="/trip?"] svg text').length`), 6);
+      await page.shot("after-shared");
+    }],
+    ["desktop: the panel beside the map as before, with no handle or Expand button", async () => {
+      const page = await open({ width: 1280, height: 800, touch: false });
+      await page.goto(TRIP);
+      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
+      await wait(400);
+      const map = await page.map();
+      assert.deepEqual([map.panel, map.map], [{ left: 0, top: 0, right: 400, bottom: 800 }, { left: 400, top: 0, right: 1280, bottom: 800 }]);
+      assert.deepEqual([map.handle, map.expand], [null, null]);
+      assertPins(map, 6, []);
+      await page.shot("after-desktop");
+    }],
+  ];
+
+  let failed = 0;
+  try {
+    // Each has a page of its own, but a hidden page's timers are slowed: one at a time.
+    for (const [name, check] of checks) {
+      try {
+        await check();
+        console.log(`  ok    ${name}`);
+      } catch (error) {
+        failed++;
+        console.log(`  FAIL  ${name}\n        ${error.message.split("\n").slice(0, 8).join("\n        ")}`);
+      }
+    }
+  } finally {
+    await chrome.stop();
+  }
+  return failed;
+}

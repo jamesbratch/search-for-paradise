@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { MyTrips, type TripCard } from "@/components/MyTrips";
 import { SiteFooter } from "@/components/PrivacyLink";
-import { RouteSketch } from "@/components/RouteSketch";
+import { RoutePreview } from "@/components/RoutePreview";
 import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
 import { MY_TRIPS, readTrip } from "@/lib/accounts/paths";
@@ -38,7 +38,7 @@ export default async function MyTripsPage() {
         nights: range.ok ? range.nights : assignedNights(trip.stops),
         stopCount: places.length,
         countries: [...new Map(places.map((p) => [p.countryCode, { code: p.countryCode, name: p.country }])).values()],
-        sketch: <RouteSketch stops={places} />,
+        preview: <RoutePreview stops={places} />,
       },
     };
   });

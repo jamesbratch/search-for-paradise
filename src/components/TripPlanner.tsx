@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { fullGuidePlaces } from "@/lib/destinations";
 import type { KlookDestination } from "@/lib/klook";
+import type { Snap } from "@/lib/map-sheet";
 import { addStop, replaceStop } from "@/lib/trip-logic";
 import type { SaveState } from "@/lib/accounts/save-state";
 import { keptParams, parseTripParams, serializeTrip } from "@/lib/trip-url";
@@ -13,12 +14,17 @@ import type { RegionPicker } from "@/lib/place-index";
 import type { Place, TripStop } from "@/lib/types";
 import { ItineraryPanel } from "./ItineraryPanel";
 import { SiteHeader } from "./SiteHeader";
+import { useFullScreen } from "./use-full-screen";
 
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
 const RouteMap = dynamic(() => import("./RouteMap"), {
   ssr: false,
   loading: () => <p className="p-4 text-slate-600">Loading map…</p>,
 });
+
+/** Brings a stop's card into view in the panel. */
+const showStop = (id: string) =>
+  document.querySelector(`[data-stop="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
 
 export type EditStops = (edit: (stops: TripStop[]) => TripStop[]) => void;
 
@@ -64,7 +70,8 @@ export function TripPlanner({
     [trip, placeById],
   );
 
-  const [expanded, setExpanded] = useState(true);
+  const [snap, setSnap] = useState<Snap>("half");
+  const fullScreen = useFullScreen();
   /** How much of the map's bottom edge the mobile sheet covers; null until measured. */
   const [coveredHeight, setCoveredHeight] = useState<number | null>(null);
   /** The stops before the last "Suggest order", and the trip it belongs to. */
@@ -117,7 +124,7 @@ export function TripPlanner({
     // scrollIntoView (a field in the 12Go form did), lifting the map off the top and
     // leaving a blank strip under the sheet.
     <main className="flex h-dvh flex-col overflow-clip">
-      <div className="shrink-0 border-b border-slate-200 px-4 md:hidden">
+      <div inert={fullScreen.isOpen} className="shrink-0 border-b border-slate-200 px-4 md:hidden">
         <SiteHeader small />
       </div>
       <div className="relative min-h-0 flex-1 md:flex">
@@ -130,21 +137,28 @@ export function TripPlanner({
           save={save}
           kept={keptParams(new URLSearchParams(query)).text}
           onReplaceStop={handleReplace}
-          expanded={expanded}
-          onToggleExpanded={() => setExpanded((value) => !value)}
+          snap={snap}
+          onSnap={setSnap}
+          inert={fullScreen.isOpen}
           onEditStops={editStops}
           undoStops={undo?.query === query ? undo.stops : null}
           onSuggestOrder={handleSuggestOrder}
           onCoveredHeightChange={setCoveredHeight}
         />
-        <div className="absolute inset-0 isolate bg-slate-100 md:relative md:flex-1">
+        {/* The same map either way, so only one is ever open. */}
+        <div
+          {...(fullScreen.isOpen && { role: "dialog", "aria-modal": true, "aria-label": "Route map" })}
+          className={`isolate bg-slate-100 ${fullScreen.isOpen ? "fixed inset-0 z-50" : "absolute inset-0 md:relative md:flex-1"}`}
+        >
           {coveredHeight !== null && (
             <RouteMap
               stops={places}
               coveredHeight={coveredHeight}
               // Names collide in the small strip of map above an open sheet.
-              showNames={coveredHeight === 0 || !expanded}
+              showNames={coveredHeight === 0 || snap === "large"}
               onAdd={handleAdd}
+              onStopTap={showStop}
+              fullScreen={fullScreen}
               transport={transport}
             />
           )}

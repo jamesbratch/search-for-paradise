@@ -23,7 +23,7 @@ export type TripCard = {
     nights: number;
     stopCount: number;
     countries: { code: string; name: string }[];
-    sketch: ReactNode;
+    preview: ReactNode;
   } | null;
 };
 
@@ -153,7 +153,14 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
 
   return (
     <li className={CARD}>
-      {route ? route.sketch : <div className="h-20 rounded-t-xl bg-slate-200" />}
+      {route ? (
+        // The same as "Open trip" below, which is the one for the keyboard.
+        <Link href={route.href} prefetch={false} tabIndex={-1} className="block overflow-hidden rounded-t-xl">
+          {route.preview}
+        </Link>
+      ) : (
+        <div className="h-20 rounded-t-xl bg-slate-200" />
+      )}
       <div className="flex flex-1 flex-col p-4">
         <div className="flex min-h-6 items-center justify-between gap-2 text-sm">
           {route && <Status {...tripStatus(route, today)} />}

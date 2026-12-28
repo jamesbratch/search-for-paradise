@@ -27,6 +27,7 @@ npm run build:cloudflare
 npm run check:cloudflare                # every route and CPU times, offline with mocks
 npm run check:cloudflare -- --serve     # the built Worker with mocks, port 8790
 npm run check:cloudflare -- --accounts  # accounts (docs/accounts.md)
+npm run check:mobile                    # the maps at 390 px in Chrome, offline with mocks
 ```
 
 The preview needs a password (`PREVIEW_PASSWORD`, any username; `src/lib/preview-lock.ts`).

@@ -51,8 +51,8 @@ describe("reordering stops with the keyboard", () => {
         trip={trip}
         places={stops.map((s) => getPlace(s.destinationId)!)}
         transport={{}}
-        expanded
-        onToggleExpanded={noop}
+        snap="half"
+        onSnap={noop}
         onEditStops={(edit) => {
           stops = edit(stops);
           render();

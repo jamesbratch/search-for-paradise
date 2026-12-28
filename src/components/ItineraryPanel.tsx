@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import type { CSSProperties } from "react";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
+import type { Snap } from "@/lib/map-sheet";
 import type { SaveState } from "@/lib/accounts/save-state";
 import type { KlookDestination } from "@/lib/klook";
 import { NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
@@ -34,6 +35,7 @@ import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
 import type { EditStops } from "./TripPlanner";
+import { useSheet } from "./use-sheet";
 
 /** Bottom sheet over the map below 768px, 400px side panel from 768px up. */
 export function ItineraryPanel({
@@ -45,8 +47,9 @@ export function ItineraryPanel({
   save = null,
   kept = "",
   onReplaceStop,
-  expanded,
-  onToggleExpanded,
+  snap,
+  onSnap,
+  inert,
   onEditStops,
   undoStops,
   onSuggestOrder,
@@ -66,26 +69,18 @@ export function ItineraryPanel({
   /** keptParams' text, for links that stay with this trip. */
   kept?: string;
   onReplaceStop?: (id: string, replacementId: string) => void;
-  expanded: boolean;
-  onToggleExpanded: () => void;
+  /** How large the map above the panel is, on phones. */
+  snap: Snap;
+  onSnap: (snap: Snap) => void;
+  /** While the map is full screen. */
+  inert?: boolean;
   onEditStops: EditStops;
   /** The stops before "Suggest order", while that can still be undone. */
   undoStops: TripStop[] | null;
   onSuggestOrder: (suggested: TripStop[]) => void;
   onCoveredHeightChange: (height: number) => void;
 }) {
-  const panelRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const panel = panelRef.current;
-    if (!panel) return;
-    const desktop = window.matchMedia("(min-width: 768px)");
-    const observer = new ResizeObserver(() =>
-      onCoveredHeightChange(desktop.matches ? 0 : panel.offsetHeight),
-    );
-    observer.observe(panel);
-    return () => observer.disconnect();
-  }, [onCoveredHeightChange]);
+  const { panel, header, ...sheet } = useSheet({ snap, onSnap, onCoveredHeightChange });
 
   const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
@@ -94,20 +89,27 @@ export function ItineraryPanel({
     const townId = townInRegionStop(regionId, stopIds);
     return townId ? places[stopIds.indexOf(townId)]?.name : undefined;
   };
-  // The collapsed state only applies to the mobile sheet.
-  const body = expanded ? "" : "max-md:hidden";
+  // The panel's height only applies to the mobile sheet.
+  const body = sheet.showsBody ? "" : "max-md:hidden";
 
   return (
     <section
-      ref={panelRef}
+      ref={panel}
       aria-label="Itinerary"
-      className={`absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-slate-200 md:shadow-none ${expanded ? "h-[70dvh]" : ""}`}
+      inert={inert}
+      style={{ "--sheet": sheet.height } as CSSProperties}
+      className="absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-slate-200 md:shadow-none max-md:h-(--sheet) max-md:overflow-clip"
     >
-      <div
-        aria-hidden="true"
-        className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300 md:hidden"
-      />
-      <header className="shrink-0 border-b border-slate-200 px-4 pb-3 max-md:pb-2">
+      {/* Its 44px reach down over the dates, which aren't for tapping. */}
+      <button
+        type="button"
+        aria-label={snap === "large" ? "Resize map: drag, or tap for half" : "Resize map: drag, or tap for a large map"}
+        {...sheet.handle}
+        className="relative z-10 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:inset-x-0 after:top-0 after:h-11"
+      >
+        <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-slate-400" />
+      </button>
+      <header ref={header} className="shrink-0 border-b border-slate-200 px-4 pb-3 max-md:pb-2">
         {/* On phones it is above the map (TripPlanner). */}
         <div className="pt-1 max-md:hidden">
           <SiteHeader small />
@@ -125,15 +127,15 @@ export function ItineraryPanel({
           </p>
           <button
             type="button"
-            onClick={onToggleExpanded}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Collapse itinerary" : "Expand itinerary"}
+            onClick={sheet.toggle}
+            aria-expanded={snap !== "large"}
+            aria-label={snap !== "large" ? "Collapse itinerary" : "Expand itinerary"}
             className="-mr-2 grid size-11 cursor-pointer place-items-center text-slate-700 md:hidden"
           >
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
-              className={`size-5 fill-none stroke-current stroke-2 ${expanded ? "" : "rotate-180"}`}
+              className={`size-5 fill-none stroke-current stroke-2 ${snap !== "large" ? "" : "rotate-180"}`}
             >
               <path d="m5 7.5 5 5 5-5" />
             </svg>
@@ -276,7 +278,7 @@ function RouteStop({
   // Legs are for the old order while a stop is dragged: fade them till the drop.
   const dragging = useDndContext().active !== null;
   return (
-    <li ref={setNodeRef} style={style} className={isDragging ? DRAGGING : ""}>
+    <li ref={setNodeRef} data-stop={id} style={style} className={isDragging ? DRAGGING : ""}>
       {leg && (
         <div className={dragging ? "opacity-30 transition-opacity" : "transition-opacity"}>
           {leg}

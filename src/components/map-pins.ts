@@ -17,15 +17,13 @@ function createDot(text: string, className: string) {
 }
 
 /**
- * A numbered stop. Ignores taps so it never blocks an "add" pin beside it.
- * `compact` (the small maps on route ideas) is a 28px pin with no name.
+ * A numbered stop: a 36px pin in a 44px box, its name below, which RouteMap shows or hides.
+ * `compact` (the small maps on route ideas) is a 28px pin with no name, and not for tapping.
  */
-export function createStopPin(name: string, number: number, { compact = false } = {}) {
-  const pin = document.createElement("div");
-  pin.setAttribute("role", "img");
+export function createStopPin(name: string, number: number, { compact = false, onTap = () => {} } = {}) {
+  const pin = document.createElement(compact ? "div" : "button");
   pin.setAttribute("aria-label", `Stop ${number}: ${name}`);
-  // A 36px pin in a 44px box, its name below.
-  pin.className = "pointer-events-none relative z-10 grid size-11 place-items-center";
+  pin.className = "relative z-10 grid size-11 cursor-pointer place-items-center rounded-full";
   const dot = document.createElement("span");
   dot.className = `grid place-items-center rounded-full font-bold shadow-lg ${compact ? "size-7 text-sm" : "size-9 text-base"}`;
   Object.assign(dot.style, {
@@ -35,18 +33,41 @@ export function createStopPin(name: string, number: number, { compact = false } 
   });
   dot.textContent = String(number);
   if (compact) {
+    pin.setAttribute("role", "img");
     pin.className = "pointer-events-none relative grid size-7 place-items-center";
     pin.append(dot);
     return pin;
   }
-  const label = createName(
-    name,
-    "-mt-0.5 rounded-md px-2 py-0.5 text-sm font-bold",
-    "group-data-[names=true]/map:block",
-  );
+  const label = createName(name, "-mt-0.5 rounded-md px-2 py-0.5 text-sm font-bold", "");
+  label.dataset.name = "";
   Object.assign(label.style, { background: p.pinLabelBg, color: p.pinLabelText });
+  pin.setAttribute("type", "button");
+  pin.addEventListener("click", (event) => {
+    // Not a tap on the map as well.
+    event.stopPropagation();
+    onTap();
+  });
   pin.append(dot, label);
   return pin;
+}
+
+/** For a pin moved aside: a dot where the stop really is, and a line to its pin. */
+export function createTether() {
+  const tether = document.createElement("span");
+  tether.className = "pointer-events-none block size-2.5 rounded-full";
+  Object.assign(tether.style, { background: p.route, border: `2px solid ${p.routeCasing}` });
+  const line = document.createElement("span");
+  line.className = "absolute top-1/2 left-1/2 h-0.5 origin-left";
+  line.style.background = p.route;
+  tether.append(line);
+  /** Points at the pin, `x` and `y` px away; hidden while the pin is in its place. */
+  function pointAt({ x, y }: { x: number; y: number }) {
+    const length = Math.hypot(x, y);
+    tether.style.display = length < 6 ? "none" : "";
+    line.style.width = `${length}px`;
+    line.style.transform = `translateY(-50%) rotate(${Math.atan2(y, x)}rad)`;
+  }
+  return { element: tether, pointAt };
 }
 
 /**

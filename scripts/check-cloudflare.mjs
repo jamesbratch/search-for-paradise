@@ -6,6 +6,8 @@
 //
 // --accounts checks and measures only accounts (docs/accounts.md), which are off in every other
 // check: their secrets are missing.
+// --mobile checks the maps in Chrome at 390 px (scripts/mobile-checks.mjs); with
+// --shots=<folder> it also saves screenshots there, on the real map.
 // --serve keeps the Worker running with the same mocks, to try it in a browser.
 
 import assert from "node:assert/strict";
@@ -752,6 +754,24 @@ if (process.argv.includes("--accounts")) {
   }
   if (!process.argv.includes("--no-cpu")) await measureAccountsStart();
   process.exit(0);
+}
+
+if (process.argv.includes("--mobile")) {
+  await mf.dispose();
+  const accounts = await startAccounts();
+  base = accounts.url;
+  const { mobileChecks } = await import("./mobile-checks.mjs");
+  try {
+    const cookie = cookiesOf(await press(await newLink()));
+    const save = async (trip) => (await (await own("POST", "/api/trips", { cookie, body: { trip } })).json()).id;
+    const share = async (id) => (await (await own("POST", `/api/trips/${id}/share`, { cookie })).json()).token;
+    const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
+    process.exitCode = (await mobileChecks({ base, password: PASSWORD, cookie, save, share, day, shots })) ? 1 : 0;
+  } finally {
+    await accounts.runtime.dispose();
+    await rm(state, { recursive: true, force: true });
+  }
+  process.exit();
 }
 
 let failed = 0;
