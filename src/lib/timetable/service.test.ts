@@ -5,7 +5,7 @@ import {
   createTimetableService,
   KEEP_MS,
   notFound,
-  prefetchIsOn,
+  isTurnedOn,
   TIMETABLE_TIMEOUT_MS,
   timetableUrl,
   WARM_AFTER_MS,
@@ -304,9 +304,9 @@ describe("createTimetableService", () => {
       expect(asked).toHaveLength(4);
     });
 
-    it("is on unless its setting says off", () => {
-      for (const on of [undefined, "", "on", "1"]) expect(prefetchIsOn(on), on).toBe(true);
-      for (const off of ["off", " OFF ", "0", "false", "no"]) expect(prefetchIsOn(off), off).toBe(false);
+    it("is off unless its setting says on", () => {
+      for (const off of [undefined, "", " ", "off", "0", "false", "no", "later"]) expect(isTurnedOn(off), off).toBe(false);
+      for (const on of ["on", " ON ", "1", "true", "yes"]) expect(isTurnedOn(on), on).toBe(true);
     });
 
     it("stops at a failure and leaves that leg for a day, and asks nothing while 12Go blocks us", async () => {

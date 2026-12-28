@@ -28,6 +28,7 @@ export const OPTIONAL_SETTINGS = [
   "GEMINI_MODEL",
   "SUGGEST_DAILY_CAP",
   "TWELVE_GO_PREFETCH",
+  "TWELVE_GO_RESOLVER",
   // Accounts (docs/accounts.md): off unless all but MAGIC_LINKS_TO_CONSOLE, which is local only, are there.
   "BETTER_AUTH_SECRET",
   "MAGIC_LINKS_TO_CONSOLE",

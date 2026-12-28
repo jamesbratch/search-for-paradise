@@ -236,6 +236,8 @@ including new ones [21]. Switch that on first, so the app is never public by acc
 
 ## 9. Background 12Go lookups
 
+**Paused (28 Dec 2026)** until 12Go replies: see "Questions to send" in section 10.
+
 **Update after Phase A:** visitors' own lookups finish inside the Durable Object, so launch doesn't need
 this cron job. It remains an option for filling in names before anyone asks.
 
@@ -285,7 +287,14 @@ Steps 2 to 4 are "Phase A": local work on the `cloudflare` branch, with nothing 
 - **12Go affiliate team:** May we call the Timetable Service from Cloudflare Workers, caching each
   route for a week? May we ask ahead of visitors, one route every 15 minutes, and look up your names
   for places the same way? What request rate is allowed? Can you allow our Worker if your firewall
-  blocks it?
+  blocks it? Your traffic rules prohibit iframes: may we show your search form widget inside a frame
+  of our own page?
+
+  **Both background jobs are paused pending 12Go's reply (28 Dec 2026):** the timetable pre-fetch and
+  the 15-minute place-name lookup are off in code. If 12Go agrees, add `TWELVE_GO_PREFETCH` and
+  `TWELVE_GO_RESOLVER` to the Worker as Secrets, each set to `on`. Not paused: timetable requests a
+  visitor starts, the name lookup that opening a leg can start, the one-week storage, and the
+  openrouteservice road warm-up.
 
   Why it matters (read 28 Dec 2026): the [Terms of Use](https://12go.asia/en/terms), 9.3, forbid
   without "express written consent" to "Use bots, scrapers, or similar automated tools to access,

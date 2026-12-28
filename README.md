@@ -254,7 +254,8 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
   `data/12go-names.json` (a hand-reviewed entry always wins). Entries that fail the
   checks are dropped when read. On Cloudflare the `12go` Durable Object keeps them
   instead.
-- **Background resolver** (`src/lib/timetable/resolver.ts`, Cloudflare only): a cron run
+- **Background resolver** (`src/lib/timetable/resolver.ts`, Cloudflare only): paused until
+  12Go agrees (`docs/cloudflare-plan.md`, section 10). With `TWELVE_GO_RESOLVER=on`, a cron run
   every 15 minutes looks up one place at most, inside the `12go` Durable Object, so it
   shares the block gate and the live app uses a new name at once. Pair lookups from the 5
   nearest places in the country with a confirmed slug, plus the nearest major hub

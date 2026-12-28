@@ -56,9 +56,10 @@ dashboard edit, even a new secret).
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | No "See live flights" button |
 | `ORS_API_KEY` | No road distances or drive times |
 
-Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200), and `TWELVE_GO_PREFETCH`:
-set it to `off` to stop the 15-minute job asking 12Go for timetables ahead of visitors. Add it as a
-**Secret** like the others, so that deploys keep it; it takes effect at once. Delete it to start again.
+Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200), and `TWELVE_GO_PREFETCH`
+and `TWELVE_GO_RESOLVER`, which turn on the two background 12Go jobs when set to `on` ("12Go names",
+below). Add them as a **Secret** like the others, so that deploys keep them; they take effect at once.
+Delete one to turn its job off again.
 
 AI ideas need no key: they use Workers AI through the `AI` binding in `cloudflare.config.ts`.
 `GEMINI_API_KEY` is still set on the Worker but nothing reads it, unless `AI_PROVIDER` is set to
@@ -85,18 +86,22 @@ To change it, edit the secret. When the site opens to the public, remove the loc
 
 ## 12Go names
 
-Every 15 minutes the site looks up one more place's 12Go name by itself (a Cron Trigger, set up by
-the deploy; the first run can take up to 15 minutes to start). To see how far it is, open this in the
-browser, with the usual password:
+**Paused:** both background jobs below are off until 12Go replies (`docs/cloudflare-plan.md`,
+section 10). Visitors' own timetable requests go on, and so does the name lookup that starts when
+a visitor opens a leg whose place has no 12Go name yet.
+
+With `TWELVE_GO_RESOLVER` set to `on`, the site looks up one more place's 12Go name every 15 minutes
+(a Cron Trigger, set up by the deploy). To see how far it is, open this in the browser, with the
+usual password:
 
 `https://searchforparadise.com/api/admin/12go-names?view=progress`
 
 Each lookup is also one line in the Worker's **Logs**: search for `12go-resolver`.
 
-The same run asks 12Go for one timetable at most between traveller places under 250 km apart, so
-that visitors find them stored: 12Go takes 20 to 25 seconds to answer for a route nobody has asked
-about lately. Timetables are kept for a week; one over a day old is shown at once and replaced in
-the background.
+With `TWELVE_GO_PREFETCH` set to `on`, the same run asks 12Go for one timetable at most between
+traveller places under 250 km apart, so that visitors find them stored: 12Go takes 20 to 25 seconds
+to answer for a route nobody has asked about lately. Whether or not it is on, timetables are kept for
+a week; one over a day old is shown at once, and replaced in the background when a visitor opens it.
 
 To review the names and keep them in the repository, from the project folder (`curl` asks for the
 password; `-f` leaves the file alone if anything is wrong):

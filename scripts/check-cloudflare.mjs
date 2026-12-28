@@ -137,7 +137,7 @@ const start = (extra = {}) =>
       modules: files.map((file) => ({ type: "ESModule", path: file })),
       compatibilityDate: config.compatibilityDate,
       compatibilityFlags: config.compatibilityFlags,
-      bindings: SECRETS,
+      bindings: { ...SECRETS, TWELVE_GO_PREFETCH: "on", TWELVE_GO_RESOLVER: "on" },
       ai: { binding: "AI", remoteProxyConnectionString: new URL(`http://127.0.0.1:${aiServer.address().port}`) },
       d1Databases: { DB: "accounts" },
       r2Buckets: { HOTELS: config.env.HOTELS.name },
@@ -396,7 +396,7 @@ check("roads: 5 visitors at once share one lookup, and island legs have none", a
   assert.equal((await get("/api/road?from=area-gili-trawangan&to=area-gili-air")).status, 404);
   assert.equal(sent.roads, 1);
 });
-check("the cron run looks up one 12Go name, one timetable and five road legs, and the export has the name, behind the password", async () => {
+check("with both 12Go jobs on, the cron run looks up one 12Go name, one timetable and five road legs, and the export has the name, behind the password", async () => {
   assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
   const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
   const before = await read("");
@@ -425,14 +425,18 @@ check("the cron run looks up one 12Go name, one timetable and five road legs, an
   assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
   assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
 });
-check("TWELVE_GO_PREFETCH=off: the cron run asks 12Go for no timetable, only the name", async () => {
-  const runtime = start({ bindings: { ...SECRETS, TWELVE_GO_PREFETCH: "off" }, resourcePersistencePath: undefined });
+check("by default the cron run asks 12Go nothing, still looks up five roads, and a visitor's timetable works", async () => {
+  const runtime = start({ bindings: SECRETS, resourcePersistencePath: undefined });
   try {
-    await runtime.ready;
+    const url = await runtime.ready;
     await makeTables(runtime);
     const asked = sent["12go"];
+    const roads = sent.roads;
     assert.equal((await (await runtime.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
-    assert.equal(sent["12go"], asked + 1);
+    assert.equal(sent["12go"], asked);
+    assert.equal(sent.roads, roads + 5);
+    assert.equal((await (await get(new URL(LEG, url))).json()).status, "ok");
+    assert.ok(sent["12go"] > asked);
   } finally {
     await runtime.dispose();
   }

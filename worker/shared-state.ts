@@ -13,7 +13,7 @@ import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/servic
 import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
 import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
-import { prefetchIsOn } from "../src/lib/timetable/service";
+import { isTurnedOn } from "../src/lib/timetable/service";
 import { type AdminView, createTwelveGo } from "../src/lib/timetable/twelve-go";
 import { createStoredLimiter } from "../src/lib/rate-limit";
 import { airportsWithin, flightEndsFor, transportFor } from "../src/lib/transport";
@@ -87,14 +87,15 @@ export class SharedState extends DurableObject<Env> {
     return this.go.timetable(getPlace(fromId)!, getPlace(toId)!);
   }
 
-  /** The cron run: looks up one place's 12Go name at most, in under 12 minutes. */
+  /** The cron run, if turned on: looks up one place's 12Go name at most, in under 12 minutes. */
   async resolveNext() {
+    if (!isTurnedOn(this.settings.TWELVE_GO_RESOLVER)) return;
     await this.go.resolveNext();
   }
 
-  /** The cron run: asks 12Go for one timetable at most, so that visitors find it stored. */
+  /** The cron run, if turned on: asks 12Go for one timetable at most, so that visitors find it stored. */
   async warmTimetables() {
-    if (!prefetchIsOn(this.settings.TWELVE_GO_PREFETCH)) return;
+    if (!isTurnedOn(this.settings.TWELVE_GO_PREFETCH)) return;
     await this.go.warmTimetables();
   }
 
