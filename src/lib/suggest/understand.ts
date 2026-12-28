@@ -147,10 +147,14 @@ export function readUnderstanding(raw: unknown, text: string, find: (name: strin
   // What the AI left out, whatever its reason, is still listed.
   const missed = farPlacesIn(text).map((name) => ({ written: name, name }));
   const ours: string[] = [];
+  /** Names like "Kuta (Lombok)" written in full, though the AI may give them in pieces. */
+  const inFull: string[] = [];
   for (const mention of [...reply.data.mentions.slice(0, MAX_MENTIONS), ...missed]) {
     const written = withoutCountry(mention?.written ?? "").slice(0, NAME_LIMIT);
     const key = compact(written);
     if (!mention || key.length < 2 || !said.includes(key) || WHOLE_REGION.has(key)) continue;
+    // The "Lombok" of "Kuta (Lombok)" is no place of its own.
+    if (inFull.some((name) => name !== key && name.includes(key) && !said.replaceAll(name, " ").includes(key))) continue;
     // "Mexico" is the country, not Mexico (Pampanga); "Mexico Pampanga" is ours.
     const far = isFarPlace(written);
     if (far && ours.some((name) => name.includes(key))) continue;
@@ -163,6 +167,13 @@ export function readUnderstanding(raw: unknown, text: string, find: (name: strin
     if (places.length > 1 && named.length) {
       const there = places.filter((p) => named.includes(p.countryCode));
       if (there.length) places = there;
+    }
+    if (places.length > 1) {
+      const written = places.filter((p) => compact(p.name) !== key && said.includes(compact(p.name)));
+      if (written.length === 1) {
+        places = written;
+        inFull.push(compact(written[0].name));
+      }
     }
     if (places.length > 1) {
       if (!unclear.some((u) => compact(u.name) === key)) unclear.push({ name: written, options: places.slice(0, 6) });

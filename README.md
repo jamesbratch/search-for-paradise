@@ -541,9 +541,12 @@ each (`src/lib/suggest/understand.ts` and `ideas.ts`):
    Other places only make up the four. Direct flights are those recent Aviasales searches
    found, in any month (one search per airport and market, kept 24 hours, within the
    flight cards' daily cap); without that data no flight is claimed. The
-   words never reach this prompt. The AI picks from at most 24 of our places and gives
-   a reason each; other ids are rejected, and reasons with prices, times, distances or
-   availability are dropped. Distances and how to get there come from our own data.
+   words never reach this prompt. Places on the same island as a named one come
+   first (`src/data/landmasses.json`; not on the mainland), then others near by, then those by
+   flight. The AI picks from at most 24 of our places and gives a reason each, about 12 general
+   words; other ids are rejected, and reasons that are longer, make a detailed claim (sand,
+   surf quality, animals) or give prices, times, distances or availability are replaced by
+   "Worth a look for surf", say, or dropped. Distances and how to get there come from our own data.
 
 Both steps share the country flow's limits (5 a minute and 30 a day per address, and
 `SUGGEST_DAILY_CAP`) and its 24-hour cache. The words are never logged, and only a

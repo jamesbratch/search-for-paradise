@@ -19,18 +19,23 @@ import type { SuggestError } from "./errors";
 import { INTERESTS, type Interest } from "./options";
 import { askAi, createSuggestionLimits } from "./service";
 import { buildUnderstandPrompt, createPlaceFinder, readUnderstanding } from "./understand";
-import { clip, hasPriceOrDuration } from "./validate";
+import { hasPriceOrDuration } from "./validate";
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const INCOMPLETE_CACHE_MS = 10 * 60 * 1000;
 export const MAX_IDEA_CANDIDATES = 24;
-export const REASON_LIMIT = 110;
+/** Short and general, so there is little to get wrong: we can't check what a place is like. */
+export const REASON_WORDS = 12;
+/** A word or two over is let through. */
+const MAX_REASON_WORDS = REASON_WORDS + 2;
+export const REASON_LIMIT = 90;
 
 type Failure = { ok: false; error: SuggestError };
 export type UnderstandResult = { ok: true; generatedBy: string; understood: Understood } | Failure;
 export type IdeasResult = { ok: true; generatedBy: string; ideas: Idea[] } | Failure;
 
-export type IdeaCandidate = { place: Place; from: Idea["from"] };
+/** `sameIsland`: on the island of a place the traveller named. Never set on the mainland. */
+export type IdeaCandidate = { place: Place; from: Idea["from"]; sameIsland?: true };
 /** Airports with direct flights from an anchor's airport, in recent searches: our own flight data. */
 export type DirectFlights = { from: FlightAirport; to: ReadonlySet<string> };
 export type IdeaData = {
@@ -46,6 +51,8 @@ export type IdeaData = {
 export const FLIGHT_KM = 1000;
 /** What a boat or a long road after the flight counts for, when choosing. */
 const ONWARD_KM = 150;
+/** In landmasses.json: too big for "the same piece of land" to mean much. */
+const MAINLAND = "mainland";
 /** One big airport shouldn't fill the list with its own surroundings. */
 const PER_AIRPORT = 4;
 
@@ -69,8 +76,8 @@ export async function directFlightsFor(anchors: Place[], data: IdeaData) {
 }
 
 /**
- * The places the AI may choose from, best first: those near the named places by road or
- * boat, then those with direct flights from them. Traveller places only, unless fewer
+ * The places the AI may choose from, best first: those on the same island as a named
+ * place, then others near them by road or boat, then those with direct flights from them. Traveller places only, unless fewer
  * than four fit; then the nearest others make up the four, and after those, traveller
  * places further away. With only a country, the country flow's own order.
  */
@@ -89,11 +96,12 @@ export function ideaCandidates(
   }
 
   const { transportOf, airportsOf } = data;
+  const islands = new Set(anchors.map((a) => transportOf(a.id).landmass).filter((land) => land && land !== MAINLAND));
   const found = nearestPlaces(entries, anchors, { countryCode: request.countryCode ?? undefined }).map(({ place, km, nearest, traveller }) => {
     // The date only goes into links, and none is made here.
     const leg = buildLeg({ from: nearest, to: place, fromTransport: transportOf(nearest.id), toTransport: transportOf(place.id), date: "" });
     const linked = (leg.slugs.from !== null && leg.slugs.to !== null) || leg.byLand;
-    const base = { place, traveller, airport: "" };
+    const base = { place, traveller, airport: "", sameIsland: islands.has(transportOf(place.id).landmass) };
     // Close by, or a bus ride away, nobody flies.
     if (km >= (leg.byLand ? SHORT_LEG_KM : NEARBY_KM)) {
       const airports = airportsOf(place.id, NEARBY_KM);
@@ -118,7 +126,7 @@ export function ideaCandidates(
   const byRank = (list: Found[]) => list.sort((a, b) => a.rank - b.rank);
   const fits = (c: Found) => c.kind !== "far";
 
-  const near = byRank(found.filter((c) => c.traveller && c.kind === "near"));
+  const near = byRank(found.filter((c) => c.traveller && c.kind === "near")).sort((a, b) => Number(b.sameIsland) - Number(a.sameIsland));
   const perAirport = new Map<string, number>();
   const flown = byRank(found.filter((c) => c.traveller && c.kind === "flight")).filter(({ airport }) => {
     perAirport.set(airport, (perAirport.get(airport) ?? 0) + 1);
@@ -133,16 +141,20 @@ export function ideaCandidates(
   fill(byRank(found.filter((c) => !c.traveller && fits(c))), MIN_IDEAS);
   if (picked.length < MIN_IDEAS) fill(byRank(found.filter((c) => c.traveller && !fits(c))), MAX_IDEA_CANDIDATES);
   fill(byRank(found.filter((c) => !c.traveller && !fits(c))), MIN_IDEAS);
-  // Nearest first, those with flights after those without.
-  const order = { near: 0, flight: 1, far: 2 };
+  // The same island, then nearby, then by flight; the nearest first in each.
+  const order = { near: 1, flight: 2, far: 3 };
+  const tier = (c: Found) => (c.sameIsland && c.kind === "near" ? 0 : order[c.kind]);
   return picked
-    .sort((a, b) => order[a.kind] - order[b.kind] || a.from.km - b.from.km)
-    .map(({ place, from }) => ({ place, from }));
+    .sort((a, b) => tier(a) - tier(b) || a.from.km - b.from.km)
+    .map((c) => ({ place: c.place, from: c.from, ...(tier(c) === 0 && { sameIsland: true as const }) }));
 }
 
 const isFlown = (c: IdeaCandidate) => c.from?.flight === true;
 /** By road or boat: under the distance where the leg card starts to say "by flight". */
 const isNear = (c: IdeaCandidate) => c.from !== null && !isFlown(c) && c.from.km < SHORT_LEG_KM;
+
+const isSameIsland = (c: IdeaCandidate) => c.sameIsland === true;
+const isOtherIsland = (c: IdeaCandidate) => !c.sameIsland;
 
 /** Only our own names, ids and choices: the traveller's words never reach this prompt. */
 export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidate[]): AiRequest {
@@ -154,15 +166,19 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
       "Reply only with JSON that matches the response schema.",
       "Rules:",
       "- Use only placeId values from the candidate list, each once. Never invent places or ids.",
-      `- Choose ${Math.min(MIN_IDEAS, count)} to ${count} places that go well with the places in goingTo. Candidates come nearest first: prefer nearer ones.`,
+      `- Choose ${Math.min(MIN_IDEAS, count)} to ${count} places that go well with the places in goingTo. Candidates come best first: prefer earlier ones.`,
+      ...(candidates.some(isSameIsland)
+        ? ["- sameIsland true: on the same island as a place in goingTo. Take those that suit the trip first, before places on other islands."]
+        : []),
       ...(interests.length
         ? [
             "- Each place must itself be well known for at least one of the interests. Choose fewer places rather than one that is not.",
-            "- matches: which of the interests the place itself is well known for. Be strict: a surf trip is not suited by a city of temples.",
+            "- matches: which of the interests are among the two or three things the place is best known for. Be strict and leave out any you are not sure of: a surf trip is not suited by a city of temples, nor by a village known for diving.",
             '- reachedBy, where given, is "land or sea" or "flight". Choose one reached by flight only if it suits the interests as well as the others do.',
           ]
         : ['- reachedBy, where given, is "land or sea" or "flight": choose at least one of each kind that is there.']),
-      `- reason: one sentence, at most ${REASON_LIMIT} characters, on what the place itself is known for and why it fits.`,
+      `- reason: a few general words on why the place fits, at most ${REASON_WORDS} words, not a full sentence. For example "quiet beaches and island scenery", "laid-back surf town" or "temples and old streets".`,
+      "- In reason, keep to the one main thing the place is commonly known for. Never state details that may be wrong: the colour of sand or water, how good or reliable the surf is or whom it suits, kinds of waves, animals, coral, numbers or names of sights. No superlatives or sales talk, such as best, famous, pristine, perfect or world-class. If you are not sure, be more general. Use British spelling.",
       "- Never mention prices, costs, currencies, distances, travel times, how to get there, flights, airports, ferries, being a gateway or hub, schedules, opening times, availability, the weather, web addresses, or hotel or company names.",
     ].join("\n"),
     prompt: JSON.stringify({
@@ -175,6 +191,7 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
         placeId: c.place.id,
         name: c.place.name,
         country: c.place.country,
+        ...(c.sameIsland && { sameIsland: true }),
         ...(isFlown(c) ? { reachedBy: "flight" } : isNear(c) && { reachedBy: "land or sea" }),
       })),
     }),
@@ -203,10 +220,28 @@ export function buildIdeasPrompt(request: IdeasRequest, candidates: IdeaCandidat
 
 const NOT_FOR_AI = /https?:|www\.|\.(?:com|net|org)\b|\d\s*(?:km|kilomet|miles?\b)|\b(?:availab|sold out|discount|cheapest|free of charge|timetable|schedule|departs?|opens? at|flights?\b|fly(?:ing)?\b|airports?|ferr(?:y|ies)|gateway|transport hub|book (?:now|at|with))/i;
 
+/** Details nobody has checked, and sales talk. */
+const TOO_SPECIFIC =
+  /\d|\b(?:white|golden|pink|black|powdery?|turquoise|crystal|emerald|azure)\b|\b(?:whale|shark|turtle|dolphin|manta|monkey|tarsier|dragon|coral|wildlife|marine life)s?\b|\b(?:reliable|consistent|gentle|mellow|(?:reef|point|beach) breaks?|beginners?|experienced|all levels)\b|\b(?:best|finest|famous|famed|legendary|iconic|pristine|perfect|stunning|breathtaking|unspoilt|untouched|world[\s-]class|renowned|must[\s-]see)\b/i;
+
+/** The AI's few words, or null when they say more than they should. */
+export function readReason(text: string): string | null {
+  const reason = text.replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  if (!reason || reason.length > REASON_LIMIT || reason.split(" ").length > MAX_REASON_WORDS) return null;
+  if (hasPriceOrDuration(reason) || NOT_FOR_AI.test(reason) || TOO_SPECIFIC.test(reason)) return null;
+  return reason[0].toUpperCase() + reason.slice(1);
+}
+
+/** Instead of a reason that says too much: the interest the AI matched the place to, if it is a thing to go for. */
+function plainReason(matches: unknown[], interests: Interest[]): string | null {
+  const known = interests.find((i) => !["relaxing", "budget", "luxury"].includes(i) && matches.includes(INTERESTS[i]));
+  return known ? `Worth a look for ${INTERESTS[known].toLowerCase()}` : null;
+}
+
 /**
  * The AI's choices that are on our list, each once, in our order; our own first ones
- * without a reason make up the four when it gave fewer, and make sure of one place by
- * land or sea and one by direct flight where we have both. With interests, only choices
+ * without a reason make up the four when it gave fewer, and make sure of one place on the
+ * same island, one by land or sea and one by direct flight where we have both. With interests, only choices
  * the AI says match one count, nothing is added for the mix, and only places near the
  * named ones make up the four. None when it gave none at all.
  */
@@ -230,11 +265,11 @@ export function readIdeas(raw: unknown, candidates: IdeaCandidate[], interests: 
       rejected++;
       continue;
     }
-    chosen.set(placeId, hasPriceOrDuration(reason) || NOT_FOR_AI.test(reason) ? null : clip(reason, REASON_LIMIT) || null);
+    chosen.set(placeId, readReason(reason) ?? plainReason(matches, interests));
     if (chosen.size === MAX_IDEAS) break;
   }
   if (!answered) return { ideas: [], rejected };
-  for (const [isKind, isOther] of wanted.size ? [] : [[isNear, isFlown], [isFlown, isNear]]) {
+  for (const [isKind, isOther] of wanted.size ? [] : [[isSameIsland, isOtherIsland], [isNear, isFlown], [isFlown, isNear]]) {
     const first = candidates.find(isKind);
     if (!first || candidates.some((c) => isKind(c) && chosen.has(c.place.id))) continue;
     // Full: the last of the other kind gives way.
@@ -317,7 +352,7 @@ export function createIdeasService({
     async ideas(request: IdeasRequest, visitor: string, now = Date.now()): Promise<IdeasResult> {
       if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
       let complete = true;
-      return once<IdeasResult>(`near3:${ideasKey(request)}`, now, async () => {
+      return once<IdeasResult>(`near4:${ideasKey(request)}`, now, async () => {
         const direct = await directFlightsFor(request.anchorIds.map((id) => getPlace(id)!), data);
         complete = direct.complete;
         const candidates = ideaCandidates(entries, request, data, direct.flights);
