@@ -1,10 +1,12 @@
 // Every accounts flow, through the route handlers, on a real local D1 database.
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as googleCallback from "@/app/api/auth/callback/google/route";
+import * as codeRoute from "@/app/api/account/code/route";
 import * as confirmRoute from "@/app/api/account/confirm/route";
 import * as googleRoute from "@/app/api/account/google/route";
 import * as linkRoute from "@/app/api/account/link/route";
@@ -15,7 +17,10 @@ import * as shareRoute from "@/app/api/trips/[id]/share/route";
 import * as tripsRoute from "@/app/api/trips/route";
 import SharedTripPage from "@/app/shared/[token]/page";
 import { platform } from "@/lib/platform";
+import { createMemoryStore } from "../store";
+import { createCodeGuard, WRONG_CODES_PER_ADDRESS, WRONG_CODES_PER_VISITOR } from "./code-guard";
 import type { Database } from "./database";
+import { CODE_TRIES } from "./limits";
 import { safeNext } from "./paths";
 import { saveStateFor } from "./save-state";
 import { type Accounts, createAccounts } from "./service";
@@ -38,7 +43,7 @@ const OTHER_TRIP = TRIP.replace("koh-lanta:6", "koh-lipe:6");
 
 let mf: Miniflare;
 let db: Database;
-let links: { email: string; url: URL }[] = [];
+let links: { email: string; url: URL; code: string }[] = [];
 let allowAddress = vi.fn<(key: string) => Promise<boolean>>();
 
 beforeAll(async () => {
@@ -55,12 +60,14 @@ beforeEach(async () => {
   pageCookie = "";
   allowAddress = vi.fn<(key: string) => Promise<boolean>>().mockResolvedValue(true);
   mocked.allow = vi.fn(async () => true);
+  const guard = createCodeGuard(createMemoryStore());
   mocked.accounts = createAccounts({
     db,
     secret: "a-test-secret-kX92mQpL7vR4tZ8wB3nY6cD1",
     google: { clientId: "client", clientSecret: "client-secret" },
-    deliver: async (email, url) => void links.push({ email, url: new URL(url) }),
+    deliver: async (email, url, code) => void links.push({ email, url: new URL(url), code }),
     allowAddress: (key) => allowAddress(key),
+    codes: { tryCode: async (key, visitor) => guard.tryCode(key, visitor), codeWorked: async (key, visitor) => guard.codeWorked(key, visitor) },
   });
   vi.unstubAllGlobals();
 });
@@ -86,6 +93,10 @@ const rows = async (table: string) => (await db.prepare(`SELECT * FROM ${table}`
 const askLink = (email: string, next?: string) => linkRoute.POST(request("POST", "/api/account/link", { body: { email, next } }));
 const press = (url: URL, headers?: Record<string, string>) =>
   confirmRoute.POST(request("POST", "/api/account/confirm", { form: Object.fromEntries(url.searchParams), headers }));
+const typeCode = (email: string, code: string, { next, ip = "203.0.113.5", ...headers }: Record<string, string> = {}) =>
+  codeRoute.POST(request("POST", "/api/account/code", { body: { email, code, next }, headers: { "cf-connecting-ip": ip, ...headers } }));
+/** Six digits that are not the code. */
+const wrong = (code: string, by = 1) => String((Number(code) + by) % 1_000_000).padStart(6, "0");
 async function signIn(email: string) {
   await askLink(email);
   return cookiesOf(await press(links.at(-1)!.url));
@@ -124,7 +135,7 @@ describe("sign-in links", () => {
   it("keeps only a hash of the token, and an expired one signs nobody in", async () => {
     await askLink("ann@example.com");
     const token = links[0].url.searchParams.get("token")!;
-    const [stored] = await rows('"verification"');
+    const stored = (await rows('"verification"')).find((row) => String(row.identifier).startsWith("magic-link:"))!;
     expect(JSON.stringify(stored)).not.toContain(token);
     const minutes = (Date.parse(String(stored.expiresAt)) - Date.now()) / 60_000;
     expect(minutes).toBeGreaterThan(9);
@@ -167,6 +178,121 @@ describe("sign-in links", () => {
     await askLink("ann@example.com");
     for (const origin of ["https://evil.example", "null", ""]) expect((await press(links[0].url, { origin })).status).toBe(403);
     expect(cookiesOf(await press(links[0].url))).not.toBe("");
+  });
+});
+
+describe("sign-in codes", () => {
+  it("signs in once, whatever the spaces and capitals, without showing scripts the session", async () => {
+    const next = `/trip?${TRIP}&save=1`;
+    await askLink("Ann@Example.com", next);
+    const { code } = links[0];
+    expect(code).toMatch(/^\d{6}$/);
+    const first = await typeCode("ANN@example.com", ` ${code.slice(0, 3)} ${code.slice(3)} `, { next });
+    expect([first.status, await first.json()]).toEqual([200, { next }]);
+    expect(first.headers.get("set-cookie")).toMatch(/session_token=.*HttpOnly.*SameSite=Lax/i);
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    expect((await save(cookiesOf(first), TRIP)).status).toBe(200);
+    expect(await rows('"user"')).toMatchObject([{ email: "ann@example.com", name: "", image: null }]);
+    expect(await rows('"session"')).toMatchObject([{ ipAddress: null, userAgent: null }]);
+
+    const second = await typeCode("ann@example.com", code);
+    expect([second.status, await second.json(), cookiesOf(second)]).toEqual([400, { error: "wrong-code" }, ""]);
+  });
+
+  it("uses up the link with the code, and the code with the link, for that address only", async () => {
+    await askLink("bob@example.com");
+    await askLink("ann@example.com");
+    expect((await typeCode("ann@example.com", links[1].code)).status).toBe(200);
+    expect((await press(links[1].url)).headers.get("location")).toContain("INVALID_TOKEN");
+
+    await askLink("ann@example.com");
+    expect(cookiesOf(await press(links[2].url))).not.toBe("");
+    expect((await typeCode("ann@example.com", links[2].code)).status).toBe(400);
+    expect((await typeCode("bob@example.com", links[0].code)).status).toBe(200);
+  });
+
+  it("is the same account as the link", async () => {
+    await signIn("ann@example.com");
+    await askLink("ann@example.com");
+    await typeCode("ann@example.com", links.at(-1)!.code);
+    expect(await rows('"user"')).toHaveLength(1);
+  });
+
+  it("works for one of two tries at the same moment", async () => {
+    await askLink("ann@example.com");
+    const answers = await Promise.all([1, 2].map(() => typeCode("ann@example.com", links[0].code)));
+    expect(answers.filter((r) => cookiesOf(r) !== "")).toHaveLength(1);
+  });
+
+  it("keeps no code that six digits' worth of guesses would undo, and lasts 10 minutes", async () => {
+    await askLink("ann@example.com");
+    const stored = (await rows('"verification"')).find((row) => row.identifier === "sign-in-otp-ann@example.com")!;
+    const { code } = links[0];
+    expect(stored.value).not.toContain(code);
+    expect(stored.value).not.toContain(createHash("sha256").update(code).digest("base64url"));
+    const minutes = (Date.parse(String(stored.expiresAt)) - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(9);
+    expect(minutes).toBeLessThanOrEqual(10);
+
+    await db.prepare('UPDATE "verification" SET "expiresAt" = ?').bind(new Date(Date.now() - 1000).toISOString()).run();
+    const late = await typeCode("ann@example.com", code);
+    expect([late.status, await late.json()]).toEqual([400, { error: "wrong-code" }]);
+    expect(await rows('"session"')).toEqual([]);
+  });
+
+  it("is the newest one only, for the address it was sent to", async () => {
+    await askLink("ann@example.com");
+    await askLink("ann@example.com");
+    await askLink("bob@example.com");
+    const [old, latest, bobs] = links.map((l) => l.code);
+    if (old !== latest) expect((await typeCode("ann@example.com", old)).status).toBe(400);
+    if (bobs !== latest) expect((await typeCode("ann@example.com", bobs)).status).toBe(400);
+    expect((await typeCode("ann@example.com", latest)).status).toBe(200);
+  });
+
+  it("answers the same for a wrong code and for an address that never asked", async () => {
+    await askLink("ann@example.com");
+    const known = await typeCode("ann@example.com", wrong(links[0].code));
+    const unknown = await typeCode("bob@example.com", "123456");
+    expect([known.status, await known.text()]).toEqual([unknown.status, await unknown.text()]);
+    expect(await rows('"user"')).toEqual([]);
+  });
+
+  it("stops after too many wrong tries, even for the right code; the link still works", async () => {
+    await askLink("ann@example.com");
+    const { code, url } = links[0];
+    for (let i = 1; i <= CODE_TRIES; i++) expect((await typeCode("ann@example.com", wrong(code, i))).status).toBe(400);
+    expect((await typeCode("ann@example.com", code)).status).toBe(400);
+    expect(cookiesOf(await press(url))).not.toBe("");
+  });
+
+  it("limits wrong codes for an address across new emails and visitors", async () => {
+    for (let i = 0; i < WRONG_CODES_PER_ADDRESS; i++) {
+      if (i % CODE_TRIES === 0) await askLink("ann@example.com");
+      expect((await typeCode("ann@example.com", wrong(links.at(-1)!.code), { ip: `198.51.100.${i}` })).status).toBe(400);
+    }
+    await askLink("ann@example.com");
+    const { code, url } = links.at(-1)!;
+    const refused = await typeCode("ann@example.com", code, { ip: "198.51.100.200" });
+    expect([refused.status, await refused.json(), cookiesOf(refused)]).toEqual([429, { error: "too-many-codes" }, ""]);
+    expect(cookiesOf(await press(url))).not.toBe("");
+  });
+
+  it("limits one visitor's wrong codes across addresses, and nobody else's", async () => {
+    for (let i = 0; i < WRONG_CODES_PER_VISITOR; i++) expect((await typeCode(`person${i}@example.com`, "123456")).status).toBe(400);
+    await askLink("ann@example.com");
+    expect((await typeCode("ann@example.com", links[0].code)).status).toBe(429);
+    expect((await typeCode("ann@example.com", links[0].code, { ip: "198.51.100.1" })).status).toBe(200);
+  });
+
+  it("refuses what isn't a code, other sites and too many requests, without using a try", async () => {
+    await askLink("ann@example.com");
+    const { code } = links[0];
+    for (const bad of ["", "12345", "1234567", "abcdef"]) expect((await typeCode("ann@example.com", bad)).status).toBe(400);
+    expect((await typeCode("ann@example.com", code, { origin: "https://evil.example" })).status).toBe(403);
+    mocked.allow.mockResolvedValueOnce(false);
+    expect((await typeCode("ann@example.com", code)).status).toBe(429);
+    expect((await typeCode("ann@example.com", code)).status).toBe(200);
   });
 });
 
@@ -462,7 +588,7 @@ describe("signing out and deleting", () => {
     await signIn("ann@example.com");
     await askLink("ann@example.com");
     await deleteExpired(db);
-    expect([(await rows('"session"')).length, (await rows('"verification"')).length]).toEqual([1, 1]);
+    expect([(await rows('"session"')).length, (await rows('"verification"')).length]).toEqual([1, 2]);
     await deleteExpired(db, new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString());
     expect([(await rows('"session"')).length, (await rows('"verification"')).length]).toEqual([0, 0]);
   });

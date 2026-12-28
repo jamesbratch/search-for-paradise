@@ -6,12 +6,22 @@ import { sendJson } from "@/lib/accounts/client";
 const problem = (status: number) =>
   status === 429 ? "Too many tries. Wait a while, then try again." : status === 400 ? "Check the email address." : "That didn’t work. Try again.";
 
+const codeProblem = (status: number, error?: string) => {
+  if (error === "too-many-codes") return "Too many wrong codes. Use the link in the email, or try a code again tomorrow.";
+  if (status === 400) return "That code didn’t work. Use the one in our newest email, or send another email.";
+  return problem(status);
+};
+
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
 const BUTTON = `h-12 w-full cursor-pointer rounded-lg font-semibold disabled:cursor-wait ${FOCUS}`;
+const MAIN = "mt-3 bg-teal-700 text-white hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-600";
+/** Outside the component, so React runs it when the element appears and not at every keystroke. */
+const focusOnce = (element: HTMLElement | null) => element?.focus();
 
 export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; hasGoogle: boolean; linkMinutes: number }) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,18 +44,70 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
     setError(problem(result.status));
   }
 
+  async function signInWithCode(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const result = await sendJson("POST", "/api/account/code", { email: sentTo, code, next });
+    if (result.ok && result.data.next) return window.location.assign(result.data.next);
+    setBusy(false);
+    setError(codeProblem(result.status, result.error));
+  }
+
+  const alert = error && (
+    <p role="alert" className="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+      {error}
+    </p>
+  );
+
   if (sentTo) {
     return (
-      // Focused, as the button that had the focus is gone.
-      <div ref={(element) => element?.focus()} tabIndex={-1} role="status" className="space-y-2 rounded-lg bg-teal-50 p-4 outline-none">
-        <p>
-          We’ve sent a sign-in link to <strong className="wrap-anywhere">{sentTo}</strong>. It works once, for {linkMinutes} minutes.
-        </p>
-        <p>
-          Check your inbox. If it’s not there within a minute, look in your junk or spam folder and mark it as ‘not spam’ so
-          the link works.
-        </p>
-      </div>
+      <>
+        {/* Focused, as the button that had the focus is gone. */}
+        <div ref={focusOnce} tabIndex={-1} role="status" className="space-y-2 rounded-lg bg-teal-50 p-4 outline-none">
+          <p>
+            We’ve sent an email to <strong className="wrap-anywhere">{sentTo}</strong>. Type its code below, or use its link. They
+            work once, for {linkMinutes} minutes.
+          </p>
+          <p>
+            Check your inbox. If it’s not there within a minute, look in your junk or spam folder and mark it as ‘not spam’ so the
+            link works. The code works either way.
+          </p>
+        </div>
+        <form onSubmit={signInWithCode} className="mt-4">
+          <label className="font-medium">
+            6-digit code
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              pattern="\s*(\d[\s\-]*){6}"
+              title="The 6 digits in the email"
+              maxLength={20}
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              className={`mt-2 h-14 w-full rounded-lg border border-slate-500 bg-white px-3 text-center text-2xl font-semibold tracking-[0.3em] ${FOCUS}`}
+            />
+          </label>
+          <button type="submit" disabled={busy} className={`${BUTTON} ${MAIN}`}>
+            Sign in
+          </button>
+        </form>
+        {alert}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setSentTo(null);
+            setCode("");
+            setError(null);
+          }}
+          className={`mt-2 h-11 cursor-pointer font-medium text-teal-800 underline ${FOCUS}`}
+        >
+          Send another email, or use a different address
+        </button>
+      </>
     );
   }
   return (
@@ -78,19 +140,11 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
             className={`mt-2 h-12 w-full rounded-lg border border-slate-500 bg-white px-3 text-base font-normal placeholder:text-slate-500 ${FOCUS}`}
           />
         </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className={`${BUTTON} mt-3 bg-teal-700 text-white hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-600`}
-        >
+        <button type="submit" disabled={busy} className={`${BUTTON} ${MAIN}`}>
           Email me a sign-in link
         </button>
       </form>
-      {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
-          {error}
-        </p>
-      )}
+      {alert}
     </>
   );
 }

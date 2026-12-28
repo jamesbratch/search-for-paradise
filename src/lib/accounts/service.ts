@@ -13,14 +13,22 @@ export type Session = { userId: string; email: string; signedInAt: number };
 
 export type AccountsOptions = Pick<AuthOptions, "db" | "secret" | "google"> & {
   db: Database;
-  /** Sends one sign-in link. */
-  deliver(email: string, url: string): Promise<void>;
+  /** Sends one sign-in link, and the code that does the same. */
+  deliver(email: string, url: string, code: string): Promise<void>;
   /** Counts a link for an address, named by a keyed hash. False when it has had too many. */
   allowAddress(key: string): Promise<boolean>;
+  /** Counts wrong codes, by the same hash and by visitor (code-guard.ts). */
+  codes: {
+    tryCode(key: string, visitor: string): Promise<boolean>;
+    codeWorked(key: string, visitor: string): Promise<void>;
+  };
 };
 
-export function createAccounts({ db, secret, google, deliver, allowAddress }: AccountsOptions) {
+export function createAccounts({ db, secret, google, deliver, allowAddress, codes }: AccountsOptions) {
   let current: { origin: string; auth: Promise<ReturnType<typeof createAuth>> } | null = null;
+
+  /** Names an address in the limits without holding it. */
+  const keyOf = (address: string) => createHmac("sha256", secret).update(address).digest("base64url");
 
   function authFor(origin: string) {
     if (current?.origin !== origin) {
@@ -30,8 +38,11 @@ export function createAccounts({ db, secret, google, deliver, allowAddress }: Ac
           db,
           secret,
           google,
-          sendLink: (email, token, next) =>
-            deliver(email, `${origin}/sign-in/confirm?token=${encodeURIComponent(token)}&next=${encodeURIComponent(next)}`),
+          sendLink: async (email, token, next) => {
+            // Replaces the address's last code.
+            const code = await (await authFor(origin)).api.createVerificationOTP({ body: { email, type: "sign-in" } });
+            await deliver(email, `${origin}/sign-in/confirm?token=${encodeURIComponent(token)}&next=${encodeURIComponent(next)}`, code);
+          },
         }),
       );
       current = { origin, auth };
@@ -71,7 +82,7 @@ export function createAccounts({ db, secret, google, deliver, allowAddress }: Ac
     /** The same answer whether or not the address has an account. */
     async sendLink(request: Request, email: string, next: string): Promise<"sent" | "busy"> {
       const address = email.toLowerCase();
-      if (!(await allowAddress(createHmac("sha256", secret).update(address).digest("base64url")))) return "busy";
+      if (!(await allowAddress(keyOf(address)))) return "busy";
       const answer = await ask(request, "/sign-in/magic-link", { email: address, callbackURL: next });
       if (!answer.ok) throw new Error(`sign-in link: ${answer.status}`);
       return "sent";
@@ -85,6 +96,18 @@ export function createAccounts({ db, secret, google, deliver, allowAddress }: Ac
       );
       // 303: the browser opens the next page with GET, after the form's POST.
       return new Response(null, { status: answer.headers.has("location") ? 303 : 400, headers: answer.headers });
+    },
+
+    /** Uses up the code last sent to an address. A new session's cookies, or why there is none. */
+    async signInWithCode(request: Request, email: string, code: string, visitor: string): Promise<{ cookies: string[] } | "wrong" | "too-many"> {
+      const address = email.toLowerCase();
+      if (!(await codes.tryCode(keyOf(address), visitor))) return "too-many";
+      const answer = await ask(request, "/sign-in/email-otp", { email: address, otp: code });
+      if (answer.status >= 500) throw new Error(`sign-in code: ${answer.status}`);
+      if (!answer.ok) return "wrong";
+      await codes.codeWorked(keyOf(address), visitor);
+      // Not the answer itself: it holds the session's token, which scripts must not see.
+      return { cookies: answer.headers.getSetCookie() };
     },
 
     /** Google's page to go to, with the cookie that ties the answer to this browser. */

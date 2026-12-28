@@ -516,6 +516,8 @@ async function newLink(next) {
   assert.equal((await askLink(next)).status, 200);
   return new URL(/^http\S+$/m.exec(sentMail.at(-1).text)[0]);
 }
+const codeIn = (mail) => /^\d{6}$/m.exec(mail.text)[0];
+const typeCode = (email, code, init) => own("POST", "/api/account/code", { ...init, body: { email, code, next: "/trips" } });
 const press = (url) => own("POST", "/api/account/confirm", { form: Object.fromEntries(url.searchParams) });
 
 async function accountsFlow() {
@@ -569,6 +571,18 @@ async function accountsFlow() {
   assert.ok((await statuses(11, () => askLink(undefined, undefined, { ip: "203.0.113.50" }))).includes(429));
   assert.deepEqual(await statuses(6, () => askLink(undefined, "busy@example.com")), [200, 200, 200, 200, 200, 429]);
 
+  // The code in the same email: once, and not after too many wrong ones for an address.
+  await newLink();
+  const mail = sentMail.at(-1);
+  const coded = await typeCode(mail.to[0], codeIn(mail));
+  assert.deepEqual([coded.status, await coded.json()], [200, { next: "/trips" }]);
+  assert.equal((await get("/trips", { headers: { cookie: cookiesOf(coded) } })).status, 200);
+  assert.equal((await typeCode(mail.to[0], codeIn(mail))).status, 400);
+  assert.match((await press(new URL(/^http\S+$/m.exec(mail.text)[0]))).headers.get("location"), /INVALID_TOKEN/);
+  assert.ok(!logs.some((line) => line.includes(codeIn(mail))), "no code in the log");
+  // One wrong code is counted above.
+  assert.deepEqual(await statuses(11, () => typeCode(mail.to[0], "000000")), [...Array(9).fill(400), 429, 429]);
+
   assert.equal((await own("DELETE", "/api/account", { cookie })).status, 204);
   assert.equal((await get("/trips", { headers: { cookie } })).status, 307);
 }
@@ -609,6 +623,12 @@ async function measureAccounts() {
   const links = [];
   for (let i = 0; i < 110; i++) links.push(await newLink());
 
+  const codes = [];
+  for (let i = 0; i < 110; i++) {
+    await newLink();
+    codes.push([sentMail.at(-1).to[0], codeIn(sentMail.at(-1))]);
+  }
+
   const pid = runtimePid();
   const cpuPer = async (calls) => {
     for (const [i, call] of calls.entries()) {
@@ -624,6 +644,7 @@ async function measureAccounts() {
     "GET /favicon.ico (the local server itself)": times(() => get("/favicon.ico")),
     "ask for a sign-in link": times(() => askLink(), 110),
     "sign in (the button)": links.map((url) => () => press(url)),
+    "sign in (the code)": codes.map(([email, code]) => () => typeCode(email, code)),
     "session check (stop sharing a trip that isn't there)": times(() => own("DELETE", "/api/trips/none/share", { cookie })),
     "save a trip": times((i) => own("POST", "/api/trips", { cookie, body: { trip: trips[i % 10] } })),
     "GET /trips (10 trips of 5 stops)": times(() => get("/trips", { headers: { cookie } })),
@@ -787,7 +808,7 @@ if (process.argv.includes("--mobile")) {
     const save = async (trip) => (await (await own("POST", "/api/trips", { cookie, body: { trip } })).json()).id;
     const share = async (id) => (await (await own("POST", `/api/trips/${id}/share`, { cookie })).json()).token;
     const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
-    process.exitCode = (await mobileChecks({ base, password: PASSWORD, cookie, save, share, day, shots })) ? 1 : 0;
+    process.exitCode = (await mobileChecks({ base, password: PASSWORD, cookie, save, share, day, shots, lastCode: () => codeIn(sentMail.at(-1)), lastHtml: () => sentMail.at(-1).html })) ? 1 : 0;
   } finally {
     await accounts.runtime.dispose();
     await rm(state, { recursive: true, force: true });

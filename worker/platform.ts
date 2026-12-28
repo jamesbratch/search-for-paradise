@@ -42,11 +42,15 @@ function accountsFrom(settings: Record<string, unknown>): Accounts | null {
     db: DB as Database,
     secret,
     google: typeof clientId === "string" && typeof clientSecret === "string" && clientId && clientSecret ? { clientId, clientSecret } : null,
-    deliver: async (email, url) => {
-      if (toConsole) console.log(`[accounts] sign-in link (local, no email sent): ${url}`);
-      else await sendSignInEmail(resendKey as string, email, url);
+    deliver: async (email, url, code) => {
+      if (toConsole) console.log(`[accounts] sign-in code ${code}, or link (local, no email sent): ${url}`);
+      else await sendSignInEmail(resendKey as string, email, url, code);
     },
     allowAddress: (key) => shared("login").linkAllowed(key),
+    codes: {
+      tryCode: (key, visitor) => shared("login").tryCode(key, visitor),
+      codeWorked: (key, visitor) => shared("login").codeWorked(key, visitor),
+    },
   });
 }
 

@@ -68,7 +68,7 @@ export default function PrivacyPage() {
               "only if you sign in with Google, to recognise you next time, until you delete your account. We ask Google for your email address, not your name or picture.",
             ],
             ["Your sign-in", `a random code and its dates, for ${SESSION_DAYS} days or until you sign out.`],
-            ["Sign-in links", `the email address and a scrambled code, for ${LINK_MINUTES} minutes; cleared soon after.`],
+            ["Sign-in links and codes", `the email address, a scrambled copy of the link’s and the email’s codes, and how many wrong codes were typed, for ${LINK_MINUTES} minutes; cleared soon after.`],
             [
               "Server logs",
               "your IP address, approximate location worked out from it, browser type and the pages you opened, for up to 7 days. They help us fix faults and stop abuse. The dates and places in a trip’s address are left out.",
@@ -79,7 +79,7 @@ export default function PrivacyPage() {
             ],
             [
               "Limits on use",
-              "your IP address if you ask for AI ideas or enter a wrong site password, for up to 2 days. We also count sign-in emails sent to an address, under a scrambled version of it, for up to 2 days.",
+              "your IP address if you ask for AI ideas or enter a wrong site password or sign-in code, for up to 2 days. We also count sign-in emails sent to an address, and wrong codes typed for it, under a scrambled version of it, for up to 2 days.",
             ],
           ]}
         />
@@ -111,7 +111,7 @@ export default function PrivacyPage() {
         <List
           items={[
             ["Cloudflare", "runs the site, its database and its logs, and passes on email you send us."],
-            ["Resend", "sends the sign-in email, so it gets your email address and the link."],
+            ["Resend", "sends the sign-in email, so it gets your email address, the link and the code."],
             [
               "Cloudflare Workers AI",
               "gets what you type when you describe a trip, or the options you choose, to suggest places. Not your email address, account or IP address. It runs on Cloudflare; it doesn’t keep or train on what you type.",

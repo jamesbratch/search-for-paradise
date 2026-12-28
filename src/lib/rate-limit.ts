@@ -35,5 +35,12 @@ export function createStoredLimiter(store: Store, name: string, limit: number, w
     store.set(idOf(key), { count: count + 1, ends }, ends);
     return true;
   }
-  return Object.assign(isAllowed, { hasRoom: (key: string, now = Date.now()) => read(key, now).count < limit });
+  return Object.assign(isAllowed, {
+    hasRoom: (key: string, now = Date.now()) => read(key, now).count < limit,
+    /** Takes back one call. At none, the key is forgotten. */
+    giveBack(key: string, now = Date.now()) {
+      const { count, ends } = read(key, now);
+      if (count > 0) store.set(idOf(key), { count: count - 1, ends }, count > 1 ? ends : now);
+    },
+  });
 }

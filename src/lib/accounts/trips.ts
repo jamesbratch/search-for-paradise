@@ -124,6 +124,18 @@ export function createTripStore(db: Database, now = () => new Date().toISOString
   };
 }
 
+/** Sign-in links and codes not used yet. A link holds the address inside its JSON; a code, in its name. */
+const pendingSignIns = (db: Database, email: string) =>
+  db
+    .prepare('DELETE FROM "verification" WHERE "identifier" = ? OR instr("value", ?) > 0')
+    .bind(`sign-in-otp-${email}`, `"email":${JSON.stringify(email)}`);
+
+/** Once someone is signed in: the link and the code of one email are used up together. */
+export async function forgetPendingSignIns(db: Database, userId: string): Promise<void> {
+  const user = await db.prepare('SELECT email FROM "user" WHERE id = ?').bind(userId).first<{ email: string }>();
+  if (user) await pendingSignIns(db, user.email).run();
+}
+
 /** Everything held about one person, all or nothing. */
 export async function deleteUser(db: Database, userId: string, email: string): Promise<void> {
   const by = (sql: string, value: string) => db.prepare(sql).bind(value);
@@ -132,13 +144,12 @@ export async function deleteUser(db: Database, userId: string, email: string): P
     by("DELETE FROM trips WHERE user_id = ?", userId),
     by('DELETE FROM "session" WHERE "userId" = ?', userId),
     by('DELETE FROM "account" WHERE "userId" = ?', userId),
-    // Sign-in links not used yet hold the address inside their JSON.
-    by('DELETE FROM "verification" WHERE instr("value", ?) > 0', `"email":${JSON.stringify(email)}`),
+    pendingSignIns(db, email),
     by('DELETE FROM "user" WHERE "id" = ?', userId),
   ]);
 }
 
-/** For the cron run: sessions and sign-in links past their time. */
+/** For the cron run: sessions, sign-in links and codes past their time. */
 export async function deleteExpired(db: Database, now = new Date().toISOString()): Promise<void> {
   await db.batch([
     db.prepare('DELETE FROM "session" WHERE "expiresAt" < ?').bind(now),

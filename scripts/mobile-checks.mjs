@@ -55,7 +55,7 @@ function assertPins(map, count, covers) {
 }
 
 /** Returns how many failed. */
-export async function mobileChecks({ base, password, cookie, save, share, day, shots }) {
+export async function mobileChecks({ base, password, cookie, save, share, day, shots, lastCode, lastHtml }) {
   const urlOf = (stops) => `start=${day(40)}&end=${day(40 + 3 * stops.length)}&stops=${stops.map((s) => `${s}:3`).join()}&adults=2&currency=USD`;
   const ids = [];
   for (const stops of TRIPS) ids.push(await save(urlOf(stops)));
@@ -228,6 +228,32 @@ export async function mobileChecks({ base, password, cookie, save, share, day, s
       await page.run(`document.querySelector('button[aria-label^="Remove "]').click()`);
       await page.until(`document.body.textContent.includes("3 nights left to assign") && document.body.textContent.includes("Your route · 9 nights")`);
       assert.deepEqual(page.errors, []);
+    }],
+    ["sign-in: the emailed code, wrong and then right, typed on the page that asked for it", async () => {
+      const page = await open();
+      await page.call("Network.clearBrowserCookies");
+      await page.goto("/sign-in");
+      const fill = async (selector, text) => {
+        await page.run(`document.querySelector('${selector}').select()`);
+        await page.call("Input.insertText", { text });
+        await page.run(`document.querySelector('${selector}').form.requestSubmit()`);
+      };
+      await page.until(`Object.keys(document.querySelector("form") ?? {}).some((k) => k.startsWith("__reactProps"))`);
+      await fill("input[type=email]", "browser@example.com");
+      await page.until(`document.querySelector("input[autocomplete=one-time-code]") !== null`);
+      await page.shot("sign-in-code");
+      const code = lastCode();
+      await fill("input[autocomplete=one-time-code]", code === "000000" ? "000001" : "000000");
+      await page.until(`document.querySelector("main [role=alert]")?.textContent.includes("That code didn’t work")`);
+      await page.shot("sign-in-wrong-code");
+      assert.ok(await page.run("document.documentElement.scrollWidth <= innerWidth"), "wider than the phone");
+      await fill("input[autocomplete=one-time-code]", `${code.slice(0, 3)} ${code.slice(3)}`);
+      await page.until(`location.pathname === "/trips"`);
+      assert.deepEqual(page.errors, []);
+      if (shots) {
+        await page.run(`document.documentElement.innerHTML = ${JSON.stringify(lastHtml())}`);
+        await page.shot("sign-in-email");
+      }
     }],
   ];
 

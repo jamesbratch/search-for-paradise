@@ -11,6 +11,7 @@ import { createIdeasService } from "../src/lib/suggest/ideas";
 import type { SuggestRequest } from "../src/lib/suggest/options";
 import { createSuggestionService, dailyCapFrom } from "../src/lib/suggest/service";
 import { checkLearnedNames, mergeLearnedNames } from "../src/lib/timetable/learned-names-check";
+import { createCodeGuard } from "../src/lib/accounts/code-guard";
 import { createLoginGuard } from "../src/lib/preview-lock";
 import { fileNames } from "../src/lib/timetable/name-store";
 import { isTurnedOn } from "../src/lib/timetable/service";
@@ -25,7 +26,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const LINKS_PER_ADDRESS = 5;
 const HOUR_MS = 60 * 60 * 1000;
 
-/** One object per outside service, so a slow one never holds up the others, and one for wrong passwords and sign-in links. */
+/** One object per outside service, so a slow one never holds up the others, and one for wrong passwords, sign-in links and codes. */
 export type SharedStateName = "12go" | "flights" | "roads" | "suggest" | "login";
 
 /**
@@ -39,6 +40,7 @@ export class SharedState extends DurableObject<Env> {
   private store = createSqlStore(this.ctx.storage.sql);
   private logins = createLoginGuard(this.store);
   private links = createStoredLimiter(this.store, "link", LINKS_PER_ADDRESS, HOUR_MS);
+  private codes = createCodeGuard(this.store);
   private twelveGo?: ReturnType<typeof createTwelveGo>;
   private flights?: ReturnType<typeof createFlightService>;
   private roads?: ReturnType<typeof createRoadService>;
@@ -74,6 +76,15 @@ export class SharedState extends DurableObject<Env> {
   /** `key` is a keyed hash of the address, never the address. */
   async linkAllowed(key: string) {
     return this.links(key);
+  }
+
+  /** The same `key`. Counted by src/lib/accounts/code-guard.ts. */
+  async tryCode(key: string, visitor: string) {
+    return this.codes.tryCode(key, visitor);
+  }
+
+  async codeWorked(key: string, visitor: string) {
+    this.codes.codeWorked(key, visitor);
   }
 
   private get go() {

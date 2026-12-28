@@ -11,7 +11,7 @@ describe("the sign-in email", () => {
   it("goes to the one address, from ours, as text and as HTML", async () => {
     const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ id: "1" }));
     vi.stubGlobal("fetch", send);
-    await sendSignInEmail("key", "ann@example.com", URL_);
+    await sendSignInEmail("key", "ann@example.com", URL_, "123456");
     const [address, init] = send.mock.calls[0];
     expect(address).toBe("https://api.resend.com/emails");
     expect(init.headers).toMatchObject({ Authorization: "Bearer key" });
@@ -25,6 +25,12 @@ describe("the sign-in email", () => {
     expect(body.text).toContain(URL_);
     const inHtml = URL_.replace("&", "&amp;");
     expect(body.html).toContain(`href="${inHtml}"`);
+    // The code in large text, then the button, then the plain link.
+    expect(body.html).toMatch(/font-size:36px[^>]*>123456</);
+    const places = [">123456<", ">Sign in</a>", `>${inHtml}<`].map((part) => body.html.indexOf(part));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
+    expect(body.text.indexOf("123456")).toBeLessThan(body.text.indexOf(URL_));
     // Every sentence of the text is in the HTML too.
     for (const line of body.text.split("\n").filter(Boolean)) expect(body.html).toContain(line.replace("&", "&amp;"));
     expect(body.html).not.toMatch(/<img|<script|<link/);
@@ -33,7 +39,7 @@ describe("the sign-in email", () => {
   it("throws when refused, logging neither the address nor the link", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ message: "ann@example.com" }, { status: 403 }));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(sendSignInEmail("key", "ann@example.com", URL_)).rejects.toThrow("not sent");
+    await expect(sendSignInEmail("key", "ann@example.com", URL_, "123456")).rejects.toThrow("not sent");
     expect(log.mock.calls.flat().join()).toBe("[accounts] Resend refused a sign-in email: 403");
   });
 });
