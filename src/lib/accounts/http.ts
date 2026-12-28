@@ -1,4 +1,4 @@
-// SERVER ONLY. What every accounts route checks before it does anything.
+// SERVER ONLY. What every accounts route, and feedback, checks before it does anything.
 
 // "@/lib/platform", never a relative path: the Cloudflare build swaps that name (vite.config.ts).
 import { platform } from "@/lib/platform";
@@ -16,23 +16,23 @@ export const busy = () => answer({ error: "busy" }, 429, { "Retry-After": "60" }
 const fromThisSite = (request: Request) =>
   request.headers.get("origin") === new URL(request.url).origin || request.headers.get("sec-fetch-site") === "same-origin";
 
-/** Runs a write from one of our own pages. 404 wherever accounts are off. */
-export async function write(
-  request: Request,
-  limit: "signin" | "account",
-  run: (accounts: Accounts) => Promise<Response>,
-): Promise<Response> {
-  const { accounts } = platform;
-  if (!accounts) return notFound();
+/** Runs a write sent from one of our own pages, within the visitor's limit. */
+export async function fromOurPage(request: Request, limit: "signin" | "account" | "feedback", run: () => Promise<Response>): Promise<Response> {
   if (!fromThisSite(request)) return answer({ error: "forbidden" }, 403);
   if (!(await platform.allow(limit, visitorOf(request)))) return busy();
   try {
-    return await run(accounts);
+    return await run();
   } catch (error) {
     // The kind only: messages can hold an address or a trip.
     console.error(`[accounts] ${new URL(request.url).pathname}: ${error instanceof Error ? error.name : "error"}`);
     return answer({ error: "failed" }, 500);
   }
+}
+
+/** The same for accounts: 404 wherever they are off. */
+export async function write(request: Request, limit: "signin" | "account", run: (accounts: Accounts) => Promise<Response>): Promise<Response> {
+  const { accounts } = platform;
+  return accounts ? fromOurPage(request, limit, () => run(accounts)) : notFound();
 }
 
 /** The same, for someone signed in. */

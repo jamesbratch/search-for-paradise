@@ -99,6 +99,7 @@ export default defineConfig(({ mode }) => ({
       LIMIT_SUGGEST: perMinute("1005", REQUESTS_PER_MINUTE.suggest),
       LIMIT_SIGNIN: perMinute("1008", REQUESTS_PER_MINUTE.signin),
       LIMIT_ACCOUNT: perMinute("1009", REQUESTS_PER_MINUTE.account),
+      LIMIT_FEEDBACK: perMinute("1010", REQUESTS_PER_MINUTE.feedback),
       LIMIT_ROADS: perMinute("1007", REQUESTS_PER_MINUTE.roads),
       // MAX_FAILED_LOGINS in src/lib/preview-lock.ts. Not imported: `vite dev` can't load a
       // file in the Worker once this one has imported it.

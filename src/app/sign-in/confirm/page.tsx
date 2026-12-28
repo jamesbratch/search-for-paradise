@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { SiteFooter } from "@/components/PrivacyLink";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { safeNext } from "@/lib/accounts/paths";
 import { platform } from "@/lib/platform";
 
@@ -24,7 +24,7 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/sign-in/
   return (
     <div className="brand-top">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-2">
-        <SiteLogo />
+        <SiteHeader />
         <h1 className="mt-4 text-2xl font-semibold">Sign in</h1>
         <form method="post" action="/api/account/confirm">
           <input type="hidden" name="token" value={token} />

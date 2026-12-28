@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { MyTrips, type TripCard } from "@/components/MyTrips";
 import { SiteFooter } from "@/components/PrivacyLink";
 import { RouteSketch } from "@/components/RouteSketch";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
 import { MY_TRIPS, readTrip } from "@/lib/accounts/paths";
 import { getPlace } from "@/lib/place-index";
@@ -45,7 +45,7 @@ export default async function MyTripsPage() {
   return (
     <div className="brand-top">
       <main className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pt-2">
-        <SiteLogo />
+        <SiteHeader />
         <h1 className="mt-3 text-3xl font-semibold">My trips</h1>
         <MyTrips email={session.email} trips={trips} serverToday={new Date().toISOString().slice(0, 10)} />
         <SiteFooter />

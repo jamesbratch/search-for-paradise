@@ -29,7 +29,7 @@ import { NightsBadge } from "./NightsBadge";
 import { PrivacyLink } from "./PrivacyLink";
 import { RoadCredit } from "./RoadCredit";
 import { SaveTrip } from "./SaveTrip";
-import { SiteLogo } from "./SiteLogo";
+import { SiteHeader } from "./SiteHeader";
 import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
@@ -110,7 +110,7 @@ export function ItineraryPanel({
       <header className="shrink-0 border-b border-slate-200 px-4 pb-3 max-md:pb-2">
         {/* On phones it is above the map (TripPlanner). */}
         <div className="pt-1 max-md:hidden">
-          <SiteLogo small />
+          <SiteHeader small />
         </div>
         <div className="flex h-11 items-center justify-between gap-2">
           <Link

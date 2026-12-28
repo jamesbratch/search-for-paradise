@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { CONTACT_EMAIL } from "@/lib/accounts/email";
 import { LINK_MINUTES, SESSION_DAYS } from "@/lib/accounts/limits";
 
@@ -40,7 +40,7 @@ const Mail = ({ to }: { to: string }) => (
 export default function PrivacyPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-4 pt-2 pb-12 leading-7">
-      <SiteLogo />
+      <SiteHeader />
       <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
         <span aria-hidden="true">‹&nbsp;</span>Home
       </Link>
@@ -72,6 +72,10 @@ export default function PrivacyPage() {
             [
               "Server logs",
               "your IP address, approximate location worked out from it, browser type and the pages you opened, for up to 7 days. They help us fix faults and stop abuse. The dates and places in a trip’s address are left out.",
+            ],
+            [
+              "Feedback you send",
+              "your message, rating, the page you were on, your browser type and, if you give it, your email address, for 12 months. Resend emails it to us.",
             ],
             [
               "Limits on use",

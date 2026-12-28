@@ -53,4 +53,5 @@ export const platform: Platform = {
   ideas: (request, visitor) => ideas(request, visitor),
   // They need a Cloudflare D1 database: `npm run dev:cloudflare`.
   accounts: null,
+  feedback: null,
 };

@@ -12,7 +12,7 @@ import type { PlaceTransport } from "@/lib/legs";
 import type { RegionPicker } from "@/lib/place-index";
 import type { Place, TripStop } from "@/lib/types";
 import { ItineraryPanel } from "./ItineraryPanel";
-import { SiteLogo } from "./SiteLogo";
+import { SiteHeader } from "./SiteHeader";
 
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
 const RouteMap = dynamic(() => import("./RouteMap"), {
@@ -118,7 +118,7 @@ export function TripPlanner({
     // leaving a blank strip under the sheet.
     <main className="flex h-dvh flex-col overflow-clip">
       <div className="shrink-0 border-b border-slate-200 px-4 md:hidden">
-        <SiteLogo small />
+        <SiteHeader small />
       </div>
       <div className="relative min-h-0 flex-1 md:flex">
         <ItineraryPanel

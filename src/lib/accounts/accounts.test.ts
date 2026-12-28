@@ -383,7 +383,7 @@ describe("the shared page", () => {
     const guest = await page("");
     expect(guest).toContain("Open a copy in the planner");
     expect(guest).toContain("copy=1");
-    expect(guest).not.toContain("<button");
+    expect(guest).not.toContain("Save a copy");
 
     const other = await page(bob);
     expect(other).toContain("Save a copy");

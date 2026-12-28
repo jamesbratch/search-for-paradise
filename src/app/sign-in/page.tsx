@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PrivacyLink } from "@/components/PrivacyLink";
 import { SignInForm } from "@/components/SignInForm";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { LINK_MINUTES } from "@/lib/accounts/limits";
 import { safeNext } from "@/lib/accounts/paths";
 import { platform } from "@/lib/platform";
@@ -26,7 +26,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
     <main className="min-h-dvh md:grid md:grid-cols-2">
       <div className="bg-linear-to-b from-suitcase to-white px-4 pt-2 md:flex md:flex-col md:to-suitcase/30 md:px-12 md:pt-8">
         <div className="mx-auto w-full max-w-md">
-          <SiteLogo />
+          <SiteHeader />
           <h1 className="mt-3 text-3xl font-semibold md:mt-14 md:text-4xl">Save your trips</h1>
           <ul className="mt-4 space-y-2 md:mt-8 md:space-y-4 md:text-lg">
             {BENEFITS.map(({ text, icon }) => (

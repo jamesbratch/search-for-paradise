@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { SiteFooter } from "@/components/PrivacyLink";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { formatDates, formatNights } from "@/lib/format";
 import { CURRENCIES } from "@/lib/schemas";
 import { ERROR_BY_STATUS, type SuggestError } from "@/lib/suggest/errors";
@@ -270,7 +270,7 @@ export function SuggestScreen({
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
-      <SiteLogo />
+      <SiteHeader />
       <Link
         href="/"
         className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800"
@@ -417,7 +417,7 @@ export function SuggestResults({
   return (
     <main className="mx-auto min-h-dvh max-w-5xl px-4 pb-6">
       <header className="pt-2 pb-3">
-        <SiteLogo />
+        <SiteHeader />
         <button
           type="button"
           onClick={onBack}

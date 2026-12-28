@@ -155,7 +155,8 @@ const ACCOUNTS = {
 };
 async function makeTables(runtime) {
   const db = await runtime.getD1Database("DB");
-  const sql = (await readFile("migrations/0001_accounts.sql", "utf8")).replace(/^\s*--.*$/gm, "");
+  const files = (await readdir("migrations")).filter((f) => f.endsWith(".sql")).sort();
+  const sql = (await Promise.all(files.map((f) => readFile(`migrations/${f}`, "utf8")))).join("\n").replace(/^\s*--.*$/gm, "");
   await db.batch(sql.split(";").filter((s) => s.trim()).map((s) => db.prepare(s)));
   return db;
 }
@@ -498,11 +499,32 @@ async function accountsFlow() {
   assert.equal((await get("/trips", { headers: { cookie } })).status, 307);
 }
 
+async function feedbackFlow({ db }) {
+  const before = sentMail.length;
+  const body = { tryingTo: "Plan Lombok", message: "The map jumps.", email: "ann@example.com", rating: 4, page: "/trip?start=2027-01-01", browser: "Chrome 161 on Mac" };
+  assert.equal((await own("POST", "/api/feedback", { body, headers: { origin: "https://elsewhere.example" } })).status, 403);
+  assert.equal((await own("POST", "/api/feedback", { body: { ...body, leaveEmpty: "x" } })).status, 200);
+  assert.equal((await own("POST", "/api/feedback", { body: { ...body, message: " " } })).status, 400);
+  assert.equal((await own("POST", "/api/feedback", { body, ip: "203.0.113.77" })).status, 200);
+  const { results } = await db.prepare("SELECT * FROM feedback").all();
+  assert.equal(results.length, 1);
+  assert.deepEqual([results[0].page_path, results[0].email, results[0].rating], ["/trip", "ann@example.com", 4]);
+  assert.doesNotMatch(JSON.stringify(results), /203\.0\.113|start=/);
+  assert.equal(sentMail.length, before + 1);
+  assert.deepEqual([sentMail.at(-1).to, sentMail.at(-1).reply_to], [["hello@searchforparadise.com"], "ann@example.com"]);
+  // The minute can turn over once during the loop.
+  const statuses = [];
+  for (let i = 0; i < 7; i++) statuses.push((await own("POST", "/api/feedback", { body, ip: "203.0.113.78" })).status);
+  assert.ok(statuses.includes(429), statuses.join());
+}
+
 /** What the cron run deletes. */
 async function accountsCron({ runtime, db }) {
+  await db.prepare("UPDATE feedback SET created = '2020-01-01T00:00:00.000Z'").run();
   await db.prepare(`UPDATE "verification" SET "expiresAt" = '2020-01-01T00:00:00.000Z'`).run();
   assert.equal((await (await runtime.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
   assert.equal(await db.prepare(`SELECT count(*) AS n FROM "verification"`).first("n"), 0);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM feedback").first("n"), 0);
 }
 
 async function measureAccounts() {
@@ -666,8 +688,9 @@ if (process.argv.includes("--accounts")) {
   base = accounts.url;
   try {
     await accountsFlow();
+    await feedbackFlow(accounts);
     await accountsCron(accounts);
-    console.log("  ok    accounts: every flow, the limits and the cron clean-up");
+    console.log("  ok    accounts and feedback: every flow, the limits and the cron clean-up");
     if (!process.argv.includes("--no-cpu")) await measureAccounts();
   } catch (error) {
     console.log(`Worker log:\n${logs.slice(-15).join("\n").replace(/token=[^&]*/g, "token=…")}`);

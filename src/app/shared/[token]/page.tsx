@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteFooter } from "@/components/PrivacyLink";
 import { SaveTrip } from "@/components/SaveTrip";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
 import { readTrip } from "@/lib/accounts/paths";
 import { formatDates, formatDatesWithYear, formatNights } from "@/lib/format";
@@ -32,7 +32,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
   const dates = stopDates(trip.startDate, trip.stops);
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
-      <SiteLogo />
+      <SiteHeader />
       <p className="mt-4 text-sm text-slate-600">Shared trip</p>
       <h1 className="text-2xl font-semibold break-words">{shared.title}</h1>
       <p className="mt-1 text-sm text-slate-700">{formatDatesWithYear(trip.startDate, trip.endDate)}</p>

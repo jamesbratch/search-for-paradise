@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PlacePicker } from "@/components/PlacePicker";
 import { SiteFooter } from "@/components/PrivacyLink";
-import { SiteLogo } from "@/components/SiteLogo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
 import { suggestPlaces } from "@/lib/suggest-places";
@@ -13,14 +13,14 @@ type SearchParams = PageProps<"/">["searchParams"];
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
-      <div className="flex items-center justify-between text-sm">
-        <SiteLogo />
+      {/* The small logo: the larger one leaves no room for both on a phone. */}
+      <SiteHeader small>
         {platform.accounts && (
-          <Link href="/trips" prefetch={false} className="-my-3 py-3 font-medium text-teal-800">
+          <Link href="/trips" prefetch={false} className="-my-3 py-3 text-sm font-medium whitespace-nowrap text-teal-800">
             My trips
           </Link>
         )}
-      </div>
+      </SiteHeader>
       <Suspense fallback={null}>
         <LinkNotice searchParams={searchParams} />
       </Suspense>

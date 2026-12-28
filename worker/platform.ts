@@ -2,8 +2,9 @@
 
 import { env } from "cloudflare:workers";
 import type { Database } from "../src/lib/accounts/database";
-import { sendSignInEmail } from "../src/lib/accounts/email";
+import { sendFeedbackEmail, sendSignInEmail } from "../src/lib/accounts/email";
 import { type Accounts, createAccounts } from "../src/lib/accounts/service";
+import { createFeedback, type FeedbackBox } from "../src/lib/feedback/service";
 import type { LimitedRoute, Platform } from "../src/lib/platform/types";
 import type { LegTimetable } from "../src/lib/timetable/twelve-go";
 import type { SharedState, SharedStateName } from "./shared-state";
@@ -17,6 +18,7 @@ const limiters: Record<LimitedRoute, RateLimit> = {
   suggest: env.LIMIT_SUGGEST,
   signin: env.LIMIT_SIGNIN,
   account: env.LIMIT_ACCOUNT,
+  feedback: env.LIMIT_FEEDBACK,
 };
 
 const objects = env.SHARED as unknown as DurableObjectNamespace<SharedState>;
@@ -48,7 +50,20 @@ function accountsFrom(settings: Record<string, unknown>): Accounts | null {
   });
 }
 
+/** Without a way to send email, feedback is only stored. MAGIC_LINKS_TO_CONSOLE is as above. */
+function feedbackFrom({ DB, RESEND_API_KEY: resendKey, MAGIC_LINKS_TO_CONSOLE: toConsole }: Record<string, unknown>): FeedbackBox | null {
+  if (!DB) return null;
+  return createFeedback({
+    db: DB as Database,
+    deliver: async (feedback, isLast) => {
+      if (toConsole === "1") console.log(`[feedback] stored (local, no email sent): ${JSON.stringify(feedback)}`);
+      else if (typeof resendKey === "string" && resendKey) await sendFeedbackEmail(resendKey, feedback, isLast);
+    },
+  });
+}
+
 export const platform: Platform = {
+  feedback: feedbackFrom(env as unknown as Record<string, unknown>),
   accounts: accountsFrom(env as unknown as Record<string, unknown>),
 
   allow: async (route, visitor) => (await limiters[route].limit({ key: visitor })).success,

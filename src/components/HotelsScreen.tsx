@@ -21,7 +21,7 @@ import { useToday } from "@/lib/use-today";
 import { HotelCard } from "./HotelCard";
 import { HotelFilterChips } from "./HotelFilterChips";
 import { PrivacyLink } from "./PrivacyLink";
-import { SiteLogo } from "./SiteLogo";
+import { SiteHeader } from "./SiteHeader";
 import { useHotelPrices } from "./use-hotel-prices";
 
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
@@ -128,7 +128,7 @@ export function HotelsScreen({
   return (
     <main className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]">
       <header className="border-b border-slate-200 px-4 pb-2 md:border-r">
-        <SiteLogo small />
+        <SiteHeader small />
         <div className="flex h-11 items-center justify-between">
           <Link
             href={`/trip?${serializeTrip(trip)}${kept}`}
