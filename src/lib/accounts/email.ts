@@ -1,5 +1,6 @@
 // SERVER ONLY. The emails we send, through Resend.
 
+import { escapeHtml } from "../escape-html";
 import type { Feedback } from "../feedback/service";
 import { LINK_MINUTES } from "./limits";
 
@@ -8,6 +9,7 @@ const FEEDBACK_FROM = "Search for Paradise feedback <feedback@searchforparadise.
 export const CONTACT_EMAIL = "hello@searchforparadise.com";
 const TIMEOUT_MS = 10_000;
 
+/** As text and as HTML, saying the same. No pictures and no outside files: they make junk filters warier. */
 export function signInEmail(url: string) {
   const [intro, terms, ignore] = [
     "Use this link to sign in to Search for Paradise:",
@@ -15,13 +17,25 @@ export function signInEmail(url: string) {
     "If you didn’t ask for it, ignore this email. Nobody can sign in without the link.",
   ];
   return {
-    subject: "Sign in to Search for Paradise",
+    subject: "Your Search for Paradise sign-in link",
     text: `${intro}\n\n${url}\n\n${terms}\n\n${ignore}\n`,
+    html: `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your Search for Paradise sign-in link</title></head>
+<body style="margin:0;padding:24px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0f172a;background:#ffffff">
+<p>${intro}</p>
+<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0f766e;color:#ffffff;font-weight:bold;text-decoration:none">Sign in</a></p>
+<p>Or copy this address into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>
+<p>${terms}</p>
+<p>${ignore}</p>
+</body>
+</html>
+`,
   };
 }
 
-/** Plain text only. Throws when Resend doesn't take the email. The error never holds what is in it. */
-async function send(apiKey: string, kind: string, email: { from: string; to: string[]; reply_to?: string; subject: string; text: string }): Promise<void> {
+/** Throws when Resend doesn't take the email. The error never holds what is in it. */
+async function send(apiKey: string, kind: string, email: { from: string; to: string[]; reply_to?: string; subject: string; text: string; html?: string }): Promise<void> {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(TIMEOUT_MS),

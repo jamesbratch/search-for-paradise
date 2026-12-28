@@ -20,7 +20,7 @@ Local runs use a database on this computer and never send an email.
 | Database | D1 `search-for-paradise-accounts`, made with jurisdiction `eu`, which can't be changed. `DATABASE` in `cloudflare.config.ts` |
 | Tables | A deploy doesn't make them. Before deploying a new file in `migrations/`: `npx cf d1 migrations apply e9c62ddc-dc32-4741-a16b-b193da0d0637` |
 | Backups | D1 Time Travel: 7 days on the Workers Free plan. **30 days on Workers Paid**: change the privacy notice first |
-| Email | Resend, from `signin@searchforparadise.com`, replies to `hello@`. `src/lib/accounts/email.ts` |
+| Email | Resend, from `signin@searchforparadise.com`, replies to `hello@`, as HTML and plain text. `src/lib/accounts/email.ts` |
 | Google | Redirect address `https://searchforparadise.com/api/auth/callback/google`; scopes `openid email` |
 
 Secrets on the Worker: `BETTER_AUTH_SECRET` (a new one signs everybody out), `RESEND_API_KEY`,

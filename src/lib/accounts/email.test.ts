@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("the sign-in email", () => {
-  it("goes to the one address, from ours, in plain text", async () => {
+  it("goes to the one address, from ours, as text and as HTML", async () => {
     const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ id: "1" }));
     vi.stubGlobal("fetch", send);
     await sendSignInEmail("key", "ann@example.com", URL_);
@@ -20,9 +20,14 @@ describe("the sign-in email", () => {
       from: "Search for Paradise <signin@searchforparadise.com>",
       to: ["ann@example.com"],
       reply_to: "hello@searchforparadise.com",
+      subject: "Your Search for Paradise sign-in link",
     });
     expect(body.text).toContain(URL_);
-    expect(body).not.toHaveProperty("html");
+    const inHtml = URL_.replace("&", "&amp;");
+    expect(body.html).toContain(`href="${inHtml}"`);
+    // Every sentence of the text is in the HTML too.
+    for (const line of body.text.split("\n").filter(Boolean)) expect(body.html).toContain(line.replace("&", "&amp;"));
+    expect(body.html).not.toMatch(/<img|<script|<link/);
   });
 
   it("throws when refused, logging neither the address nor the link", async () => {

@@ -37,9 +37,15 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
   if (sentTo) {
     return (
       // Focused, as the button that had the focus is gone.
-      <p ref={(element) => element?.focus()} tabIndex={-1} role="status" className="rounded-lg bg-teal-50 p-4 outline-none">
-        We’ve sent a sign-in link to <strong className="wrap-anywhere">{sentTo}</strong>. It works once, for {linkMinutes} minutes.
-      </p>
+      <div ref={(element) => element?.focus()} tabIndex={-1} role="status" className="space-y-2 rounded-lg bg-teal-50 p-4 outline-none">
+        <p>
+          We’ve sent a sign-in link to <strong className="wrap-anywhere">{sentTo}</strong>. It works once, for {linkMinutes} minutes.
+        </p>
+        <p>
+          Check your inbox. If it’s not there within a minute, look in your junk or spam folder and mark it as ‘not spam’ so
+          the link works.
+        </p>
+      </div>
     );
   }
   return (

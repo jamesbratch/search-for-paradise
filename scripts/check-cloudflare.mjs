@@ -526,6 +526,7 @@ async function accountsFlow() {
 
   const link = await newLink(next);
   assert.equal(sentMail.at(-1).to.length, 1);
+  assert.ok(sentMail.at(-1).html.includes(`href="${link.href.replaceAll("&", "&amp;")}"`), "the same link in the HTML");
   assert.ok(!logs.some((line) => line.includes("token=")), "no link in the log");
   const page = await get(link.pathname + link.search);
   assert.match(await page.text(), /name="referrer" content="same-origin"/);

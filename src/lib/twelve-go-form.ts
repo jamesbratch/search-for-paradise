@@ -3,6 +3,7 @@
 // (/embed/12go-form), in the traveller's browser, once they ask for it; our server
 // never contacts 12Go for it. Safe for the browser and the server.
 
+import { escapeHtml } from "./escape-html";
 import { TWELVE_GO_AFFILIATE_ID } from "./timetable/names.mjs";
 
 export const FORM_SCRIPT_URL = `https://cdn0.trainbusferry.com/tools/form/en/?id=${TWELVE_GO_AFFILIATE_ID}&domain=12go.asia`;
@@ -84,14 +85,6 @@ export function formAttributes({ from, to, subId }: FormParams) {
     "data-adaptive": "1",
   };
 }
-
-const escapeHtml = (text: string) =>
-  text
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 
 /**
  * The embed page: only the builder's embed and the mandatory "Powered by" link, plus a
