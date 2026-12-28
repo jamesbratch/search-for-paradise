@@ -12,7 +12,7 @@ import {
 } from "@/lib/trip-url";
 
 export const metadata: Metadata = {
-  title: "Hotels · Island Hopper (working title)",
+  title: "Hotels",
 };
 
 type SearchParams = PageProps<"/trip/hotels">["searchParams"];

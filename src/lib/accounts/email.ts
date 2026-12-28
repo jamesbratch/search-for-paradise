@@ -6,9 +6,6 @@ const FROM = "Search for Paradise <signin@searchforparadise.com>";
 export const CONTACT_EMAIL = "hello@searchforparadise.com";
 const TIMEOUT_MS = 10_000;
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-
 export function signInEmail(url: string) {
   const [intro, terms, ignore] = [
     "Use this link to sign in to Search for Paradise:",
@@ -18,11 +15,10 @@ export function signInEmail(url: string) {
   return {
     subject: "Sign in to Search for Paradise",
     text: `${intro}\n\n${url}\n\n${terms}\n\n${ignore}\n`,
-    html: `<p>${intro}</p><p><a href="${escapeHtml(url)}">Sign in</a></p><p>${terms}</p><p>${ignore}</p>`,
   };
 }
 
-/** Throws when Resend doesn't take the email. The error never holds the address or the link. */
+/** Plain text only. Throws when Resend doesn't take the email. The error never holds the address or the link. */
 export async function sendSignInEmail(apiKey: string, email: string, url: string): Promise<void> {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

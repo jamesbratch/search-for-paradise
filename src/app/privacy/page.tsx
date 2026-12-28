@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SiteLogo } from "@/components/SiteLogo";
 import { CONTACT_EMAIL } from "@/lib/accounts/email";
 import { LINK_MINUTES, SESSION_DAYS } from "@/lib/accounts/limits";
 
 export const metadata: Metadata = {
-  title: "Privacy · Search for Paradise",
+  title: "Privacy",
   description: "What Search for Paradise knows about you, and what you can do about it",
 };
 
@@ -45,6 +46,7 @@ const Mail = ({ to }: { to: string }) => (
 export default function PrivacyPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-4 pt-2 pb-12 leading-7">
+      <SiteLogo />
       <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
         <span aria-hidden="true">‹&nbsp;</span>Home
       </Link>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sendSignInEmail, signInEmail } from "./email";
+import { sendSignInEmail } from "./email";
 
 const URL_ = "https://searchforparadise.com/sign-in/confirm?token=abc&next=%2Ftrip%3Fstart%3D1";
 afterEach(() => {
@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("the sign-in email", () => {
-  it("goes to the one address, from ours, with the link in both versions", async () => {
+  it("goes to the one address, from ours, in plain text", async () => {
     const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ id: "1" }));
     vi.stubGlobal("fetch", send);
     await sendSignInEmail("key", "ann@example.com", URL_);
@@ -22,11 +22,7 @@ describe("the sign-in email", () => {
       reply_to: "hello@searchforparadise.com",
     });
     expect(body.text).toContain(URL_);
-    expect(body.html).toContain('href="https://searchforparadise.com/sign-in/confirm?token=abc&amp;next=');
-  });
-
-  it("can't be given other HTML by the link", () => {
-    expect(signInEmail('https://x/"><script>').html).not.toContain("<script>");
+    expect(body).not.toHaveProperty("html");
   });
 
   it("throws when refused, logging neither the address nor the link", async () => {

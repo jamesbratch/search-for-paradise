@@ -9,7 +9,7 @@ import { parseSuggestParams } from "@/lib/suggest/links";
 import { toUrlSearchParams } from "@/lib/trip-url";
 
 export const metadata: Metadata = {
-  title: "Route suggestions · Island Hopper (working title)",
+  title: "Route suggestions",
 };
 
 type SearchParams = PageProps<"/suggest">["searchParams"];

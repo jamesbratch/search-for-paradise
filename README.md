@@ -1,4 +1,4 @@
-# Island Hopper (working title)
+# Search for Paradise
 
 Mobile-first island-hopping trip planner for Southeast Asia. So far: pick dates and
 search for places at `/`, then adjust the route, order and nights on a map at `/trip`,

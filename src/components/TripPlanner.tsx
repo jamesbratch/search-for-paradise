@@ -12,6 +12,7 @@ import type { PlaceTransport } from "@/lib/legs";
 import type { RegionPicker } from "@/lib/place-index";
 import type { Place, TripStop } from "@/lib/types";
 import { ItineraryPanel } from "./ItineraryPanel";
+import { SiteLogo } from "./SiteLogo";
 
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
 const RouteMap = dynamic(() => import("./RouteMap"), {
@@ -115,34 +116,39 @@ export function TripPlanner({
     // overflow-clip, not -hidden: a hidden box can still be scrolled by focus or
     // scrollIntoView (a field in the 12Go form did), lifting the map off the top and
     // leaving a blank strip under the sheet.
-    <main className="relative h-dvh overflow-clip md:flex">
-      <ItineraryPanel
-        trip={trip}
-        places={places}
-        transport={transport}
-        klook={klook}
-        splits={splits}
-        save={save}
-        kept={keptParams(new URLSearchParams(query)).text}
-        onReplaceStop={handleReplace}
-        expanded={expanded}
-        onToggleExpanded={() => setExpanded((value) => !value)}
-        onEditStops={editStops}
-        undoStops={undo?.query === query ? undo.stops : null}
-        onSuggestOrder={handleSuggestOrder}
-        onCoveredHeightChange={setCoveredHeight}
-      />
-      <div className="absolute inset-0 isolate bg-slate-100 md:relative md:flex-1">
-        {coveredHeight !== null && (
-          <RouteMap
-            stops={places}
-            coveredHeight={coveredHeight}
-            // Names collide in the small strip of map above an open sheet.
-            showNames={coveredHeight === 0 || !expanded}
-            onAdd={handleAdd}
-            transport={transport}
-          />
-        )}
+    <main className="flex h-dvh flex-col overflow-clip">
+      <div className="shrink-0 border-b border-slate-200 px-4 md:hidden">
+        <SiteLogo small />
+      </div>
+      <div className="relative min-h-0 flex-1 md:flex">
+        <ItineraryPanel
+          trip={trip}
+          places={places}
+          transport={transport}
+          klook={klook}
+          splits={splits}
+          save={save}
+          kept={keptParams(new URLSearchParams(query)).text}
+          onReplaceStop={handleReplace}
+          expanded={expanded}
+          onToggleExpanded={() => setExpanded((value) => !value)}
+          onEditStops={editStops}
+          undoStops={undo?.query === query ? undo.stops : null}
+          onSuggestOrder={handleSuggestOrder}
+          onCoveredHeightChange={setCoveredHeight}
+        />
+        <div className="absolute inset-0 isolate bg-slate-100 md:relative md:flex-1">
+          {coveredHeight !== null && (
+            <RouteMap
+              stops={places}
+              coveredHeight={coveredHeight}
+              // Names collide in the small strip of map above an open sheet.
+              showNames={coveredHeight === 0 || !expanded}
+              onAdd={handleAdd}
+              transport={transport}
+            />
+          )}
+        </div>
       </div>
     </main>
   );

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { MyTrips, type TripRow } from "@/components/MyTrips";
 import { SiteFooter } from "@/components/PrivacyLink";
+import { SiteLogo } from "@/components/SiteLogo";
 import { pageSession } from "@/lib/accounts/page-session";
 import { MY_TRIPS, readTrip } from "@/lib/accounts/paths";
 import { formatDatesWithYear } from "@/lib/format";
 import { platform } from "@/lib/platform";
 
 export const metadata: Metadata = {
-  title: "My trips · Island Hopper (working title)",
+  title: "My trips",
   robots: { index: false },
 };
 
@@ -31,6 +32,7 @@ export default async function MyTripsPage() {
   });
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
+      <SiteLogo />
       <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
         <span aria-hidden="true">‹&nbsp;</span>New trip
       </Link>

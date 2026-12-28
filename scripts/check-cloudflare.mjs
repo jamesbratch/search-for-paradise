@@ -256,6 +256,23 @@ check("the page's styles and scripts load", async () => {
     assert.match(r.headers.get("cache-control"), /immutable/, file);
   }
 });
+check("titles, icons and the manifest are ours, as plain files behind the password", async () => {
+  for (const [url, title] of [["/", "Search for Paradise"], ["/privacy", "Privacy · Search for Paradise"], [`/trip?${TRIP}`, "Your route · Search for Paradise"]]) {
+    const html = await (await get(url)).text();
+    assert.ok(html.includes(`<title>${title}</title>`), url);
+    assert.ok(html.includes('alt="Search for Paradise"') && !/working title/i.test(html), url);
+  }
+  const used = (await (await get("/")).text()).matchAll(/\/((?:logo|icon|apple-touch-icon|favicon|manifest)[\w-]*\.\w+)/g);
+  const files = await readdir("public");
+  for (const [, file] of used) assert.ok(files.includes(file), file);
+  for (const file of files) {
+    const r = await get(`/${file}`);
+    assert.equal(r.status, 200, file);
+    assert.match(r.headers.get("content-type"), file.endsWith(".webmanifest") ? /manifest\+json/ : /^image\//, file);
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), await readFile(`public/${file}`), file);
+    assert.equal((await fetch(new URL(`/${file}`, base))).status, 401, file);
+  }
+});
 check("home and suggest pages", async () => {
   for (const url of ["/", "/suggest?country=TH"]) assert.equal((await get(url)).status, 200);
 });

@@ -14,7 +14,7 @@ import {
 } from "@/lib/trip-url";
 
 export const metadata: Metadata = {
-  title: "Your route · Island Hopper (working title)",
+  title: "Your route",
 };
 
 type SearchParams = PageProps<"/trip">["searchParams"];

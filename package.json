@@ -18,6 +18,7 @@
     "build:place-hotels": "node scripts/build-place-hotels.mjs",
     "accounts:setup": "node scripts/accounts-setup.mjs",
     "check:cloudflare": "node scripts/check-cloudflare.mjs",
+    "build:brand": "node scripts/build-brand.mjs",
     "build:places": "node scripts/build-places.mjs",
     "build:hotels": "node scripts/build-hotels.mjs",
     "build:airports": "node scripts/build-airports.mjs",

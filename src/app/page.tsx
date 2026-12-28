@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PlacePicker } from "@/components/PlacePicker";
 import { SiteFooter } from "@/components/PrivacyLink";
+import { SiteLogo } from "@/components/SiteLogo";
 import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
 import { suggestPlaces } from "@/lib/suggest-places";
@@ -11,9 +12,9 @@ type SearchParams = PageProps<"/">["searchParams"];
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-4">
-      <div className="flex justify-between text-sm">
-        <p className="text-slate-600">Island Hopper (working title)</p>
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
+      <div className="flex items-center justify-between text-sm">
+        <SiteLogo />
         {platform.accounts && (
           <Link href="/trips" prefetch={false} className="-my-3 py-3 font-medium text-teal-800">
             My trips
@@ -23,7 +24,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={null}>
         <LinkNotice searchParams={searchParams} />
       </Suspense>
-      <h1 className="mt-1 text-2xl font-semibold">Where are you going?</h1>
+      <h1 className="mt-2 text-2xl font-semibold">Where are you going?</h1>
       <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
         <Picker searchParams={searchParams} />
       </Suspense>
