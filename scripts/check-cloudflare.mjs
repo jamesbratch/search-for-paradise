@@ -507,7 +507,7 @@ async function accountsCron({ runtime, db }) {
 
 async function measureAccounts() {
   const cookie = cookiesOf(await press(await newLink()));
-  const trips = Array.from({ length: 13 }, (_, i) => TRIP.replace("koh-lanta:5,koh-lipe:4", `koh-lanta:${i + 1}`));
+  const trips = Array.from({ length: 10 }, (_, i) => TRIP.replace("koh-lanta:5,koh-lipe:4", `koh-lanta:${i + 1},koh-lipe:2,krabi-ao-nang:2,phuket:2`));
   const { id } = await (await own("POST", "/api/trips", { cookie, body: { trip: trips[0] } })).json();
   const { token } = await (await own("POST", `/api/trips/${id}/share`, { cookie })).json();
   const links = [];
@@ -529,8 +529,8 @@ async function measureAccounts() {
     "ask for a sign-in link": times(() => askLink(), 110),
     "sign in (the button)": links.map((url) => () => press(url)),
     "session check (stop sharing a trip that isn't there)": times(() => own("DELETE", "/api/trips/none/share", { cookie })),
-    "save a trip": times((i) => own("POST", "/api/trips", { cookie, body: { trip: trips[i % 13] } })),
-    "GET /trips (13 trips)": times(() => get("/trips", { headers: { cookie } })),
+    "save a trip": times((i) => own("POST", "/api/trips", { cookie, body: { trip: trips[i % 10] } })),
+    "GET /trips (10 trips of 5 stops)": times(() => get("/trips", { headers: { cookie } })),
     "GET /shared/[token]": times(() => get(`/shared/${token}`)),
     "GET /trip, to compare": times(() => get(`/trip?${TRIP}`)),
   };

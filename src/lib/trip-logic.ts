@@ -53,6 +53,15 @@ export function checkTripDates(
 export const isPastTrip = (trip: Pick<PlannedTrip, "endDate">, today: string) =>
   trip.endDate < today;
 
+export type TripStatus = { is: "ahead"; days: number } | { is: "now" } | { is: "past" };
+
+/** Where today falls: before the trip, during it (the leave day included) or after. */
+export function tripStatus(trip: Pick<PlannedTrip, "startDate" | "endDate">, today: string): TripStatus {
+  if (isPastTrip(trip, today)) return { is: "past" };
+  const days = (toUtcMs(trip.startDate) - toUtcMs(today)) / MS_PER_DAY;
+  return days > 0 ? { is: "ahead", days } : { is: "now" };
+}
+
 export type SplitResult =
   | { ok: true; nights: number[] }
   | { ok: false; error: "no-stops" | "more-stops-than-nights" };

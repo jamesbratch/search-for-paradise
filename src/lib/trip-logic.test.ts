@@ -18,6 +18,7 @@ import {
   splitNightsByWeight,
   stopDates,
   suggestOrder,
+  tripStatus,
 } from "./trip-logic";
 import type { TripStop } from "./types";
 
@@ -91,6 +92,17 @@ describe("past dates", () => {
     expect(isPastTrip({ endDate: "2026-12-20" }, today)).toBe(false);
     expect(isPastTrip({ endDate: "2026-12-21" }, today)).toBe(false);
   });
+});
+
+describe("tripStatus", () => {
+  const trip = { startDate: "2027-03-01", endDate: "2027-03-11" };
+  it.each([
+    ["2026-12-28", { is: "ahead", days: 63 }],
+    ["2027-02-28", { is: "ahead", days: 1 }],
+    ["2027-03-01", { is: "now" }],
+    ["2027-03-11", { is: "now" }],
+    ["2027-03-12", { is: "past" }],
+  ])("on %s", (today, status) => expect(tripStatus(trip, today)).toEqual(status));
 });
 
 describe("suggestOrder", () => {
