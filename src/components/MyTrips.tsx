@@ -8,7 +8,7 @@ import { ShareLink } from "@/components/ShareLink";
 import { sendJson } from "@/lib/accounts/client";
 import { MAX_TITLE_LENGTH } from "@/lib/accounts/title";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
-import { tripStatus } from "@/lib/trip-logic";
+import { isPastTrip, type TripStatus, tripStatus } from "@/lib/trip-logic";
 import { useToday } from "@/lib/use-today";
 
 export type TripCard = {
@@ -31,12 +31,30 @@ const HOME = "/";
 const SIGN_IN = "/sign-in?next=%2Ftrips";
 const LINK = "-mx-2 flex h-11 cursor-pointer items-center px-2 text-sm font-medium disabled:cursor-wait disabled:text-slate-500";
 const MAIN = "flex h-11 cursor-pointer items-center justify-center rounded-lg bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait";
+const GRID = "mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
 const CARD = "flex flex-col rounded-xl border border-slate-300 bg-white shadow-sm";
 
 /** 🇹🇭 from "TH": a flag is its country code in special letters. Windows shows the letters. */
 const flag = (code: string) => String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 0x1f1a5));
 
-export function MyTrips({ email, trips }: { email: string; trips: TripCard[] }) {
+/**
+ * Trips ahead or under way, soonest first, and past ones, latest first. One that can't be
+ * opened has no dates to go by: it comes after those ahead.
+ */
+export function groupTrips(trips: TripCard[], today: string) {
+  const isPast = ({ route }: TripCard) => route !== null && isPastTrip(route, today);
+  const start = ({ route }: TripCard) => route?.startDate ?? "9999";
+  const end = ({ route }: TripCard) => route?.endDate ?? "";
+  return {
+    ahead: trips.filter((t) => !isPast(t)).sort((a, b) => start(a).localeCompare(start(b))),
+    past: trips.filter(isPast).sort((a, b) => end(b).localeCompare(end(a))),
+  };
+}
+
+/** `serverToday` stands in until the browser says what day it is for the person. */
+export function MyTrips({ email, trips, serverToday }: { email: string; trips: TripCard[]; serverToday: string }) {
+  const today = useToday() ?? serverToday;
+  const { ahead, past } = groupTrips(trips, today);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,23 +81,36 @@ export function MyTrips({ email, trips }: { email: string; trips: TripCard[] }) 
       {trips.length === 0 ? (
         <NoTrips />
       ) : (
-        <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <li>
-            <Link
-              href={HOME}
-              prefetch={false}
-              className="flex h-full min-h-16 items-center justify-center gap-3 rounded-xl border-2 border-dashed border-teal-700 bg-teal-50 p-4 text-lg font-semibold text-teal-800 hover:bg-teal-100 sm:min-h-48 sm:flex-col"
-            >
-              <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-teal-700 text-2xl leading-none text-white sm:size-14 sm:text-4xl">
-                +
-              </span>
-              Plan a new trip
-            </Link>
-          </li>
-          {trips.map((trip) => (
-            <Card key={trip.id} trip={trip} busy={busy} send={send} />
-          ))}
-        </ul>
+        <>
+          <h2 className="sr-only">Upcoming trips</h2>
+          <ul className={GRID}>
+            <li>
+              <Link
+                href={HOME}
+                prefetch={false}
+                className="flex h-full min-h-16 items-center justify-center gap-3 rounded-xl border-2 border-dashed border-teal-700 bg-teal-50 p-4 text-lg font-semibold text-teal-800 hover:bg-teal-100 sm:min-h-48 sm:flex-col"
+              >
+                <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-teal-700 text-2xl leading-none text-white sm:size-14 sm:text-4xl">
+                  +
+                </span>
+                Plan a new trip
+              </Link>
+            </li>
+            {ahead.map((trip) => (
+              <Card key={trip.id} trip={trip} today={today} busy={busy} send={send} />
+            ))}
+          </ul>
+          {past.length > 0 && (
+            <>
+              <h2 className="mt-10 text-2xl font-semibold">Past trips</h2>
+              <ul className={GRID}>
+                {past.map((trip) => (
+                  <Card key={trip.id} trip={trip} today={today} busy={busy} send={send} />
+                ))}
+              </ul>
+            </>
+          )}
+        </>
       )}
       <Account email={email} busy={busy} />
     </>
@@ -99,7 +130,7 @@ const NoTrips = () => (
   </section>
 );
 
-function Card({ trip, busy, send }: { trip: TripCard; busy: boolean; send: (...request: Parameters<typeof sendJson>) => Promise<boolean> }) {
+function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy: boolean; send: (...request: Parameters<typeof sendJson>) => Promise<boolean> }) {
   const [panel, setPanel] = useState<"rename" | "share" | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const path = `/api/trips/${trip.id}`;
@@ -125,7 +156,7 @@ function Card({ trip, busy, send }: { trip: TripCard; busy: boolean; send: (...r
       {route ? route.sketch : <div className="h-20 rounded-t-xl bg-slate-200" />}
       <div className="flex flex-1 flex-col p-4">
         <div className="flex min-h-6 items-center justify-between gap-2 text-sm">
-          {route && <Status startDate={route.startDate} endDate={route.endDate} />}
+          {route && <Status {...tripStatus(route, today)} />}
           {trip.shareToken && <span className="ml-auto rounded-full bg-suitcase px-2.5 py-0.5 font-medium text-slate-900">Shared</span>}
         </div>
         {panel === "rename" ? (
@@ -149,7 +180,7 @@ function Card({ trip, busy, send }: { trip: TripCard; busy: boolean; send: (...r
             </div>
           </form>
         ) : (
-          <h2 className="mt-1 text-xl leading-snug font-semibold wrap-anywhere">{trip.title}</h2>
+          <h3 className="mt-1 text-xl leading-snug font-semibold wrap-anywhere">{trip.title}</h3>
         )}
         {route ? (
           <>
@@ -191,11 +222,7 @@ function Card({ trip, busy, send }: { trip: TripCard; busy: boolean; send: (...r
   );
 }
 
-/** Empty until the browser says what day it is for the person. */
-function Status({ startDate, endDate }: { startDate: string; endDate: string }) {
-  const today = useToday();
-  const status = today && tripStatus({ startDate, endDate }, today);
-  if (!status) return null;
+function Status(status: TripStatus) {
   if (status.is === "now") return <p className="font-semibold text-teal-800"><span aria-hidden="true">● </span>Happening now</p>;
   if (status.is === "past") return <p className="font-medium text-slate-600">Past trip</p>;
   return <p className="font-semibold text-teal-800">{status.days === 1 ? "Tomorrow" : `In ${status.days} days`}</p>;

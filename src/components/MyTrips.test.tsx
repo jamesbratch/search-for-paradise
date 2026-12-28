@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MyTrips, type TripCard } from "./MyTrips";
+import { groupTrips, MyTrips, type TripCard } from "./MyTrips";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,7 +21,7 @@ describe("My trips", () => {
   let container: HTMLDivElement;
   let root: Root;
   const fetched = vi.fn();
-  const show = (trips: TripCard[]) => act(async () => root.render(<MyTrips email="me@example.com" trips={trips} />));
+  const show = (trips: TripCard[]) => act(async () => root.render(<MyTrips email="me@example.com" trips={trips} serverToday="2026-12-28" />));
   const more = () => container.querySelector<HTMLButtonElement>("[aria-haspopup=menu]")!;
   const items = () => [...container.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
   const key = (name: string) => act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
@@ -102,6 +102,25 @@ describe("My trips", () => {
     expect(container.textContent).not.toContain("Open trip");
     await act(async () => more().click());
     expect(items().map((i) => i.textContent)).toEqual(["Rename", "Delete"]);
+  });
+
+  it("puts trips ahead first, soonest on top, then past ones, latest on top", async () => {
+    const on = (id: string, startDate: string, endDate: string): TripCard => ({ ...TRIP, id, title: id, route: { ...TRIP.route!, startDate, endDate } });
+    const trips = [
+      on("old", "2025-01-01", "2025-01-09"),
+      { ...TRIP, id: "broken", title: "broken", route: null },
+      on("later", "2027-06-01", "2027-06-09"),
+      on("recent", "2026-12-01", "2026-12-27"),
+      on("now", "2026-12-20", "2026-12-28"),
+      on("soon", "2027-01-02", "2027-01-09"),
+    ];
+    const { ahead, past } = groupTrips(trips, "2026-12-28");
+    expect(ahead.map((t) => t.id)).toEqual(["now", "soon", "later", "broken"]);
+    expect(past.map((t) => t.id)).toEqual(["recent", "old"]);
+    await show(trips);
+    expect([...container.querySelectorAll("h2, h3")].map((h) => h.textContent)).toEqual(["Upcoming trips", "now", "soon", "later", "broken", "Past trips", "recent", "old"]);
+    await show([TRIP]);
+    expect(container.textContent).not.toContain("Past trips");
   });
 
   it("starts someone with no trips off", async () => {

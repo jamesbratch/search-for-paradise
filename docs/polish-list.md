@@ -12,6 +12,8 @@ Small jobs agreed on. Tick one when it is done.
   the pin, which stays where it is: the hotels are too spread out for one clear centre.
 - [ ] **Note by the share button** in My trips (`src/components/MyTrips.tsx`): "People with this
   link see your latest changes". A share link shows the trip as last saved.
+- [ ] **Flags on Windows** in My trips (`src/components/MyTrips.tsx`): Chrome and Edge there show "TH", as
+  Windows has no flag emoji. Use small flag images, or country names where flag emoji aren't supported.
 
 ## Launch checklist
 

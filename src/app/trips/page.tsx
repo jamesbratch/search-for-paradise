@@ -47,7 +47,7 @@ export default async function MyTripsPage() {
       <main className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pt-2">
         <SiteLogo />
         <h1 className="mt-3 text-3xl font-semibold">My trips</h1>
-        <MyTrips email={session.email} trips={trips} />
+        <MyTrips email={session.email} trips={trips} serverToday={new Date().toISOString().slice(0, 10)} />
         <SiteFooter />
       </main>
     </div>
