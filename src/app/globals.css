@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  /* The logo's suitcase. A background only: too light for text or borders that matter. */
+  --color-suitcase: #fdc1e2;
+}
+
+/* The account pages' soft pink top, fading to white behind the heading. */
+@utility brand-top {
+  background: linear-gradient(var(--color-suitcase), white) top / 100% 13rem no-repeat white;
+}
+
 /* Lift MapLibre's attribution above the mobile itinerary sheet. */
 .route-map .maplibregl-ctrl-bottom-right {
   bottom: var(--covered-height);

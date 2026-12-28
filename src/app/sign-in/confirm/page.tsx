@@ -22,18 +22,20 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/sign-in/
   const { token, next } = await searchParams;
   if (typeof token !== "string") redirect("/sign-in");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-2">
-      <SiteLogo />
-      <h1 className="mt-4 text-2xl font-semibold">Sign in</h1>
-      <form method="post" action="/api/account/confirm">
-        <input type="hidden" name="token" value={token} />
-        <input type="hidden" name="next" value={safeNext(next)} />
-        <p className="mt-1 text-sm text-slate-600">Press the button to finish signing in on this device.</p>
-        <button type="submit" className="mt-4 h-12 w-full cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800">
-          Sign in
-        </button>
-      </form>
-      <SiteFooter />
-    </main>
+    <div className="brand-top">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-2">
+        <SiteLogo />
+        <h1 className="mt-4 text-2xl font-semibold">Sign in</h1>
+        <form method="post" action="/api/account/confirm">
+          <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="next" value={safeNext(next)} />
+          <p className="mt-1 text-sm text-slate-700">Press the button to finish signing in on this device.</p>
+          <button type="submit" className="mt-4 h-12 w-full cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800">
+            Sign in
+          </button>
+        </form>
+        <SiteFooter />
+      </main>
+    </div>
   );
 }

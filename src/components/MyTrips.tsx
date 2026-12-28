@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { ShareLink } from "@/components/ShareLink";
 import { sendJson } from "@/lib/accounts/client";
 import { MAX_TITLE_LENGTH } from "@/lib/accounts/title";
 
@@ -119,18 +120,10 @@ function Row({ trip, busy, send }: { trip: TripRow; busy: boolean; send: (...req
             </a>{" "}
             can see the trip’s name and route, not your email.
           </p>
-          <div className="flex flex-wrap gap-x-6">
-            <button
-              type="button"
-              className={LINK}
-              onClick={() => navigator.clipboard.writeText(`${window.location.origin}/shared/${trip.shareToken}`)}
-            >
-              Copy link
-            </button>
-            <button type="button" className={LINK} disabled={busy} onClick={() => send("DELETE", `${path}/share`)}>
-              Stop sharing
-            </button>
-          </div>
+          <ShareLink path={`/shared/${trip.shareToken}`} title={trip.title} />
+          <button type="button" className={LINK} disabled={busy} onClick={() => send("DELETE", `${path}/share`)}>
+            Stop sharing
+          </button>
         </div>
       )}
     </li>

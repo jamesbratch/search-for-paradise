@@ -31,14 +31,16 @@ export default async function MyTripsPage() {
     };
   });
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
-      <SiteLogo />
-      <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
-        <span aria-hidden="true">‹&nbsp;</span>New trip
-      </Link>
-      <h1 className="text-2xl font-semibold">My trips</h1>
-      <MyTrips email={session.email} trips={trips} />
-      <SiteFooter />
-    </main>
+    <div className="brand-top">
+      <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
+        <SiteLogo />
+        <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
+          <span aria-hidden="true">‹&nbsp;</span>New trip
+        </Link>
+        <h1 className="text-2xl font-semibold">My trips</h1>
+        <MyTrips email={session.email} trips={trips} />
+        <SiteFooter />
+      </main>
+    </div>
   );
 }
