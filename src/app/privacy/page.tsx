@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** The day this text went live: change it with the text. */
-const UPDATED = "27 December 2026";
+const UPDATED = "28 December 2026";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-8 space-y-3">
@@ -29,12 +29,6 @@ const List = ({ items }: { items: [string, ReactNode][] }) => (
       </li>
     ))}
   </ul>
-);
-
-const Out = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
-    {children}
-  </a>
 );
 
 const Mail = ({ to }: { to: string }) => (
@@ -166,11 +160,7 @@ export default function PrivacyPage() {
           </Link>
           . For anything else, email <Mail to={CONTACT_EMAIL} />. It’s free, and we answer within four weeks.
         </p>
-        <p>
-          You can also complain to the <Out href="https://jerseyoic.org">Jersey Office of the Information Commissioner</Out>: 2nd
-          Floor, 5 Castle Street, St Helier, Jersey JE2 3BT, +44 (0)1534 716530, <Mail to="enquiries@jerseyoic.org" />. If you
-          live in the EU or the UK, you can complain to the authority there instead.
-        </p>
+        <p>You can also complain to the data protection authority where you live.</p>
       </Section>
 
       <Section title="Changes">
