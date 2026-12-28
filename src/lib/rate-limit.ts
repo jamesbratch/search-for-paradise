@@ -21,14 +21,19 @@ export function createRateLimiter(limit: number, windowMs: number) {
 
 /**
  * The same, counted in a store, for daily caps that must survive a restart. Each
- * key's window starts at its first call.
+ * key's window starts at its first call. `hasRoom` says what the next call would get,
+ * without counting it.
  */
 export function createStoredLimiter(store: Store, name: string, limit: number, windowMs: number) {
-  return function isAllowed(key: string, now = Date.now()): boolean {
-    const id = `limit:${name}:${key}`;
-    const { count, ends } = store.get<{ count: number; ends: number }>(id, now) ?? { count: 0, ends: now + windowMs };
+  const idOf = (key: string) => `limit:${name}:${key}`;
+  const read = (key: string, now: number) =>
+    store.get<{ count: number; ends: number }>(idOf(key), now) ?? { count: 0, ends: now + windowMs };
+
+  function isAllowed(key: string, now = Date.now()): boolean {
+    const { count, ends } = read(key, now);
     if (count >= limit) return false;
-    store.set(id, { count: count + 1, ends }, ends);
+    store.set(idOf(key), { count: count + 1, ends }, ends);
     return true;
-  };
+  }
+  return Object.assign(isAllowed, { hasRoom: (key: string, now = Date.now()) => read(key, now).count < limit });
 }

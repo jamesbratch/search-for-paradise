@@ -103,7 +103,6 @@ export default defineConfig(({ mode }) => ({
       LIMIT_FLIGHTS: perMinute("1002", REQUESTS_PER_MINUTE.flights),
       LIMIT_TIMETABLE: perMinute("1003", REQUESTS_PER_MINUTE.timetable),
       LIMIT_HOTELS: perMinute("1004", REQUESTS_PER_MINUTE.hotels),
-      LIMIT_SUGGEST: perMinute("1005", REQUESTS_PER_MINUTE.suggest),
       LIMIT_IDEAS: perMinute("1011", REQUESTS_PER_MINUTE.ideas),
       LIMIT_SIGNIN: perMinute("1008", REQUESTS_PER_MINUTE.signin),
       LIMIT_ACCOUNT: perMinute("1009", REQUESTS_PER_MINUTE.account),

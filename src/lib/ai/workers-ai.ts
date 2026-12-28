@@ -10,7 +10,7 @@ export type WorkersAi = {
 
 /** The best of the five compared in December 2026: no wrong place ids, 3–11 seconds a call. */
 export const WORKERS_AI_MODEL = "@cf/openai/gpt-oss-120b";
-/** For the whole of one request, a second try included. Waiting is free: the Durable Object only pays for CPU. */
+/** For the whole of one request, a second try included, unless it sets its own. Waiting is free: the Durable Object only pays for CPU. */
 export const TIMEOUT_MS = 30_000;
 /** Before asking once more when Cloudflare is out of capacity. */
 export const CAPACITY_WAIT_MS = 2_000;
@@ -114,7 +114,7 @@ export function createWorkersAiProvider({ ai, store }: { ai: WorkersAi; store: S
     isResting: (now) => store.get(RESTING_KEY, now) === true || usedToday(now) > DAILY_NEURONS - NEURONS_A_REQUEST,
 
     async askForJson(input) {
-      const signal = AbortSignal.timeout(TIMEOUT_MS);
+      const signal = AbortSignal.timeout(input.timeoutMs ?? TIMEOUT_MS);
       const started = Date.now();
       for (let tries = 1; ; tries++) {
         try {

@@ -23,6 +23,7 @@ Before the preview password goes.
 - [ ] **JOIC registration** (James): register with the Jersey Office of the Information Commissioner.
 - [ ] **Workers Paid**: D1 then keeps backups for 30 days, not 7. Change the privacy notice at the same time.
 - [ ] **If we add Cloudflare Web Analytics**, change the "no analytics" line in the privacy notice.
+- [ ] 200 AI calls a day site-wide and 10k Neurons a day will be tight once viewers arrive; review before launch.
 
 ## Done
 

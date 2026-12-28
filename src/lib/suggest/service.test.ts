@@ -136,14 +136,44 @@ describe("suggestion service", () => {
     expect((await suggest(REQUEST, "ip")).ok).toBe(true);
   });
 
-  it("allows 30 requests a day per address", async () => {
-    const suggest = service();
+  describe("limits per visitor", () => {
     const start = Date.parse("2027-01-01T00:00:00Z");
-    for (let i = 0; i < 30; i++) {
-      expect((await suggest(REQUEST, "ip", start + i * 61_000)).ok).toBe(true);
-    }
-    expect(await suggest(REQUEST, "ip", start + 31 * 61_000)).toEqual({ ok: false, error: "busy" });
-    expect((await suggest(REQUEST, "ip", start + 24 * 3600_000)).ok).toBe(true);
+    const BUSY = { ok: false, error: "busy" };
+    /** Never kept, so it always asks the AI. */
+    const NEW: SuggestRequest = { ...REQUEST, refresh: 1, avoid: [["koh-lipe", "koh-lanta"]] };
+
+    it("5 questions to the AI a minute, and 30 a day", async () => {
+      const suggest = service();
+      for (let i = 0; i < 5; i++) expect((await suggest(NEW, "ip", start)).ok).toBe(true);
+      expect(await suggest(NEW, "ip", start + 59_999)).toEqual(BUSY);
+      expect((await suggest(NEW, "other", start)).ok).toBe(true);
+      for (let i = 1; i <= 25; i++) expect((await suggest(NEW, "ip", start + i * 61_000)).ok).toBe(true);
+      expect(await suggest(NEW, "ip", start + 26 * 61_000)).toEqual(BUSY);
+      expect(askForJson).toHaveBeenCalledTimes(31);
+      expect((await suggest(NEW, "ip", start + 24 * 3600_000)).ok).toBe(true);
+    });
+
+    it("kept answers count towards none, and are still given past them", async () => {
+      const suggest = service();
+      for (let i = 0; i < 100; i++) expect((await suggest(REQUEST, "ip", start)).ok).toBe(true);
+      // One of the five was the first of those.
+      for (let i = 0; i < 4; i++) expect((await suggest(NEW, "ip", start)).ok).toBe(true);
+      expect(await suggest(NEW, "ip", start)).toEqual(BUSY);
+      expect((await suggest(REQUEST, "ip", start)).ok).toBe(true);
+    });
+
+    it("a question that isn't sent counts towards none", async () => {
+      let resting = true;
+      const suggest = service(6, { label: "Test AI", askForJson, isResting: () => resting });
+      for (let i = 0; i < 10; i++) expect(await suggest(NEW, "a", start)).toEqual({ ok: false, error: "resting" });
+      resting = false;
+      for (let i = 0; i < 5; i++) expect((await suggest(NEW, "a", start)).ok).toBe(true);
+      // Stopped by the visitor's limit, so not taken from everyone's six…
+      for (let i = 0; i < 5; i++) expect(await suggest(NEW, "a", start)).toEqual(BUSY);
+      expect((await suggest(NEW, "b", start)).ok).toBe(true);
+      expect(await suggest(NEW, "c", start)).toEqual(BUSY);
+      expect(askForJson).toHaveBeenCalledTimes(6);
+    });
   });
 
   it("stops calling the AI at the daily cap for everyone", async () => {
@@ -208,11 +238,11 @@ describe("suggestion service", () => {
       expect(result.ok && result.options.map((o) => o.title)).toEqual(["Slow and easy"]);
     });
 
-    it("counts against both daily limits like any request", async () => {
+    it("counts against both daily limits", async () => {
       const now = Date.parse("2027-01-01T00:00:00Z");
       const suggest = service();
-      for (let i = 0; i < 30; i++) await suggest({ ...REFRESH, refresh: 1 }, "ip", now);
-      expect(await suggest(REFRESH, "ip", now)).toEqual({ ok: false, error: "busy" });
+      for (let i = 0; i < 30; i++) await suggest(REFRESH, "ip", now + i * 61_000);
+      expect(await suggest(REFRESH, "ip", now + 30 * 61_000)).toEqual({ ok: false, error: "busy" });
       expect(askForJson).toHaveBeenCalledTimes(30);
 
       const capped = service(1);

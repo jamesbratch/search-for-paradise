@@ -42,7 +42,7 @@ export function createGeminiProvider({
 }): AiProvider {
   const client = new GoogleGenAI({ apiKey });
 
-  async function attempt({ instructions, prompt, responseSchema }: AiRequest) {
+  async function attempt({ instructions, prompt, responseSchema, timeoutMs }: AiRequest, signal?: AbortSignal) {
     const started = Date.now();
     const response = await client.models.generateContent({
       model,
@@ -53,9 +53,9 @@ export function createGeminiProvider({
         responseJsonSchema: responseSchema,
         // Little thinking keeps replies well inside the time limit.
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+        abortSignal: signal ?? AbortSignal.timeout(TIMEOUT_MS),
         // Retries are decided below, not by the SDK.
-        httpOptions: { timeout: TIMEOUT_MS, retryOptions: { attempts: 1 } },
+        httpOptions: { timeout: timeoutMs ?? TIMEOUT_MS, retryOptions: { attempts: 1 } },
       },
     });
     const usage = response.usageMetadata;
@@ -79,10 +79,12 @@ export function createGeminiProvider({
   return {
     label: "Google Gemini",
     async askForJson(input) {
+      // A request's own limit covers both tries.
+      const signal = input.timeoutMs ? AbortSignal.timeout(input.timeoutMs) : undefined;
       // One retry: at once for a server error, after a short wait for a rate limit.
       for (let tries = 1; ; tries++) {
         try {
-          return await attempt(input);
+          return await attempt(input, signal);
         } catch (error) {
           if (error instanceof AiError) {
             logFailure({ code: error.code });

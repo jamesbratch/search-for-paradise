@@ -7,7 +7,7 @@ import { createMemoryStore } from "../store";
 import { airportsWithin, flightEndsFor, transportFor } from "../transport";
 import { type IdeasRequest, looksLikeSentence, MAX_IDEAS, MAX_TEXT, MIN_IDEAS, offersIdeas } from "./describe";
 import { farPlacesIn } from "./far-places";
-import { addReasons, buildReasonsPrompt, type ChosenPlace, choosePlaces, createIdeasService, type DirectFlights, directFlightsFor, FLIGHT_KM, type IdeaData, readReason } from "./ideas";
+import { addReasons, buildReasonsPrompt, type ChosenPlace, choosePlaces, createIdeasService, REASONS_TIMEOUT_MS, type DirectFlights, directFlightsFor, FLIGHT_KM, type IdeaData, readReason } from "./ideas";
 import { taggedPlaceIds, tagsOf } from "./place-tags";
 import { createTextReader } from "./read-text";
 import { REACH_KM } from "./select";
@@ -415,25 +415,26 @@ describe("the service", () => {
   const fail = (kind: ConstructorParameters<typeof AiError>[0]) => async () => { throw new AiError(kind, "test"); };
 
   describe.each([
-    ["an AI error", { fails: fail("failed") }, 0, true],
-    ["an AI timeout", { fails: TIMED_OUT }, 0, true],
-    ["the AI out of capacity", { fails: fail("busy") }, 0, true],
-    ["the AI resting", { fails: fail("resting") }, 0, true],
-    ["the site's daily cap", { dailyCap: 0.5 }, 1, true],
-    ["the visitor's 30 a day", {}, 30, true],
-    ["the visitor's five a minute", {}, 0, false],
-  ] as const)("with %s", (_, options, before, mayAskAi) => {
+    ["an AI error", { fails: fail("failed") }, 0],
+    ["an AI timeout", { fails: TIMED_OUT }, 0],
+    ["the AI out of capacity", { fails: fail("busy") }, 0],
+    ["the AI resting", { fails: fail("resting") }, 0],
+    ["the site's daily cap", { dailyCap: 0.5 }, 1],
+    ["the visitor's 30 a day", {}, 30],
+    ["the visitor's five a minute", {}, 5],
+  ] as const)("with %s", (_, options, before) => {
     afterEach(() => void vi.restoreAllMocks());
 
     it.each(SEARCHES)("%s: still the chips and the places, known for their tags", async (text, tags, first) => {
       const { service, asked } = setup(options);
-      for (let i = 0; i < before; i++) await service.ideas({ ...NEAR_SIARGAO, days: 1 }, "a", NOW);
+      for (let i = 0; i < before; i++) await service.ideas({ ...NEAR_SIARGAO, days: i + 1 }, "a", before === 30 ? NOW - (30 - i) * 61_000 : NOW);
+      expect(asked).toHaveLength(before);
       asked.length = 0;
-      const read = await service.understand(text, "a", NOW, mayAskAi);
+      const read = await service.understand(text, "a", NOW);
       if (!read.ok) throw new Error(read.error);
       expect(tagsAmong(read.understood.interests)).toEqual(tags);
       const { anchors, countryCode, days, month, interests } = read.understood;
-      const answer = await service.ideas({ anchorIds: anchors.map((p) => p.id), countryCode, days, month, interests }, "a", NOW, mayAskAi);
+      const answer = await service.ideas({ anchorIds: anchors.map((p) => p.id), countryCode, days, month, interests }, "a", NOW);
       if (!answer.ok) throw new Error(answer.error);
       expect(answer.generatedBy).toBeNull();
       expect(answer.ideas[0].place.name).toBe(first);
@@ -445,16 +446,81 @@ describe("the service", () => {
 
   it("says what went wrong only when there is nothing to show", async () => {
     expect(await setup({ fails: fail("resting") }).service.understand(VAGUE_TEXT, "a", NOW)).toEqual({ ok: false, error: "resting" });
-    expect(await setup().service.understand(VAGUE_TEXT, "a", NOW, false)).toEqual({ ok: false, error: "busy" });
+    expect(await setup({ dailyCap: 0 }).service.understand(VAGUE_TEXT, "a", NOW)).toEqual({ ok: false, error: "busy" });
     expect(await setup({ fails: fail("failed") }).service.understand("beaches", "a", NOW)).toMatchObject({ ok: true, understood: { anchors: [], interests: [["beaches"]] } });
   });
 
   it("past a limit, still gives an answer it has, words and all, and never keeps one without", async () => {
     const { service, asked } = setup();
-    expect(await service.ideas(NEAR_SIARGAO, "a", NOW, false)).toMatchObject({ generatedBy: null });
+    for (let days = 1; days <= 5; days++) await service.ideas({ ...NEAR_SIARGAO, days }, "a", NOW);
+    expect(await service.ideas(NEAR_SIARGAO, "a", NOW)).toMatchObject({ generatedBy: null });
     expect(await service.ideas(NEAR_SIARGAO, "b", NOW)).toMatchObject({ generatedBy: "Test AI" });
-    expect(await service.ideas(NEAR_SIARGAO, "a", NOW, false)).toMatchObject({ generatedBy: "Test AI" });
+    expect(await service.ideas(NEAR_SIARGAO, "a", NOW)).toMatchObject({ generatedBy: "Test AI" });
+    expect(asked).toHaveLength(6);
+  });
+
+  it("counts only what asks the AI: not our own reading, quick answers or kept ones", async () => {
+    const { service, asked } = setup();
+    for (let i = 0; i < 40; i++) {
+      await service.understand("Ubud, busy fun", "a", NOW);
+      await service.ideas({ ...NEAR_SIARGAO, quick: true }, "a", NOW);
+    }
+    expect(asked).toHaveLength(0);
+    for (let i = 0; i < 40; i++) await service.ideas(NEAR_SIARGAO, "a", NOW);
     expect(asked).toHaveLength(1);
+    for (let days = 1; days <= 4; days++) expect(await service.ideas({ ...NEAR_SIARGAO, days }, "a", NOW)).toMatchObject({ generatedBy: "Test AI" });
+    expect(await service.ideas({ ...NEAR_SIARGAO, days: 5 }, "a", NOW)).toMatchObject({ generatedBy: null });
+  });
+
+  it("quick: the places at once, asking nobody; then the same ones with words and flights", async () => {
+    const { service, asked } = setup();
+    const flights = vi.spyOn(data, "directAirports");
+    const quick = await service.ideas({ ...NEAR_SIARGAO, quick: true }, "a", NOW);
+    expect(flights).not.toHaveBeenCalled();
+    expect(asked).toHaveLength(0);
+    flights.mockRestore();
+    const full = await service.ideas(NEAR_SIARGAO, "a", NOW);
+    if (!quick.ok || !full.ok) throw new Error("expected places");
+    expect([quick.more, quick.generatedBy, full.more, full.generatedBy]).toEqual([true, null, undefined, "Test AI"]);
+    expect(quick.ideas.every((i) => i.reason === null && i.matches.length > 0)).toBe(true);
+    expect(full.ideas.every((i) => i.reason)).toBe(true);
+    expect(full.ideas.some((i) => i.from!.flight)).toBe(true);
+    expect(full.ideas.map((i) => i.place.id)).toEqual(quick.ideas.map((i) => i.place.id));
+    // From then on the quick answer is the full one.
+    expect(await service.ideas({ ...NEAR_SIARGAO, quick: true }, "b", NOW)).toEqual(full);
+    expect(await service.ideas({ ...NEAR_SIARGAO, anchorIds: [], countryCode: "MM", quick: true }, "b", NOW)).toMatchObject({ ok: false });
+  });
+
+  it("waits 10 seconds for the words and the flights, then answers without them", async () => {
+    vi.useFakeTimers({ now: NOW });
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("slow", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(REASONS_TIMEOUT_MS).toBe(10_000);
+      const run = vi.fn(() => new Promise(() => {}));
+      const store = createMemoryStore();
+      const provider = createWorkersAiProvider({ ai: { run }, store });
+      const slow = { ...data, directAirports: () => new Promise<null>(() => {}) };
+      const service = createIdeasService({ getProvider: () => provider, entries: placeEntries, dailyCap: 200, store, data: slow });
+      let answer: Awaited<ReturnType<typeof service.ideas>> | undefined;
+      void service.ideas(NEAR_SIARGAO, "a").then((value) => (answer = value));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(answer).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answer).toMatchObject({ ok: true, generatedBy: null });
+      // Not asked again at once: a slow AI would only use up the allowance.
+      await service.ideas(NEAR_SIARGAO, "b");
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it("keeps the traveller's words out of the second prompt and the store's keys", async () => {
@@ -478,13 +544,13 @@ describe("the service", () => {
     expect(later.ok && later.ideas.some((i) => i.from!.flight)).toBe(true);
   });
 
-  it("shares the daily cap and the visitor's day with the country flow", async () => {
+  it("shares the daily cap and the visitor's limits with the country flow", async () => {
     const route = { countryCode: "TH", startDate: "2027-11-03", endDate: "2027-11-24", interests: ["beaches"], pace: "balanced" } as const;
     const capped = setup({ dailyCap: 1 });
     await capped.service.ideas(NEAR_SIARGAO, "a", NOW);
     expect(await capped.suggest({ ...route, interests: ["beaches"] } as never, "b", NOW)).toEqual({ ok: false, error: "busy" });
     const { service, suggest } = setup();
-    for (let i = 0; i < 30; i++) await service.ideas(NEAR_SIARGAO, "a", NOW);
+    for (let days = 1; days <= 5; days++) await service.ideas({ ...NEAR_SIARGAO, days }, "a", NOW);
     expect(await suggest({ ...route, interests: ["beaches"] } as never, "a", NOW)).toEqual({ ok: false, error: "busy" });
   });
 

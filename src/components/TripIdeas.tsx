@@ -40,6 +40,7 @@ async function ask<T>(body: object, signal: AbortSignal): Promise<T> {
   });
 }
 
+type Answer = { ideas: Idea[]; generatedBy: string | null; /** Worth asking again, without `quick`. */ more?: true };
 type Shown = { request: string; ideas: Idea[]; generatedBy: string | null };
 
 /**
@@ -77,8 +78,18 @@ export function TripIdeas({
   }
 
   async function loadIdeas(request: IdeasRequest, signal: AbortSignal) {
-    const answer = await ask<{ ideas: Idea[]; generatedBy: string | null }>(request, signal);
-    if (!signal.aborted) setShown({ request: JSON.stringify(request), ...answer });
+    const { ideas, generatedBy, more } = await ask<Answer>({ ...request, quick: true }, signal);
+    if (signal.aborted) return;
+    const shownFor = JSON.stringify(request);
+    setShown({ request: shownFor, ideas, generatedBy });
+    setLoading(null);
+    if (!more) return;
+    // The AI's words go in place of "Known for", on the same places in the same order.
+    // Without them nothing is missing, so a failure isn't mentioned.
+    const full = await ask<Answer>(request, signal).catch(() => null);
+    if (signal.aborted || !full) return;
+    const better = new Map(full.ideas.map((idea) => [idea.place.id, idea]));
+    setShown({ request: shownFor, ideas: ideas.map((idea) => better.get(idea.place.id) ?? idea), generatedBy: full.generatedBy });
   }
 
   const readWords = () =>

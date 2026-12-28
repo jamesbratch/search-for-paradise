@@ -6,6 +6,8 @@ export type AiRequest = {
   prompt: string;
   /** JSON Schema the reply must follow. */
   responseSchema: object;
+  /** For the whole request, a second try included, where the provider's own limit is too long to wait. */
+  timeoutMs?: number;
 };
 
 export interface AiProvider {

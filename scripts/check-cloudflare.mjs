@@ -339,7 +339,13 @@ check("a trip in words: understood, then ideas from our list, each asked for onc
   const ask = async (body) => (await Promise.all(Array.from({ length: 2 }, async () => (await post("/api/ideas", body)).json())))[1];
   const { understood } = await ask({ text: "I'd like to go to Siargao Island, can you suggest other places I can go" });
   assert.deepEqual(understood.anchors.map((p) => p.id), ["agoda-18041"]);
-  const { ideas } = await ask({ anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [["nightlife"]] });
+  const near = { anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [["nightlife"]] };
+  // The places at once, asking nobody; then the same ones with the AI's words and flights.
+  const quick = await ask({ ...near, quick: true });
+  assert.ok(quick.more && quick.generatedBy === null && quick.ideas.every((i) => i.reason === null));
+  assert.deepEqual([sent.ai, sent.prices], [before, prices]);
+  const { ideas } = await ask(near);
+  assert.deepEqual(ideas.map((i) => i.place.id), quick.ideas.map((i) => i.place.id));
   // Chosen by our tags; the AI only words them, and can add none.
   assert.ok(ideas.length >= 3 && ideas.every((i) => i.matches.includes("nightlife") && i.place.id !== "agoda-1"));
   assert.ok(ideas.some((i) => i.place.id === "area-cebu-city" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
@@ -442,14 +448,17 @@ check("without PREVIEW_PASSWORD everything is shut, whatever is sent", async () 
     }
   }
 });
-check("limits: per visitor, by CF-Connecting-IP; X-Forwarded-For changes nothing", async () => {
+check("limits: per visitor, by CF-Connecting-IP; X-Forwarded-For changes nothing; only asking the AI counts", async () => {
+  const before = sent.ai;
+  const ask = async (body, i = 0, ip = "203.0.113.9") => (await post("/api/suggest", body, { ip, headers: { "x-forwarded-for": `198.51.100.${i}` } })).status;
+  // Kept since the check above.
+  for (let i = 0; i < 8; i++) assert.equal(await ask(IDEAS, i), 200);
   const statuses = [];
-  for (let i = 0; i < 6; i++) {
-    statuses.push((await post("/api/suggest", IDEAS, { ip: "203.0.113.9", headers: { "x-forwarded-for": `198.51.100.${i}` } })).status);
-  }
-  // The minute can turn over once during the loop.
-  assert.ok(statuses.includes(429), statuses.join());
-  assert.equal((await post("/api/suggest", IDEAS, { ip: "203.0.113.10" })).status, 200);
+  for (let i = 0; i < 6; i++) statuses.push(await ask({ ...IDEAS, endDate: day(48 + i), pace: "relaxed" }, i));
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+  assert.equal(sent.ai, before + 5);
+  assert.equal(await ask(IDEAS), 200);
+  assert.equal(await ask({ ...IDEAS, endDate: day(53), pace: "relaxed" }, 0, "203.0.113.10"), 200);
 });
 check("a 12Go block stops every request, and outlives a restart, like the caches", async () => {
   twelveGoBlocks = true;

@@ -26,9 +26,8 @@ export async function POST(request: NextRequest) {
   }
 
   const visitor = visitorOf(request);
-  const result = (await platform.allow("suggest", visitor))
-    ? await platform.suggest(parsed.data, visitor)
-    : ({ ok: false, error: "busy" } as const);
+  if (!(await platform.allow("ideas", visitor))) return errorResponse("busy");
+  const result = await platform.suggest(parsed.data, visitor);
   if (!result.ok) return errorResponse(result.error);
   return Response.json({ generatedBy: result.generatedBy, options: result.options });
 }

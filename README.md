@@ -491,9 +491,10 @@ interests and pace.
 
 The AI is gpt-oss-120b on Cloudflare Workers AI (`src/lib/ai/workers-ai.ts`), through the
 Worker's `AI` binding, so it needs no key. A request may take 30 seconds, a second try
-included; after 3 the page says "Finding ideas for you…". Optional: `AI_PROVIDER` (default
+included (10 for the words on trip ideas); after 3 the page says "Finding ideas for you…". Optional: `AI_PROVIDER` (default
 `workers-ai`) and `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200). Each
-address may make 5 requests a minute and 30 a day.
+address may ask the AI 5 times a minute and 30 a day; answers already kept, or from our own data,
+don't count. All ideas requests, AI or not, are limited to 60 a minute.
 
 Cloudflare gives an account 10,000 Neurons a day, for everything in it, starting again at
 00:00 UTC ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). In
@@ -525,29 +526,23 @@ country flow hold nothing personal.
 ## Describe your trip in words
 
 A description in the search box ("two quiet weeks near Siargao"), or text no place
-matches, offers "✨ Get ideas". `POST /api/ideas` then answers in two steps, one AI call
-each (`src/lib/suggest/understand.ts` and `ideas.ts`):
+matches, offers "✨ Get ideas". `POST /api/ideas` then answers in two steps
+(`src/lib/suggest/understand.ts` and `ideas.ts`), neither of which depends on the AI:
 
 1. `{ text }`, at most 200 characters, returns what was understood: places, country,
-   length, month and interests, shown as chips to correct. The words are sent as quoted
-   data, and the reply is checked: a place counts only if it is named in the text and is
-   ours; one that fits several places is asked about; others are "Not covered yet".
-   Well-known places elsewhere (`far-places.ts`) are listed even when the AI skips them.
-2. Those chips, as our own ids and choices, return 4 to 6 places for the named ones:
-   traveller places near them (under 250 km by road or boat) or with direct flights from
-   their airport (up to 1,000 km, same country), at least one of each where we have both.
-   With interests given, only places the AI says are known for one of them count: no
-   flight is added for the mix, and only nearby places make up the four.
-   Other places only make up the four. Direct flights are those recent Aviasales searches
-   found, in any month (one search per airport and market, kept 24 hours, within the
-   flight cards' daily cap); without that data no flight is claimed. The
-   words never reach this prompt. Places on the same island as a named one come
-   first (`src/data/landmasses.json`; not on the mainland), then others near by, then those by
-   flight. The AI picks from at most 24 of our places and gives a reason each, about 12 general
-   words; other ids are rejected, and reasons that are longer, make a detailed claim (sand,
-   surf quality, animals) or give prices, times, distances or availability are replaced by
-   "Worth a look for surf", say, or dropped. Distances and how to get there come from our own data.
+   length, month and interests, shown as chips to correct. Our own lists read it first; the AI
+   is asked only when they find nothing. Its reply is checked: a place counts only if it is named
+   in the text and is ours; one that fits several places is asked about; others are "Not covered
+   yet".
+2. Those chips, as our own ids and choices, return 3 to 6 places, chosen by their approved tags
+   (`select.ts`): the same island first, then by interests met, then by distance. With `quick` they
+   come at once, each "Known for" its tags. When that answer says `more`, the page asks again
+   without `quick` and, in place, swaps in the AI's few words on each and any direct flights found
+   by recent Aviasales searches. The AI has 10 seconds; if its words don't come, "Known for" stays
+   and nothing is said. It can't add, drop or move a place, and words that go beyond the place's
+   tags, make a detailed claim or give prices, times or distances are dropped. The traveller's
+   words never reach this prompt. Distances and how to get there come from our own data.
 
-Both steps share the country flow's limits (5 a minute and 30 a day per address, and
-`SUGGEST_DAILY_CAP`) and its 24-hour cache. The words are never logged, and only a
+Both steps share the country flow's AI limits and its 24-hour cache; an answer without the AI's
+words is kept 10 minutes, or not at all when a limit stopped it. The words are never logged, and only a
 SHA-256 fingerprint of them is stored.

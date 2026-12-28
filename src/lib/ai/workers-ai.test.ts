@@ -61,6 +61,16 @@ describe("Workers AI provider", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps to a request's own limit, a second try included", async () => {
+    run.mockRejectedValueOnce(upstream("3040: Out of capacity")).mockReturnValue(new Promise(() => {}));
+    const answer = expect(provider().askForJson({ ...INPUT, timeoutMs: 10_000 })).rejects.toMatchObject({ kind: "failed", code: "timeout" });
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await answer;
+  });
+
   it("asks once more after a passing failure", async () => {
     run.mockRejectedValueOnce(upstream("something broke")).mockResolvedValue(reply("{}"));
     expect(await provider().askForJson(INPUT)).toEqual({});

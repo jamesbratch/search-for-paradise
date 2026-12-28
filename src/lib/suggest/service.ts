@@ -16,6 +16,9 @@ import { validateSuggestions } from "./validate";
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Requests that ask the AI, from one visitor. */
+export const AI_A_MINUTE = 5;
+export const AI_A_DAY = 30;
 
 export type SuggestedRoute = {
   /** The theme, e.g. "Island hopper". */
@@ -54,39 +57,46 @@ export const dailyCapFrom = (setting: string | undefined) => {
   return cap > 0 ? cap : DEFAULT_DAILY_CAP;
 };
 
-/**
- * 30 requests a day per visitor, and the daily cap on AI calls for everyone. Services
- * given the same store count together.
- */
-export const createSuggestionLimits = (store: Store, dailyCap: number) => ({
-  perVisitor: createStoredLimiter(store, "suggest-visitor", 30, DAY_MS),
-  everyone: createStoredLimiter(store, "suggest-all", dailyCap, DAY_MS),
-});
+export type AiAnswer =
+  | { ok: true; raw: unknown; label: string }
+  /** `asked`: false when the AI never got the question, so nothing was counted. */
+  | { ok: false; error: SuggestError; asked: boolean };
 
 /**
- * One question to the AI, within the daily cap for everyone. Nothing is asked, or counted,
- * while it is resting.
+ * The only way to ask the AI, within the limits: 5 a minute and 30 a day per visitor, and
+ * the daily cap for everyone. Only questions really sent count, and one that any limit
+ * stops counts towards none. Services given the same store count together.
  */
-export async function askAi(
-  request: AiRequest,
-  { getProvider, everyone, now }: { getProvider: () => AiProvider | null; everyone: (key: string, now?: number) => boolean; now: number },
-): Promise<{ ok: true; raw: unknown; label: string } | { ok: false; error: SuggestError }> {
-  const provider = getProvider();
-  if (!provider) return { ok: false, error: "unavailable" };
-  if (provider.isResting?.(now)) return { ok: false, error: "resting" };
-  if (!everyone("all", now)) return { ok: false, error: "busy" };
-  try {
-    return { ok: true, raw: await provider.askForJson(request), label: provider.label };
-  } catch (error) {
-    const kind = error instanceof AiError ? error.kind : "failed";
-    return { ok: false, error: kind === "rejected" ? "unavailable" : kind };
-  }
+export function createAiGate({ getProvider, dailyCap, store }: { getProvider: () => AiProvider | null; dailyCap: number; store: Store }) {
+  const minute = createStoredLimiter(store, "ai-minute", AI_A_MINUTE, 60_000);
+  const day = createStoredLimiter(store, "ai-day", AI_A_DAY, DAY_MS);
+  const everyone = createStoredLimiter(store, "suggest-all", dailyCap, DAY_MS);
+
+  return async function askAi(request: AiRequest, visitor: string, now: number): Promise<AiAnswer> {
+    const provider = getProvider();
+    if (!provider) return { ok: false, error: "unavailable", asked: false };
+    if (provider.isResting?.(now)) return { ok: false, error: "resting", asked: false };
+    const limit = !minute.hasRoom(visitor, now) ? "visitor-minute" : !day.hasRoom(visitor, now) ? "visitor-day" : !everyone.hasRoom("all", now) ? "everyone-day" : null;
+    if (limit) {
+      // Which limit, never whose.
+      console.info("AI not asked", { limit });
+      return { ok: false, error: "busy", asked: false };
+    }
+    minute(visitor, now);
+    day(visitor, now);
+    everyone("all", now);
+    try {
+      return { ok: true, raw: await provider.askForJson(request), label: provider.label };
+    } catch (error) {
+      const kind = error instanceof AiError ? error.kind : "failed";
+      return { ok: false, error: kind === "rejected" ? "unavailable" : kind, asked: true };
+    }
+  };
 }
 
 /**
- * Suggestions with limits on cost: 30 a day per address and a daily cap on AI calls
- * for everyone (the route also allows 5 a minute per address). Answers are cached for
- * 24 hours; "Show different ideas" is not cached and counts against every limit.
+ * Suggestions, within the AI's limits (createAiGate). Answers are cached for 24 hours,
+ * and a cached one counts towards no limit; "Show different ideas" always asks the AI.
  */
 export function createSuggestionService({
   getProvider,
@@ -97,14 +107,14 @@ export function createSuggestionService({
   getProvider: () => AiProvider | null;
   entries: SearchEntry[];
   dailyCap: number;
-  /** Finished answers (`idea:`) and both daily counts. */
+  /** Finished answers (`idea:`) and the AI limits' counts. */
   store?: Store;
 }) {
-  const { perVisitor, everyone } = createSuggestionLimits(store, dailyCap);
+  const askAi = createAiGate({ getProvider, dailyCap, store });
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
   const inFlight = new Map<string, Promise<SuggestResult>>();
 
-  async function generate(request: SuggestRequest, nights: number, now: number): Promise<SuggestResult> {
+  async function generate(request: SuggestRequest, nights: number, visitor: string, now: number): Promise<SuggestResult> {
     const candidates = buildCandidates(request.countryCode, entries);
     const stops = stopRange(request.pace, nights, candidates.length);
     if (stops.max < 2) return { ok: false, error: "too-few-places" };
@@ -115,9 +125,10 @@ export function createSuggestionService({
       .filter((route) => route.length > 0);
     const answer = await askAi(
       { ...buildPrompt(request, nights, candidates, stops, avoid), responseSchema: responseSchema(stops) },
-      { getProvider, everyone, now },
+      visitor,
+      now,
     );
-    if (!answer.ok) return answer;
+    if (!answer.ok) return { ok: false, error: answer.error };
 
     const { options, corrections } = validateSuggestions(answer.raw, {
       candidates,
@@ -142,14 +153,10 @@ export function createSuggestionService({
   }
 
   return async function suggest(request: SuggestRequest, clientKey: string, now = Date.now()): Promise<SuggestResult> {
-    if (!perVisitor(clientKey, now)) {
-      return { ok: false, error: "busy" };
-    }
     const range = nightsBetween(request.startDate, request.endDate);
     if (!range.ok) return { ok: false, error: "failed" };
 
-    // A refresh counts against the limits above and the daily cap, like any request.
-    if (request.refresh) return generate(request, range.nights, now);
+    if (request.refresh) return generate(request, range.nights, clientKey, now);
 
     const key = cacheKey(request, range.nights);
     const cached = store.get<SuggestResult>(`idea:${key}`, now);
@@ -158,7 +165,7 @@ export function createSuggestionService({
     const pending = inFlight.get(key);
     if (pending) return pending;
 
-    const work = generate(request, range.nights, now);
+    const work = generate(request, range.nights, clientKey, now);
     inFlight.set(key, work);
     try {
       const result = await work;

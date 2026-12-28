@@ -150,11 +150,11 @@ export class SharedState extends DurableObject<Env> {
     }));
   }
 
-  async understand(text: string, visitor: string, mayAskAi: boolean) {
-    return this.ideaService.understand(text, visitor, undefined, mayAskAi);
+  async understand(text: string, visitor: string) {
+    return this.ideaService.understand(text, visitor);
   }
 
-  async ideas(request: IdeasRequest, visitor: string, mayAskAi: boolean) {
-    return this.ideaService.ideas(request, visitor, undefined, mayAskAi);
+  async ideas(request: IdeasRequest, visitor: string) {
+    return this.ideaService.ideas(request, visitor);
   }
 }

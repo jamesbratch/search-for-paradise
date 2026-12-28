@@ -85,6 +85,8 @@ describe("Gemini provider", () => {
       httpOptions: { timeout: 15_000, retryOptions: { attempts: 1 } },
     });
     expect(config.abortSignal).toBeInstanceOf(AbortSignal);
+    await provider().askForJson({ ...INPUT, timeoutMs: 10_000 });
+    expect(generateContent.mock.calls[1][0].config.httpOptions.timeout).toBe(10_000);
   });
 
   it("retries a server error once", async () => {

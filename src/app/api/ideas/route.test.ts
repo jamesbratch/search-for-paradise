@@ -73,7 +73,7 @@ describe("POST /api/ideas", () => {
     expect(askForJson).not.toHaveBeenCalled();
   });
 
-  it("after five in a minute answers without the AI, and refuses only after sixty", async () => {
+  it("after asking the AI five times in a minute answers without the AI, and refuses only after sixty", async () => {
     askForJson.mockResolvedValue({ reasons: [] });
     const surf = (days: number) => post({ ...NEAR, interests: [["surf"]], days });
     for (let i = 1; i <= 5; i++) expect((await surf(i)).status).toBe(200);
@@ -82,7 +82,10 @@ describe("POST /api/ideas", () => {
     expect([sixth.status, sixth.json.generatedBy, sixth.json.ideas[0].place.id]).toEqual([200, null, "area-pacifico"]);
     expect((await post({ text: "Ubud, busy fun" })).json.understood.interests).toEqual([["nightlife"]]);
     expect(askForJson).toHaveBeenCalledTimes(5);
-    for (let i = 8; i <= 60; i++) expect((await post({ text: TEXT })).status).toBe(200);
+    // Quick ones say there may be more.
+    expect((await post({ ...NEAR, quick: true })).json).toMatchObject({ generatedBy: null, more: true });
+    expect(askForJson).toHaveBeenCalledTimes(5);
+    for (let i = 9; i <= 60; i++) expect((await post({ text: TEXT })).status).toBe(200);
     const last = await post({ text: TEXT });
     expect([last.status, last.response.headers.get("retry-after")]).toEqual([429, "60"]);
   });

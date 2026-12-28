@@ -47,6 +47,8 @@ export const ideasRequestSchema = z
       .array(z.array(z.enum(TAG_IDS)).min(1).max(TAG_IDS.length))
       .max(2 * TAG_IDS.length)
       .refine((list) => new Set(list.map((i) => i.toSorted().join("+"))).size === list.length, "Duplicate interest"),
+    /** The places at once, without waiting for the AI's words. */
+    quick: z.literal(true).optional(),
   })
   .refine((r) => r.anchorIds.length > 0 || r.countryCode !== null, "Nothing to search near");
 export type IdeasRequest = z.infer<typeof ideasRequestSchema>;

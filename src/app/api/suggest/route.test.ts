@@ -87,9 +87,12 @@ describe("POST /api/suggest", () => {
     expect([status, json.error, response.headers.get("Retry-After")]).toEqual([429, "busy", "60"]);
   });
 
-  it("says busy after 5 requests a minute", async () => {
-    for (let i = 0; i < 5; i++) expect((await post(BODY)).status).toBe(200);
-    expect((await post(BODY)).status).toBe(429);
+  it("says busy after asking the AI 5 times in a minute, but gives kept answers up to 60", async () => {
+    for (let i = 0; i < 5; i++) expect((await post({ ...BODY, endDate: `2027-11-2${i}` })).status).toBe(200);
+    expect((await post({ ...BODY, pace: "packed" })).status).toBe(429);
+    for (let i = 7; i <= 60; i++) expect((await post({ ...BODY, endDate: "2027-11-20" })).status).toBe(200);
+    expect((await post({ ...BODY, endDate: "2027-11-20" })).status).toBe(429);
+    expect(askForJson).toHaveBeenCalledTimes(5);
   });
 
   it("respects SUGGEST_DAILY_CAP", async () => {
