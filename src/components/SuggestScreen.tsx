@@ -8,7 +8,7 @@ import { SiteFooter } from "@/components/PrivacyLink";
 import { SiteHeader } from "@/components/SiteHeader";
 import { formatDates, formatNights } from "@/lib/format";
 import { CURRENCIES } from "@/lib/schemas";
-import { ERROR_BY_STATUS, type SuggestError } from "@/lib/suggest/errors";
+import { errorIn, RESTING, type SuggestError } from "@/lib/suggest/errors";
 import {
   parseSuggestParams,
   routeTripPath,
@@ -31,6 +31,7 @@ import { pickerQuestion } from "@/lib/regions";
 import type { Currency, Place } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { CoverageLabel } from "./CoverageLabel";
+import { FindingIdeas } from "./FindingIdeas";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
 import { RegionChoices } from "./RegionChoices";
 
@@ -54,6 +55,7 @@ const BUSY = "Suggestions are busy right now. Try again shortly, or pick places 
 export const ERRORS: Record<SuggestError, string> = {
   busy: BUSY,
   failed: "Suggestions aren’t working right now. Try again, or pick places yourself.",
+  resting: RESTING,
   unavailable: "Suggestions aren’t available at the moment. Pick places yourself.",
   "no-options":
     "We couldn’t put together routes for these choices. Try other interests, or pick places yourself.",
@@ -84,6 +86,7 @@ export function refreshRequest(
 const REFRESH_ERRORS: Record<SuggestError, string> = {
   busy: "Suggestions are busy right now. Try again shortly.",
   failed: "Couldn’t get new ideas right now. Try again shortly.",
+  resting: RESTING,
   unavailable: "New ideas aren’t available at the moment.",
   "no-options": "No new ideas this time. Try again, or change your answers.",
   "too-few-places": ERRORS["too-few-places"],
@@ -169,7 +172,9 @@ export function SuggestScreen({
           signal: controller.signal,
         });
         if (!response.ok) {
-          setError(ERROR_BY_STATUS[response.status] ?? "failed");
+          const kind = await errorIn(response);
+          if (controller.signal.aborted) return;
+          setError(kind);
           window.history.replaceState(null, "", formPath);
           return;
         }
@@ -245,7 +250,7 @@ export function SuggestScreen({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!response.ok) return ERROR_BY_STATUS[response.status] ?? "failed";
+      if (!response.ok) return await errorIn(response);
       const { generatedBy, options } = await response.json();
       setRefreshesUsed(body.refresh);
       setShownSets((sets) => [...sets, options]);
@@ -358,7 +363,10 @@ export function SuggestScreen({
 
         <div className="sticky bottom-0 -mx-4 mt-auto border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {error && (
-            <p role="alert" className="mb-2 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+            <p
+              role={error === "resting" ? "status" : "alert"}
+              className={`mb-2 rounded-lg p-3 text-sm ${error === "resting" ? "bg-teal-50 text-teal-950" : "bg-amber-100 text-amber-950"}`}
+            >
               {ERRORS[error]}{" "}
               <Link href="/" className="font-semibold underline">
                 Back to search
@@ -378,7 +386,7 @@ export function SuggestScreen({
             aria-live="polite"
             className="mt-1 text-sm text-slate-700 empty:hidden"
           >
-            {loading ? "This usually takes a few seconds." : canSuggest ? problem : null}
+            {loading ? <FindingIdeas first="This usually takes about 10 seconds." /> : canSuggest ? problem : null}
           </p>
         </div>
       </form>
@@ -460,8 +468,10 @@ export function SuggestResults({
         >
           {refreshing ? "Finding different ideas…" : "Show different ideas"}
         </button>
-        <p aria-live="polite" className="text-xs text-slate-600">
-          {refreshError
+        <p aria-live="polite" className="w-full max-w-60 text-xs text-slate-600">
+          {refreshing ? (
+            <FindingIdeas first="This usually takes about 10 seconds." />
+          ) : refreshError
             ? REFRESH_ERRORS[refreshError]
             : refreshesLeft > 0
               ? `${refreshesLeft} more ${refreshesLeft === 1 ? "set" : "sets"} of ideas this visit`

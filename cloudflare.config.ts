@@ -15,7 +15,6 @@ const perMinute = (namespace: string, limit: number) =>
 export const KEYS = [
   "AGODA_SITE_ID",
   "AGODA_API_KEY",
-  "GEMINI_API_KEY",
   "TRAVELPAYOUTS_TOKEN",
   "TRAVELPAYOUTS_MARKER",
   "TRAVELPAYOUTS_TRS",
@@ -24,6 +23,8 @@ export const KEYS = [
 /** Settings with a default, so only declared when a local env file has them. */
 export const OPTIONAL_SETTINGS = [
   "AI_PROVIDER",
+  // Only for AI_PROVIDER=gemini. The live Worker keeps its key as a secret, unused.
+  "GEMINI_API_KEY",
   "GEMINI_MODEL",
   "SUGGEST_DAILY_CAP",
   // Accounts (docs/accounts.md): off unless all but MAGIC_LINKS_TO_CONSOLE, which is local only, are there.
@@ -49,14 +50,18 @@ export const LOCAL_DATABASE = "00000000-0000-4000-8000-000000000001";
  * need the same, and replaces .env.local if there is one.) Not declared for a deploy,
  * where a missing one could refuse it: there the keys are set on the Worker itself.
  */
-function localKeys() {
+function localBindings() {
   // The second is written by `npm run accounts:setup`, and wins, as in Vite.
   const local = Object.assign(
     {},
     ...[".env.local", ".env.development.local"].filter(existsSync).map((file) => parseEnv(readFileSync(file, "utf8"))),
   );
   const names = [...KEYS, ...[...OPTIONAL_SETTINGS, PASSWORD].filter((setting) => local[setting])];
-  return Object.fromEntries(names.map((key) => [key, bindings.secret()]));
+  return {
+    ...Object.fromEntries(names.map((key) => [key, bindings.secret()])),
+    // Workers AI has no local copy. The real one needs a Cloudflare sign-in to start, and uses the day's Neurons.
+    AI: bindings.ai({ dev: { remote: local.AI_PROVIDER === "workers-ai" } }),
+  };
 }
 
 export default defineConfig(({ mode }) => ({
@@ -91,6 +96,8 @@ export default defineConfig(({ mode }) => ({
       // or connect a domain to it.
       HOTELS: bindings.r2({ name: "search-for-paradise-hotels" }),
       DB: bindings.d1(DATABASE),
+      // Route and place ideas (src/lib/ai/workers-ai.ts).
+      AI: bindings.ai(),
       SHARED: bindings.durableObject({ worker: name, exportName: "SharedState" }),
       LIMIT_PRICES: perMinute("1001", REQUESTS_PER_MINUTE.prices),
       LIMIT_FLIGHTS: perMinute("1002", REQUESTS_PER_MINUTE.flights),
@@ -104,7 +111,7 @@ export default defineConfig(({ mode }) => ({
       // MAX_FAILED_LOGINS in src/lib/preview-lock.ts. Not imported: `vite dev` can't load a
       // file in the Worker once this one has imported it.
       LIMIT_LOGIN: perMinute("1006", 10),
-      ...(mode === "development" ? { DB: bindings.d1({ id: LOCAL_DATABASE, name: "accounts-local" }), ...localKeys() } : {}),
+      ...(mode === "development" ? { DB: bindings.d1({ id: LOCAL_DATABASE, name: "accounts-local" }), ...localBindings() } : {}),
     },
   }),
 }));

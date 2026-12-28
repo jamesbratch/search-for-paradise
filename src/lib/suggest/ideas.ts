@@ -3,7 +3,7 @@
 // there is our own data.
 
 import { z } from "zod";
-import { AiError, type AiProvider, type AiRequest } from "../ai";
+import type { AiProvider, AiRequest } from "../ai";
 import type { Far, FlightAirport, FlightEnd } from "../flights/airports";
 import { distanceKm } from "../geo";
 import { buildLeg, directFlightText, legHint, type PlaceTransport, SHORT_LEG_KM } from "../legs";
@@ -17,7 +17,7 @@ import { countryName } from "./countries";
 import { type Idea, type IdeasRequest, MAX_IDEAS, MIN_IDEAS, MONTHS, type Understood } from "./describe";
 import type { SuggestError } from "./errors";
 import { INTERESTS, type Interest } from "./options";
-import { createSuggestionLimits } from "./service";
+import { askAi, createSuggestionLimits } from "./service";
 import { buildUnderstandPrompt, createPlaceFinder, readUnderstanding } from "./understand";
 import { clip, hasPriceOrDuration } from "./validate";
 
@@ -300,17 +300,7 @@ export function createIdeasService({
     }
   }
 
-  async function ask(request: AiRequest, now: number): Promise<{ ok: true; raw: unknown; label: string } | Failure> {
-    if (!limits.everyone("all", now)) return { ok: false, error: "busy" };
-    const provider = getProvider();
-    if (!provider) return { ok: false, error: "unavailable" };
-    try {
-      return { ok: true, raw: await provider.askForJson(request), label: provider.label };
-    } catch (error) {
-      const kind = error instanceof AiError ? error.kind : "failed";
-      return { ok: false, error: kind === "rejected" ? "unavailable" : kind };
-    }
-  }
+  const ask = (request: AiRequest, now: number) => askAi(request, { getProvider, everyone: limits.everyone, now });
 
   return {
     async understand(text: string, visitor: string, now = Date.now()): Promise<UnderstandResult> {

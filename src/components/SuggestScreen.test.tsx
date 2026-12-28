@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getPlace } from "@/lib/place-index";
-import { ERROR_BY_STATUS } from "@/lib/suggest/errors";
+import type { SuggestError } from "@/lib/suggest/errors";
 import type { SuggestedRoute } from "@/lib/suggest/service";
 import { ERRORS, OptionCard, refreshRequest, routeFacts, SuggestResults } from "./SuggestScreen";
 
@@ -19,8 +19,12 @@ const REQUEST = { countryCode: "TH", startDate: "2027-02-01", endDate: "2027-02-
 
 describe("error messages", () => {
   it('say "try again" only for failures that may pass', () => {
-    const saysTryAgain = (status: number) => /try again/i.test(ERRORS[ERROR_BY_STATUS[status] ?? "failed"]);
-    expect([429, 503, 501, 422].map(saysTryAgain)).toEqual([true, true, false, false]);
+    const saysTryAgain = (kind: SuggestError) => /try again/i.test(ERRORS[kind]);
+    expect((["busy", "failed", "unavailable", "too-few-places"] as const).map(saysTryAgain)).toEqual([true, true, false, false]);
+  });
+
+  it("says when ideas are back once the day's allocation is used up", () => {
+    expect(ERRORS.resting).toBe("Ideas are resting until tomorrow — try again after midnight UTC.");
   });
 });
 

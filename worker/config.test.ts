@@ -32,6 +32,11 @@ describe("cloudflare.config.ts", () => {
     expect(envFor("production").DB).toMatchObject({ type: "d1", ...DATABASE });
   });
 
+  it("has the AI binding, and no Gemini key to declare", () => {
+    expect(envFor("production").AI).toMatchObject({ type: "ai" });
+    expect(KEYS).not.toContain("GEMINI_API_KEY");
+  });
+
   it("limits wrong passwords as the lock does", () => {
     expect(envFor("production").LIMIT_LOGIN).toMatchObject({ simple: { limit: MAX_FAILED_LOGINS, period: 60 } });
   });

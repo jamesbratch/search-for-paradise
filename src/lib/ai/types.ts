@@ -9,19 +9,22 @@ export type AiRequest = {
 };
 
 export interface AiProvider {
-  /** Shown to users, e.g. "Google Gemini". */
+  /** Shown to users, e.g. "Cloudflare Workers AI". */
   readonly label: string;
   /** Returns the parsed JSON reply, unchecked. Throws AiError on failure. */
   askForJson(input: AiRequest): Promise<unknown>;
+  /** True while the day's free allocation is used up: not to be asked until it starts again. */
+  isResting?(now: number): boolean;
 }
 
 /**
- * "busy" for rate limits and quotas; "rejected" when asking again can't help (a wrong key
+ * "busy" for rate limits and quotas; "resting" when the day's free allocation is used up,
+ * until 00:00 UTC; "rejected" when asking again can't help (a wrong key
  * or model, say); "failed" for everything else, which may work next time.
  */
 export class AiError extends Error {
   constructor(
-    readonly kind: "busy" | "rejected" | "failed",
+    readonly kind: "busy" | "resting" | "rejected" | "failed",
     /** HTTP status or a short code, safe to log. */
     readonly code: string,
   ) {

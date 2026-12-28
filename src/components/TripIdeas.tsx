@@ -4,14 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { isPickerOnly } from "@/lib/regions";
 import { COUNTRY_CHOICES, countryName } from "@/lib/suggest/countries";
 import { type Idea, type IdeasRequest, MAX_ANCHORS, MONTHS, type Understood } from "@/lib/suggest/describe";
-import { ERROR_BY_STATUS, type SuggestError } from "@/lib/suggest/errors";
+import { errorIn, RESTING, type SuggestError } from "@/lib/suggest/errors";
 import { INTERESTS, type Interest, MAX_INTERESTS, MAX_TRIP_NIGHTS } from "@/lib/suggest/options";
 import type { CountryCode, Place } from "@/lib/types";
+import { FindingIdeas } from "./FindingIdeas";
 
 /** "Try again" only where that can help. */
 export const IDEA_ERRORS: Record<SuggestError, string> = {
   busy: "Ideas are busy right now. Try again shortly, or search for a place.",
   failed: "Ideas aren’t working right now. Try again, or search for a place.",
+  resting: RESTING,
   unavailable: "Ideas aren’t available at the moment. Search for a place instead.",
   "no-options": "We couldn’t find ideas for this. Change what we understood, or search for a place.",
   "too-few-places": "We don’t know other places there yet. Choose another country, or search for a place.",
@@ -31,7 +33,7 @@ async function ask<T>(body: object, signal: AbortSignal): Promise<T> {
     body: JSON.stringify(body),
     signal,
   }).catch(() => null);
-  if (!response?.ok) throw (response && ERROR_BY_STATUS[response.status]) ?? "failed";
+  if (!response?.ok) throw response ? await errorIn(response) : "failed";
   return response.json().catch(() => {
     throw "failed";
   });
@@ -132,17 +134,15 @@ export function TripIdeas({
       )}
 
       <p role="status" className="mt-2 text-sm text-slate-700 empty:hidden">
-        {loading === "words"
-          ? "Reading your description…"
-          : loading === "ideas"
-            ? "Finding places…"
-            : error
-              ? IDEA_ERRORS[error]
-              : understood && !request
-                ? "Which country is it? Choose one above to get ideas."
-                : ""}
+        {loading ? (
+          <FindingIdeas first={loading === "words" ? "Reading your description…" : "Finding places…"} />
+        ) : error ? (
+          IDEA_ERRORS[error]
+        ) : understood && !request ? (
+          "Which country is it? Choose one above to get ideas."
+        ) : null}
       </p>
-      {!loading && (understood ? request && outdated : error) && error !== "unavailable" && (
+      {!loading && (understood ? request && outdated : error) && error !== "unavailable" && error !== "resting" && (
         <button
           type="button"
           onClick={retry}

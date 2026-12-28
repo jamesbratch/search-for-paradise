@@ -81,7 +81,7 @@ describe("POST /api/suggest", () => {
     expect(askForJson).not.toHaveBeenCalled();
   });
 
-  it("says busy, with Retry-After, on Gemini's 429", async () => {
+  it("says busy, with Retry-After, on the AI's 429", async () => {
     askForJson.mockRejectedValue(new AiError("busy", "429"));
     const { status, json, response } = await post(BODY);
     expect([status, json.error, response.headers.get("Retry-After")]).toEqual([429, "busy", "60"]);

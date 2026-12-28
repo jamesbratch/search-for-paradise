@@ -200,7 +200,7 @@ export function PlaceSearch({
                     <span aria-hidden="true">✨ </span>Get ideas: “{option.text}”
                   </span>
                   <span className="block text-sm text-slate-600">
-                    Your words go to Google’s AI. Leave out personal details.
+                    Your words go to Cloudflare’s AI. Leave out personal details.
                   </span>
                 </span>
               </li>

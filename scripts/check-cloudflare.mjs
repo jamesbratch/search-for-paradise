@@ -13,6 +13,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { text } from "node:stream/consumers";
 import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as MfResponse } from "miniflare";
 import { runnerImport } from "vite";
 
@@ -27,13 +30,14 @@ const SECRETS = {
   PREVIEW_PASSWORD: PASSWORD,
   AGODA_SITE_ID: "99",
   AGODA_API_KEY: "fake-agoda-key",
+  // As on the live Worker: still there, and never used (a call to Google is an unexpected one).
   GEMINI_API_KEY: "fake-gemini-key",
   TRAVELPAYOUTS_TOKEN: "fake-travelpayouts-token",
   TRAVELPAYOUTS_MARKER: "11111",
   TRAVELPAYOUTS_TRS: "22222",
   ORS_API_KEY: "fake-ors-key",
 };
-const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, gemini: 0, roads: 0, unexpected: [] };
+const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, ai: 0, roads: 0, unexpected: [] };
 const sentMail = [];
 let twelveGoBlocks = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,25 +80,6 @@ async function outside(request) {
     await wait(50);
     return MfResponse.json({ routes: [{ summary: { distance: 41_300, duration: 3_950 } }] });
   }
-  if (url.hostname === "generativelanguage.googleapis.com") {
-    sent.gemini++;
-    await wait(50);
-    const reply = (answer) => MfResponse.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(answer) }] } }] });
-    const asked = await request.text();
-    if (asked.includes("mentions")) {
-      return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });
-    }
-    if (asked.includes("goingTo")) {
-      return reply({ ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "agoda-1", reason: "Not ours." }] });
-    }
-    const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
-      title,
-      summary: "Beaches.",
-      seasonNote: null,
-      stops: [["phuket", "krabi-ao-nang"], ["koh-lanta", "koh-lipe"], ["phuket", "koh-lanta"], ["koh-phi-phi", "koh-lipe"]][i].map((placeId, n) => ({ placeId, nights: 10 + n })),
-    }));
-    return reply({ options });
-  }
   if (url.hostname === "api.resend.com") {
     assert.equal(request.headers.get("authorization"), "Bearer fake-resend-key");
     sentMail.push(await request.json());
@@ -103,6 +88,33 @@ async function outside(request) {
   sent.unexpected.push(url.origin + url.pathname);
   return new MfResponse("unexpected", { status: 599 });
 }
+
+/** Workers AI, behind Cloudflare's own binding code, which the runtime points at this address. */
+let allocationUsed = false;
+const aiServer = createServer(async (request, response) => {
+  sent.ai++;
+  const asked = await text(request);
+  await wait(50);
+  const answer = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+  if (allocationUsed) return answer(429, { name: "AccountLimited", internalCode: 3036, description: "You have used up your daily free allocation of 10,000 neurons." });
+  assert.equal(request.headers["mf-header-cf-consn-model-id"], "@cf/openai/gpt-oss-120b");
+  const reply = (content) => answer(200, { choices: [{ message: { content: JSON.stringify(content) }, finish_reason: "stop" }], usage: { prompt_tokens: 900, completion_tokens: 300, neurons: 49.1 } });
+  if (asked.includes("mentions")) {
+    return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });
+  }
+  if (asked.includes("goingTo")) {
+    return reply({ ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "agoda-1", reason: "Not ours." }] });
+  }
+  const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
+    title,
+    summary: "Beaches.",
+    seasonNote: null,
+    stops: [["phuket", "krabi-ao-nang"], ["koh-lanta", "koh-lipe"], ["phuket", "koh-lanta"], ["koh-phi-phi", "koh-lipe"]][i].map((placeId, n) => ({ placeId, nights: 10 + n })),
+  }));
+  return reply({ options });
+}).listen(0, "127.0.0.1");
+await once(aiServer, "listening");
+aiServer.unref();
 
 // ---- The Worker, as built ----
 
@@ -124,6 +136,7 @@ const start = (extra = {}) =>
       compatibilityDate: config.compatibilityDate,
       compatibilityFlags: config.compatibilityFlags,
       bindings: SECRETS,
+      ai: { binding: "AI", remoteProxyConnectionString: new URL(`http://127.0.0.1:${aiServer.address().port}`) },
       d1Databases: { DB: "accounts" },
       r2Buckets: { HOTELS: config.env.HOTELS.name },
       durableObjects: { SHARED: { className: "SharedState", useSQLite: true } },
@@ -199,7 +212,7 @@ check("no password, no answer: pages, API, form, scripts, styles", async () => {
     assert.equal(await r.text(), "Password needed", url);
   }
   assert.equal((await post("/api/suggest", IDEAS, { headers: { authorization: "" } })).status, 401);
-  assert.deepEqual([sent["12go"], sent.gemini], [0, 0]);
+  assert.deepEqual([sent["12go"], sent.ai], [0, 0]);
 });
 check("www, workers.dev and plain HTTP go to the site, before any password; the site itself is locked", async () => {
   const at = (url, init) => mf.dispatchFetch(url, { redirect: "manual", ...init });
@@ -318,10 +331,10 @@ check("flights: 5 visitors at once share one lookup", async () => {
 check("AI suggestions: 5 visitors at once share one call", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await post("/api/suggest", IDEAS)).json()));
   for (const a of answers) assert.ok(a.options?.length > 0, JSON.stringify(a).slice(0, 200));
-  assert.equal(sent.gemini, 1);
+  assert.equal(sent.ai, 1);
 });
 check("a trip in words: understood, then ideas from our list, each asked for once", async () => {
-  const before = sent.gemini;
+  const before = sent.ai;
   const prices = sent.prices;
   const ask = async (body) => (await Promise.all(Array.from({ length: 2 }, async () => (await post("/api/ideas", body)).json())))[1];
   const { understood } = await ask({ text: "I'd like to go to Siargao Island, can you suggest other places I can go" });
@@ -332,8 +345,31 @@ check("a trip in words: understood, then ideas from our list, each asked for onc
   // The flight data comes from the other object, asked for once.
   assert.ok(ideas.some((i) => i.from.flight && i.from.how.includes("(CEB)")), JSON.stringify(ideas.map((i) => i.from)));
   assert.equal(sent.prices, prices + 2);
-  assert.equal(sent.gemini, before + 2);
+  assert.equal(sent.ai, before + 2);
+  assert.ok(logs.some((line) => line.includes("Workers AI reply") && line.includes("neuronsToday")));
   assert.ok(!logs.some((line) => line.includes("Siargao Island, can you")));
+});
+check("the AI's free allocation used up: a calm answer, and it isn't asked again", async () => {
+  const runtime = start({ resourcePersistencePath: undefined });
+  allocationUsed = true;
+  try {
+    const url = await runtime.ready;
+    const before = sent.ai;
+    const headers = { authorization: basic(PASSWORD), "content-type": "application/json" };
+    const answers = [];
+    for (const body of [IDEAS, { ...IDEAS, pace: "packed" }]) {
+      answers.push(await fetch(new URL("/api/suggest", url), { method: "POST", headers, body: JSON.stringify(body) }));
+    }
+    answers.push(await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ text: "quiet beaches near Krabi" }) }));
+    const kinds = await Promise.all(answers.map(async (r) => (await r.json()).error));
+    // In the first ten minutes of a UTC day it may be about the day before.
+    if (Date.now() % 86_400_000 < 600_000) return;
+    assert.deepEqual(kinds, ["resting", "resting", "resting"]);
+    assert.equal(sent.ai, before + 1);
+  } finally {
+    allocationUsed = false;
+    await runtime.dispose();
+  }
 });
 check("timetable: 5 visitors at once share one request", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));

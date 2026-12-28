@@ -38,6 +38,23 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("suggestion service", () => {
+  it("rests without asking or using up the daily cap, but still gives kept answers", async () => {
+    let resting = false;
+    const suggest = service(2, { label: "Test AI", askForJson, isResting: () => resting });
+    expect((await suggest(REQUEST, "a")).ok).toBe(true);
+    resting = true;
+    expect((await suggest(REQUEST, "b")).ok).toBe(true);
+    for (const visitor of ["c", "d", "e"]) expect(await suggest({ ...REQUEST, pace: "packed" }, visitor)).toEqual({ ok: false, error: "resting" });
+    expect(askForJson).toHaveBeenCalledTimes(1);
+    resting = false;
+    expect((await suggest({ ...REQUEST, pace: "packed" }, "f")).ok).toBe(true);
+  });
+
+  it("rests when the AI says the day's allocation is used up", async () => {
+    askForJson.mockRejectedValue(new AiError("resting", "3036"));
+    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "resting" });
+  });
+
   it("returns checked routes with their places", async () => {
     const result = await service()(REQUEST, "ip");
     expect(result).toMatchObject({ ok: true, generatedBy: "Test AI" });

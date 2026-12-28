@@ -52,13 +52,15 @@ dashboard edit, even a new secret).
 | --- | --- |
 | `PREVIEW_PASSWORD` | Everything answers 503. Use a long random one |
 | `AGODA_SITE_ID`, `AGODA_API_KEY` | No live hotel prices |
-| `GEMINI_API_KEY` | No AI route ideas |
 | `TRAVELPAYOUTS_TOKEN` | No flight prices |
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | No "See live flights" button |
 | `ORS_API_KEY` | No road distances or drive times |
 
-Optional: `GEMINI_MODEL`, `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200),
-`AI_PROVIDER` (default `gemini`).
+Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200).
+
+AI ideas need no key: they use Workers AI through the `AI` binding in `cloudflare.config.ts`.
+`GEMINI_API_KEY` is still set on the Worker but nothing reads it, unless `AI_PROVIDER` is set to
+`gemini` (with, optionally, `GEMINI_MODEL`). README, "AI route suggestions", says what to change first.
 
 ## The address
 

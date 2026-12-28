@@ -19,8 +19,7 @@ Small jobs agreed on. Tick one when it is done.
 
 Before the preview password goes.
 
-- [ ] **Gemini paid tier.** Google's terms allow only paid use for apps offered to people in the EEA, UK or
-  Switzerland. Then take the free-tier sentence out of the privacy notice (`src/app/privacy/page.tsx`).
+- [x] **AI allowed for UK and EU visitors.** Now Cloudflare Workers AI (December 2026), not Gemini's free tier.
 - [ ] **JOIC registration** (James): register with the Jersey Office of the Information Commissioner.
 - [ ] **Workers Paid**: D1 then keeps backups for 30 days, not 7. Change the privacy notice at the same time.
 - [ ] **If we add Cloudflare Web Analytics**, change the "no analytics" line in the privacy notice.

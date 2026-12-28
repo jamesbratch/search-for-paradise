@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryStore } from "../store";
 
 // The SDK is always mocked here: no test calls Google.
 const generateContent = vi.fn();
@@ -33,8 +34,23 @@ afterEach(() => {
 });
 
 describe("getAiProvider", () => {
-  it("uses Gemini by default, with the default model", async () => {
-    const provider = getAiProvider({ GEMINI_API_KEY: KEY });
+  it("uses Cloudflare Workers AI by default, even with a Gemini key", async () => {
+    const run = vi.fn().mockResolvedValue({ choices: [{ message: { content: "{}" } }] });
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const provider = getAiProvider({ GEMINI_API_KEY: KEY }, { ai: { run }, store: createMemoryStore() });
+    expect(provider?.label).toBe("Cloudflare Workers AI");
+    await provider!.askForJson(INPUT);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(GoogleGenAI).not.toHaveBeenCalled();
+  });
+
+  it("never falls back to Gemini where there is no AI binding", () => {
+    expect(getAiProvider({ GEMINI_API_KEY: KEY })).toBeNull();
+    expect(getAiProvider({ GEMINI_API_KEY: KEY }, { ai: undefined, store: createMemoryStore() })).toBeNull();
+  });
+
+  it("uses Gemini when asked to, with the default model", async () => {
+    const provider = getAiProvider({ AI_PROVIDER: "gemini", GEMINI_API_KEY: KEY });
     expect(provider?.label).toBe("Google Gemini");
     generateContent.mockResolvedValue({ text: "{}" });
     await provider!.askForJson(INPUT);
@@ -50,7 +66,7 @@ describe("getAiProvider", () => {
 
   it("returns null for an unknown provider or a missing key", () => {
     expect(getAiProvider({ AI_PROVIDER: "nope", GEMINI_API_KEY: KEY })).toBeNull();
-    expect(getAiProvider({})).toBeNull();
+    expect(getAiProvider({ AI_PROVIDER: "gemini" })).toBeNull();
   });
 });
 

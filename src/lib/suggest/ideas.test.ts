@@ -115,6 +115,12 @@ describe("what was understood", () => {
     expect(JSON.parse(prompt)).toEqual({ message: text });
   });
 
+  it("doesn't call a country's islands or beaches a place we lack", () => {
+    const u = read("honeymoon on Thai islands", { mentions: [mention("Thai islands")], country: "TH" });
+    expect([u.countryCode, u.notCovered, u.anchors]).toEqual(["TH", [], []]);
+    expect(read("Thai Atlantis", { mentions: [mention("Thai Atlantis")] }).notCovered).toEqual(["Thai Atlantis"]);
+  });
+
   it("takes a country named in the text", () => {
     expect(read("two weeks in Vietnam", { country: null, days: 14 }).countryCode).toBe("VN");
     expect(read("Siargao then Vietnam", { mentions: [mention("Siargao"), mention("Vietnam")] })).toMatchObject({ countryCode: "VN", notCovered: [] });

@@ -113,8 +113,8 @@ export default function PrivacyPage() {
             ["Cloudflare", "runs the site, its database and its logs, and passes on email you send us."],
             ["Resend", "sends the sign-in email, so it gets your email address and the link."],
             [
-              "Google Gemini",
-              "gets what you type when you describe a trip, or the options you choose, to suggest places. Not your email address, account or IP address. Please don’t type anything private there: we use Gemini’s free tier, where Google may use this text to improve its products, and people may read it.",
+              "Cloudflare Workers AI",
+              "gets what you type when you describe a trip, or the options you choose, to suggest places. Not your email address, account or IP address. It runs on Cloudflare; it doesn’t keep or train on what you type.",
             ],
             ["openrouteservice", "gets the positions of places on a route, to work out drive times. Nothing about you."],
           ]}

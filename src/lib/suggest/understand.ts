@@ -26,6 +26,14 @@ const OTHER_NAMES: Record<string, string> = {
 /** Everywhere we cover at once: nothing to look for, nor "not covered". */
 const WHOLE_REGION = new Set(["asia", "southeastasia", "seasia", "sea"]);
 
+/** "Thai islands" says which country, already in the answer, not a place we lack. */
+const NATIONAL = new Set(["thai", "vietnamese", "cambodian", "khmer", "lao", "laotian", "burmese", "malaysian", "malay", "singaporean", "indonesian", "philippine", "filipino", "bruneian", "timorese"]);
+const LANDSCAPE = new Set(["the", "island", "islands", "beach", "beaches", "coast", "mainland", "mountains", "highlands", "countryside", "jungle", "cities", "towns"]);
+const isNational = (name: string) => {
+  const words = normalizeWords(name).filter((w) => !LANDSCAPE.has(w));
+  return words.length === 1 && NATIONAL.has(words[0]);
+};
+
 const compact = (text: string) => normalizeWords(text).join("");
 /** Left out when the plain name isn't one of ours: "Phi Phi" and "Railay Beach". */
 const GENERIC = new Set(["koh", "island", "islands", "city", "town", "beach", "pulau", "province", "the"]);
@@ -150,6 +158,7 @@ export function readUnderstanding(raw: unknown, text: string, find: (name: strin
     if (!places.length && !far) {
       places = find(mention.name).filter((p) => [compact, bare].some((form) => isMisspelling(form(written), form(p.name))));
     }
+    if (!places.length && isNational(written)) continue;
     if (places.length) ours.push(key);
     if (places.length > 1 && named.length) {
       const there = places.filter((p) => named.includes(p.countryCode));

@@ -1,6 +1,6 @@
 // SERVER ONLY.
 
-import { AiError, type AiProvider } from "../ai";
+import { AiError, type AiProvider, type AiRequest } from "../ai";
 import { getPlace, type RegionPicker, regionPicker } from "../place-index";
 import type { SearchEntry } from "../place-search";
 import { createStoredLimiter } from "../rate-limit";
@@ -64,6 +64,26 @@ export const createSuggestionLimits = (store: Store, dailyCap: number) => ({
 });
 
 /**
+ * One question to the AI, within the daily cap for everyone. Nothing is asked, or counted,
+ * while it is resting.
+ */
+export async function askAi(
+  request: AiRequest,
+  { getProvider, everyone, now }: { getProvider: () => AiProvider | null; everyone: (key: string, now?: number) => boolean; now: number },
+): Promise<{ ok: true; raw: unknown; label: string } | { ok: false; error: SuggestError }> {
+  const provider = getProvider();
+  if (!provider) return { ok: false, error: "unavailable" };
+  if (provider.isResting?.(now)) return { ok: false, error: "resting" };
+  if (!everyone("all", now)) return { ok: false, error: "busy" };
+  try {
+    return { ok: true, raw: await provider.askForJson(request), label: provider.label };
+  } catch (error) {
+    const kind = error instanceof AiError ? error.kind : "failed";
+    return { ok: false, error: kind === "rejected" ? "unavailable" : kind };
+  }
+}
+
+/**
  * Suggestions with limits on cost: 30 a day per address and a daily cap on AI calls
  * for everyone (the route also allows 5 a minute per address). Answers are cached for
  * 24 hours; "Show different ideas" is not cached and counts against every limit.
@@ -84,31 +104,22 @@ export function createSuggestionService({
   /** Requests in progress, shared between visitors: on Cloudflare only inside the Durable Object. */
   const inFlight = new Map<string, Promise<SuggestResult>>();
 
-  async function generate(request: SuggestRequest, nights: number): Promise<SuggestResult> {
+  async function generate(request: SuggestRequest, nights: number, now: number): Promise<SuggestResult> {
     const candidates = buildCandidates(request.countryCode, entries);
     const stops = stopRange(request.pace, nights, candidates.length);
     if (stops.max < 2) return { ok: false, error: "too-few-places" };
-    if (!everyone("all")) return { ok: false, error: "busy" };
-
-    const provider = getProvider();
-    if (!provider) return { ok: false, error: "unavailable" };
     // Only our own place ids go back to the model, never anything else from the client.
     const known = new Set(candidates.map((c) => c.id));
     const avoid = (request.avoid ?? [])
       .map((route) => route.filter((id) => known.has(id)))
       .filter((route) => route.length > 0);
-    let raw: unknown;
-    try {
-      raw = await provider.askForJson({
-        ...buildPrompt(request, nights, candidates, stops, avoid),
-        responseSchema: responseSchema(stops),
-      });
-    } catch (error) {
-      const kind = error instanceof AiError ? error.kind : "failed";
-      return { ok: false, error: kind === "rejected" ? "unavailable" : kind };
-    }
+    const answer = await askAi(
+      { ...buildPrompt(request, nights, candidates, stops, avoid), responseSchema: responseSchema(stops) },
+      { getProvider, everyone, now },
+    );
+    if (!answer.ok) return answer;
 
-    const { options, corrections } = validateSuggestions(raw, {
+    const { options, corrections } = validateSuggestions(answer.raw, {
       candidates,
       nights,
       avoid,
@@ -118,7 +129,7 @@ export function createSuggestionService({
     if (!options.length) return { ok: false, error: "no-options" };
     return {
       ok: true,
-      generatedBy: provider.label,
+      generatedBy: answer.label,
       options: options.map((option) => ({
         ...option,
         stops: option.stops.map(({ placeId, picker, ...stop }) => ({
@@ -138,7 +149,7 @@ export function createSuggestionService({
     if (!range.ok) return { ok: false, error: "failed" };
 
     // A refresh counts against the limits above and the daily cap, like any request.
-    if (request.refresh) return generate(request, range.nights);
+    if (request.refresh) return generate(request, range.nights, now);
 
     const key = cacheKey(request, range.nights);
     const cached = store.get<SuggestResult>(`idea:${key}`, now);
@@ -147,7 +158,7 @@ export function createSuggestionService({
     const pending = inFlight.get(key);
     if (pending) return pending;
 
-    const work = generate(request, range.nights);
+    const work = generate(request, range.nights, now);
     inFlight.set(key, work);
     try {
       const result = await work;

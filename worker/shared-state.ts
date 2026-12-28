@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import learnedNames from "../data/12go-names-learned.json";
-import { getAiProvider } from "../src/lib/ai";
+import { getAiProvider, type WorkersAi } from "../src/lib/ai";
 import type { FlightEnd } from "../src/lib/flights/airports";
 import { createFlightService, type FlightQuery } from "../src/lib/flights/service";
 import { getPlace, placeEntries } from "../src/lib/place-index";
@@ -122,8 +122,9 @@ export class SharedState extends DurableObject<Env> {
 
   /** For both ways to ask the AI: one store, so they share its limits. */
   private get ai() {
+    const worker = { ai: this.env.AI as unknown as WorkersAi | undefined, store: this.store };
     return {
-      getProvider: () => getAiProvider(this.settings),
+      getProvider: () => getAiProvider(this.settings, worker),
       entries: placeEntries,
       dailyCap: dailyCapFrom(this.settings.SUGGEST_DAILY_CAP),
       store: this.store,

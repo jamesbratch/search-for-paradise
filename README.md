@@ -489,26 +489,38 @@ dropped, nights are rescaled to the trip length, and any text mentioning prices 
 travel times is removed. Answers are cached for 24 hours per country, month, length,
 interests and pace.
 
-Set `GEMINI_API_KEY` in `.env.local`. Optional: `AI_PROVIDER` (default `gemini`),
-`GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `SUGGEST_DAILY_CAP` (AI calls a
-day for everyone, default 200). Each address may make 5 requests a minute and 30 a day.
-Like the price cache, these counts are held in memory per server instance.
+The AI is gpt-oss-120b on Cloudflare Workers AI (`src/lib/ai/workers-ai.ts`), through the
+Worker's `AI` binding, so it needs no key. A request may take 30 seconds, a second try
+included; after 3 the page says "Finding ideas for you…". Optional: `AI_PROVIDER` (default
+`workers-ai`) and `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200). Each
+address may make 5 requests a minute and 30 a day.
 
-Google's limits for a key count requests a minute, input tokens a minute and requests a
-day, per project rather than per key; the day starts at midnight Pacific time. Google
-publishes no free-tier numbers for `gemini-3.5-flash-lite`
-([rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), read 26 Dec 2026): it
-says a project's own limits "can be viewed in Google AI Studio", at
-<https://aistudio.google.com/rate-limit>. On a 429 the server waits (as long as Google
-asks, at most 10 seconds, else 4) and asks once more before "Ideas are busy right now";
-not when the day's quota is used. The log line names the limit that was hit and its size.
+Cloudflare gives an account 10,000 Neurons a day, for everything in it, starting again at
+00:00 UTC ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). In
+the trial of 28 Dec 2026 a country request used about 155 and a trip in words about 73 (two
+calls): some 65 or 137 a day. Each reply's log line, "Workers AI reply", has its Neurons and
+the day's total so far. Once fewer than 200 are left by our own count, or Cloudflare says they
+are used up (error 3036), nothing more is asked until the reset and visitors see "Ideas are
+resting until tomorrow"; answers already kept are still given. Our count leaves out anything
+else in the account that uses Workers AI. On Workers Paid, use past the allocation is billed;
+our own count still stops at the free amount.
 
-To add another provider, write a file like `src/lib/ai/gemini.ts` that implements
-`AiProvider` and list it in `src/lib/ai/index.ts`.
+Locally there are no ideas by default. With `AI_PROVIDER=workers-ai` in `.env.local`,
+`npm run dev:cloudflare` uses the real Workers AI, and so the day's Neurons; it then needs a
+Cloudflare sign-in (`npx cf auth login`) to start. `npm run dev` can only use Gemini.
 
-On Gemini's free tier, Google may use the prompts to improve its products. The prompts
-of the country flow hold nothing personal, but a trip described in words is sent as
-typed (the search box says so). Use a paid tier if that matters.
+**Gemini** is still there (`src/lib/ai/gemini.ts`), called only with `AI_PROVIDER=gemini` and a
+`GEMINI_API_KEY` (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`). Google's terms allow only its
+paid tier for apps offered to people in the EEA, UK or Switzerland, and on the free tier it may
+use the prompts to improve its products: before using it on the live site, change the privacy
+notice and the line in the search box. On a 429 the server waits (as long as Google asks, at
+most 10 seconds, else 4) and asks once more; not when the day's quota is used.
+
+To add another provider, write a file like these that implements `AiProvider` and list it in
+`src/lib/ai/index.ts`.
+
+A trip described in words is sent as typed (the search box says so); the prompts of the
+country flow hold nothing personal.
 
 ## Describe your trip in words
 
