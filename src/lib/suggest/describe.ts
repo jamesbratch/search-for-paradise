@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { MIN_QUERY_LENGTH, normalizeWords } from "../place-search";
 import type { CountryCode, Place } from "../types";
-import { countryCodeSchema, INTERESTS, type Interest, MAX_INTERESTS, MAX_TRIP_NIGHTS } from "./options";
+import { countryCodeSchema, MAX_TRIP_NIGHTS } from "./options";
+import { TAG_IDS, type Tag } from "./tags";
 
 // "Describe your trip in words": what the browser and the server both need.
 
@@ -9,7 +10,8 @@ import { countryCodeSchema, INTERESTS, type Interest, MAX_INTERESTS, MAX_TRIP_NI
 export const MAX_TEXT = 200;
 export const MIN_TEXT = 3;
 export const MAX_ANCHORS = 5;
-export const MIN_IDEAS = 4;
+/** Fewer than this are made up with close matches. */
+export const MIN_IDEAS = 3;
 export const MAX_IDEAS = 6;
 
 /** Words of someone describing a trip, in no place's name (tested over the whole list). */
@@ -40,7 +42,7 @@ export const ideasRequestSchema = z
     countryCode: countryCodeSchema.nullable(),
     days: z.number().int().min(1).max(MAX_TRIP_NIGHTS).nullable(),
     month: z.number().int().min(1).max(12).nullable(),
-    interests: z.array(z.enum(Object.keys(INTERESTS) as [Interest, ...Interest[]])).max(MAX_INTERESTS),
+    interests: z.array(z.enum(TAG_IDS)).max(TAG_IDS.length).refine((list) => new Set(list).size === list.length, "Duplicate interest"),
   })
   .refine((r) => r.anchorIds.length > 0 || r.countryCode !== null, "Nothing to search near");
 export type IdeasRequest = z.infer<typeof ideasRequestSchema>;
@@ -54,13 +56,17 @@ export type Understood = {
   countryCode: CountryCode | null;
   days: number | null;
   month: number | null;
-  interests: Interest[];
+  interests: Tag[];
 };
 
 export type Idea = {
   place: Place;
-  /** The AI's one line; null when it gave none we could use, or our list filled the gap. */
+  /** The AI's few words; null when it gave none we could use. */
   reason: string | null;
+  /** What it was chosen for, from its tags. */
+  matches: Tag[];
+  /** It has none of the interests, only something like one of them. */
+  close?: true;
   /** From the nearest place the traveller named, in a straight line, with our rough guide or the flights found. */
   from: { name: string; km: number; how: string; /** Recent searches found direct flights. */ flight?: true } | null;
 };

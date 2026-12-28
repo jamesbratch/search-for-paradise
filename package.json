@@ -20,6 +20,7 @@
     "check:cloudflare": "node scripts/check-cloudflare.mjs",
     "build:brand": "node scripts/build-brand.mjs",
     "build:places": "node scripts/build-places.mjs",
+    "build:place-tags": "node scripts/build-place-tags.mjs",
     "build:hotels": "node scripts/build-hotels.mjs",
     "build:airports": "node scripts/build-airports.mjs",
     "build:landmasses": "node scripts/build-landmasses.mjs",

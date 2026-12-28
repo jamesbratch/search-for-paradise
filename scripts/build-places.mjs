@@ -29,17 +29,18 @@ const REQUIRED_COLUMNS = [
  * Popular areas that Agoda files under a bigger city: hotels whose address or name
  * contains one of `terms` (whole words) after removing the `exclude` phrases.
  *
- * Two optional extras:
+ * Three optional extras:
  * - `alsoCities`: Agoda cities whose hotels all belong to the area, as Agoda's own
  *   small "Lapu-Lapu City" does to Mactan. The area's record lists their ids, so
  *   the app shows their hotels too.
  * - `nearby`: other words that count for the area only within `withinKm` of the
  *   median of the hotels its own terms match. Port Barton is in the municipality of
  *   San Vicente, so "San Vicente" near Port Barton means Port Barton.
+ * - `withinKm`: its own terms count only this near `centre`, for a common name.
  *
  * `centre` is the town's centre (approximate, from public maps), used only to check
- * the result: an area whose hotels centre on a point more than 15 km away is left
- * out. It is never stored: an area's position is always the median of its hotels.
+ * the result (and for `withinKm`): an area whose hotels centre on a point more than
+ * 15 km away is left out. It is never stored: an area's position is always the median of its hotels.
  */
 export const AREAS = [
   // Bali
@@ -65,6 +66,8 @@ export const AREAS = [
   { name: "Amed", countryCode: "ID", terms: ["amed"], parent: "Bali", centre: [-8.335, 115.648] },
   { name: "Lovina", countryCode: "ID", terms: ["lovina"], parent: "Bali", centre: [-8.159, 115.027] },
   { name: "Sidemen", countryCode: "ID", terms: ["sidemen"], parent: "Bali", centre: [-8.484, 115.443] },
+  // "Munduk" is part of many villages' names, from Canggu to Karangasem.
+  { name: "Munduk", countryCode: "ID", terms: ["munduk"], withinKm: 7, parent: "Bali", centre: [-8.2655, 115.0605] },
   // Lombok, and the three Gili islands one by one
   { name: "Kuta (Lombok)", countryCode: "ID", terms: ["kuta"], parent: "Lombok", centre: [-8.895, 116.283] },
   { name: "Senggigi", countryCode: "ID", terms: ["senggigi"], parent: "Lombok", centre: [-8.491, 116.042] },
@@ -285,8 +288,9 @@ function buildCityPlaces(hotels) {
  * "Jimbaran, Kuta Sel." does not count as Kuta.
  */
 function areasNamedBy(hotel, areas) {
-  return areas.filter(({ terms, exclude, alsoCities }) => {
+  return areas.filter(({ terms, exclude, alsoCities, withinKm, centre }) => {
     if (alsoCities?.includes(hotel.city)) return true;
+    if (withinKm && distanceKm({ lat: centre[0], lng: centre[1] }, hotel) > withinKm) return false;
     const text = exclude
       ? hotel.searchText.replace(new RegExp(wholeWords(exclude).source, "giu"), " ")
       : hotel.searchText;

@@ -102,8 +102,8 @@ const aiServer = createServer(async (request, response) => {
   if (asked.includes("mentions")) {
     return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });
   }
-  if (asked.includes("goingTo")) {
-    return reply({ ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "agoda-1", reason: "Not ours." }] });
+  if (asked.includes("knownFor")) {
+    return reply({ reasons: [{ placeId: "area-cebu-city", reason: "Lively bars and street food." }, { placeId: "agoda-1", reason: "Not ours." }] });
   }
   const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
     title,
@@ -339,9 +339,10 @@ check("a trip in words: understood, then ideas from our list, each asked for onc
   const ask = async (body) => (await Promise.all(Array.from({ length: 2 }, async () => (await post("/api/ideas", body)).json())))[1];
   const { understood } = await ask({ text: "I'd like to go to Siargao Island, can you suggest other places I can go" });
   assert.deepEqual(understood.anchors.map((p) => p.id), ["agoda-18041"]);
-  const { ideas } = await ask({ anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [] });
-  assert.equal(ideas.length, 4);
-  assert.ok(ideas.some((i) => i.place.id === "area-anda" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
+  const { ideas } = await ask({ anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: ["nightlife"] });
+  // Chosen by our tags; the AI only words them, and can add none.
+  assert.ok(ideas.length >= 3 && ideas.every((i) => i.matches.includes("nightlife") && i.place.id !== "agoda-1"));
+  assert.ok(ideas.some((i) => i.place.id === "area-cebu-city" && i.reason) && ideas.every((i) => i.from.km > 0 && i.from.how));
   // The flight data comes from the other object, asked for once.
   assert.ok(ideas.some((i) => i.from.flight && i.from.how.includes("(CEB)")), JSON.stringify(ideas.map((i) => i.from)));
   assert.equal(sent.prices, prices + 2);

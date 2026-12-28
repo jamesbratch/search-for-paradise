@@ -19,16 +19,23 @@ describe("trip ideas", () => {
     expect(html).toContain("Here’s what I understood");
     expect(html).toContain('aria-label="Remove Siargao Island"');
     expect(html).toContain('aria-label="Remove Surf"');
+    // One interest is still a chip, with the other nine to add.
+    expect(html).toContain('aria-label="Add an interest"');
+    expect(html).toContain("Quiet beaches</option>");
+    expect(html).not.toContain("Luxury");
     expect(html).toContain('selected="">10 days');
     expect(html).toContain("Not covered yet:</span> Tokyo");
   });
 
   it("labels only the AI's words as an AI suggestion", () => {
     const from = { name: "Siargao Island", km: 160, how: "Usually ferry, boat, bus or van" };
-    const list = (reason: string | null) =>
-      renderToStaticMarkup(<IdeaList ideas={[{ place: camiguin, reason, from }]} generatedBy="Test AI" chosenIds={[]} onAdd={() => {}} />);
+    const list = (reason: string | null, close?: true) =>
+      renderToStaticMarkup(<IdeaList ideas={[{ place: camiguin, reason, from, matches: ["hiking"], ...(close && { close }) }]} generatedBy="Test AI" chosenIds={[]} onAdd={() => {}} />);
     expect(list("Volcanoes.")).toContain("AI suggestion</span>Volcanoes.");
     expect(list(null)).not.toContain("AI suggestion</span>");
+    expect(list(null)).toContain("Known for: Hiking");
+    expect(list(null)).not.toContain("Close match");
+    expect(list("Volcanoes.", true)).toContain("Close match");
     expect(list(null)).toContain("160 km from Siargao Island · Usually ferry, boat, bus or van");
   });
 

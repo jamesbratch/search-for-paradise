@@ -4,11 +4,12 @@
 import { z } from "zod";
 import { normalizeWords, type SearchEntry } from "../place-search";
 import { MAX_TRIP_NIGHTS } from "../trip-logic";
-import type { Place } from "../types";
+import type { CountryCode, Place } from "../types";
 import { countriesNamedIn, countryName, withoutCountry } from "./countries";
 import { farPlacesIn, isFarPlace } from "./far-places";
 import { MAX_ANCHORS, type Understood } from "./describe";
-import { countryCodeSchema, INTERESTS, type Interest, MAX_INTERESTS } from "./options";
+import { countryCodeSchema } from "./options";
+import { interestsIn, plainWords, TAG_IDS, TAGS, type Tag } from "./tags";
 
 const MAX_MENTIONS = 20;
 const NAME_LIMIT = 60;
@@ -83,6 +84,18 @@ export function createPlaceFinder(entries: SearchEntry[]) {
   };
 }
 
+/** The interests the word list finds, once names such as "Nacpan Beach" are taken out. */
+export function createInterestReader(entries: SearchEntry[]) {
+  const names = new Set(
+    entries
+      .flatMap(({ place, searchName, aliases = [] }) => [place.name, searchName, ...aliases])
+      .map((name) => plainWords(name.replace(/\(.*?\)/g, "")))
+      .filter((name) => interestsIn(name).length > 0),
+  );
+  return (text: string): Tag[] =>
+    interestsIn([...names].reduce((rest, name) => ` ${rest} `.replaceAll(` ${name} `, " | "), plainWords(text)));
+}
+
 /** The JSON schema for the words' answer. */
 export const UNDERSTAND_SCHEMA = {
   type: "object",
@@ -99,7 +112,7 @@ export const UNDERSTAND_SCHEMA = {
     country: { type: ["string", "null"], enum: [...countryCodeSchema.options, null] },
     days: { type: ["integer", "null"], minimum: 1 },
     month: { type: ["integer", "null"], minimum: 1, maximum: 12 },
-    interests: { type: "array", maxItems: MAX_INTERESTS, items: { type: "string", enum: Object.keys(INTERESTS) } },
+    interests: { type: "array", maxItems: TAG_IDS.length, items: { type: "string", enum: TAG_IDS } },
   },
   required: ["mentions", "country", "days", "month", "interests"],
 };
@@ -115,7 +128,7 @@ export function buildUnderstandPrompt(text: string) {
       `- country: the code of the one country meant, or null: ${countryCodeSchema.options.map((code) => `${code} ${countryName(code)}`).join(", ")}.`,
       "- days: the trip's length in days (a week is 7), or null if not said.",
       "- month: the month of travel as 1 to 12, or null if not said.",
-      `- interests: only those clearly said, from: ${Object.entries(INTERESTS).map(([key, label]) => `${key} (${label})`).join(", ")}.`,
+      `- interests: only those clearly said, from: ${Object.entries(TAGS).map(([key, label]) => `${key} (${label})`).join(", ")}.`,
     ].join("\n"),
     prompt: JSON.stringify({ message: text }),
     responseSchema: UNDERSTAND_SCHEMA,
@@ -133,24 +146,28 @@ const looseReply = z.object({
 /**
  * What the reply means, never trusting it: a place counts only if the message names it,
  * and only as one of ours with that name (or a slip of the pen from it). Anything else
- * named is "not covered". Null when the reply isn't in the expected shape.
+ * named is "not covered". `worded`: the interests found by the word list; only when it finds
+ * none do the AI's count. Null when the reply isn't in the expected shape.
  */
-export function readUnderstanding(raw: unknown, text: string, find: (name: string) => Place[]): Understood | null {
+export function readUnderstanding(raw: unknown, text: string, find: (name: string) => Place[], worded: Tag[] = []): Understood | null {
   const reply = looseReply.safeParse(raw);
   if (!reply.success) return null;
   const said = compact(text);
   const anchors: Place[] = [];
   const unclear: Understood["unclear"] = [];
   const notCovered: string[] = [];
-  const named = countriesNamedIn(text);
+  // Singapore is a place to start from as well as a country: here, the place.
+  const singapore = countriesNamedIn(text).includes("SG");
+  const named: CountryCode[] = countriesNamedIn(text).filter((code) => code !== "SG");
 
   // What the AI left out, whatever its reason, is still listed.
-  const missed = farPlacesIn(text).map((name) => ({ written: name, name }));
+  const missed = [...(singapore ? ["Singapore"] : []), ...farPlacesIn(text)].map((name) => ({ written: name, name }));
   const ours: string[] = [];
   /** Names like "Kuta (Lombok)" written in full, though the AI may give them in pieces. */
   const inFull: string[] = [];
   for (const mention of [...reply.data.mentions.slice(0, MAX_MENTIONS), ...missed]) {
-    const written = withoutCountry(mention?.written ?? "").slice(0, NAME_LIMIT);
+    const given = mention?.written ?? "";
+    const written = (compact(given) === "singapore" ? given : withoutCountry(given)).slice(0, NAME_LIMIT);
     const key = compact(written);
     if (!mention || key.length < 2 || !said.includes(key) || WHOLE_REGION.has(key)) continue;
     // The "Lombok" of "Kuta (Lombok)" is no place of its own.
@@ -192,8 +209,6 @@ export function readUnderstanding(raw: unknown, text: string, find: (name: strin
     countryCode: elsewhere ? named[0] : kept.length ? null : (named[0] ?? reply.data.country),
     days: reply.data.days,
     month: reply.data.month,
-    interests: [
-      ...new Set(reply.data.interests.filter((i): i is Interest => typeof i === "string" && Object.hasOwn(INTERESTS, i))),
-    ].slice(0, MAX_INTERESTS),
+    interests: worded.length ? worded : TAG_IDS.filter((tag) => reply.data.interests.includes(tag)),
   };
 }

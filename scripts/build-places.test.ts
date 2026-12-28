@@ -55,6 +55,12 @@ describe("build-places", async () => {
     expect(result.report.find((r) => r.name === "Canggu")?.matches).toBe(0);
   });
 
+  it("counts a common name only near its town", () => {
+    const at = (lat: number, lng: number) => ({ lat, lng, searchText: "Jl. Munduk", city: "Bali" });
+    const munduk = AREAS.find((a) => a.name === "Munduk");
+    expect(assignHotels([at(-8.266, 115.06), at(-8.65, 115.14)], [munduk]).assigned.get("Munduk")).toHaveLength(1);
+  });
+
   it("pins a place with scattered hotels on its main village, others on the median", () => {
     const bromo = [-7.9217, -7.9218, -7.9216].map((lat) => ({ lat, lng: 112.9655 }));
     const elsewhere = [1, 2, 3, 4].map((n) => ({ lat: -7.9, lng: 113 + n / 50 }));

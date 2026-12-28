@@ -3484,6 +3484,11 @@
   "name": "Mactan Cebu International Airport",
   "distanceKm": 78
  },
+ "area-munduk": {
+  "iata": "DPS",
+  "name": "Denpasar I Gusti Ngurah Rai International Airport",
+  "distanceKm": 55
+ },
  "area-nacpan-beach": {
   "iata": "ENI",
   "name": "El Nido Airport",

@@ -11,7 +11,7 @@ vi.mock("@/lib/ai", async (original) => ({
 const TEXT = "I'd like to go to Siargao Island, can you suggest other places I can go";
 const NEAR = { anchorIds: ["agoda-18041"], countryCode: null, days: null, month: null, interests: [] };
 const WORDS = { mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] };
-const IDEAS = { ideas: [{ placeId: "area-anda", reason: "Quiet beaches." }, { placeId: "phuket", reason: "Beaches." }] };
+const REASONS = { reasons: [{ placeId: "area-pacifico", reason: "Quiet surf village." }, { placeId: "phuket", reason: "Beaches." }] };
 
 let POST: typeof import("./route").POST;
 let AiError: typeof import("@/lib/ai").AiError;
@@ -50,12 +50,13 @@ describe("POST /api/ideas", () => {
     const words = await post({ text: TEXT });
     expect(words.status).toBe(200);
     expect(words.json.understood.anchors.map((p: { id: string }) => p.id)).toEqual(["agoda-18041"]);
-    askForJson.mockResolvedValue(IDEAS);
-    const { status, json } = await post(NEAR);
+    askForJson.mockResolvedValue(REASONS);
+    const { status, json } = await post({ ...NEAR, interests: ["surf"] });
     expect(status).toBe(200);
     const ids = json.ideas.map((i: { place: { id: string } }) => i.place.id);
-    expect(ids).toHaveLength(4);
-    expect(ids).toContain("area-anda");
+    expect(ids[0]).toBe("area-pacifico");
+    expect(json.ideas[0].reason).toBe("Quiet surf village");
+    expect(ids.length).toBeGreaterThanOrEqual(3);
     expect(ids).not.toContain("phuket");
   });
 

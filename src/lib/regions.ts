@@ -42,6 +42,7 @@ export const REGIONS: Region[] = [
       "area-amed",
       "area-lovina",
       "area-sidemen",
+      "area-munduk",
     ],
   },
   {

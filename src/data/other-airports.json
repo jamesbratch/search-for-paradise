@@ -300,6 +300,7 @@
  "area-long-beach-san-vicente": [{"iata":"ENI","name":"El Nido Airport","distanceKm":73}],
  "area-lovina": [{"iata":"BWX","name":"Banyuwangi Airport","distanceKm":78}],
  "area-moalboal": [{"iata":"TAG","name":"Bohol-Panglao International Airport","distanceKm":60},{"iata":"DGT","name":"Sibulan Airport","distanceKm":69}],
+ "area-munduk": [{"iata":"BWX","name":"Banyuwangi Airport","distanceKm":80}],
  "area-oslob": [{"iata":"TAG","name":"Bohol-Panglao International Airport","distanceKm":38}],
  "area-pacifico": [{"iata":"SUG","name":"Surigao Airport","distanceKm":71}],
  "area-panglao": [{"iata":"DGT","name":"Sibulan Airport","distanceKm":58}],

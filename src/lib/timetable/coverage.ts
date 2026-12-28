@@ -109,6 +109,7 @@ export const LATEST_PLACES: readonly string[] = [
   "area-sembalun",
   "area-senaru",
   "area-pacifico",
+  "area-munduk",
 ];
 
 /** Added to the traveller places by hand: first in line for 12Go names and roads, the latest first. */
