@@ -99,7 +99,7 @@ export default function PrivacyPage() {
               "To give you what you ask for (contract)",
               "your account, sign-in emails, saved trips, share links, prices, timetables and trip ideas. An account needs an email address; without one you can still plan trips.",
             ],
-            ["To keep the site safe and working (legitimate interests)", "server logs and limits on use."],
+            ["To keep the site safe, working and improving (legitimate interests)", "server logs, limits on use and feedback you send."],
             ["To show maps and hotel pictures (legitimate interests)", "your browser loads them from the companies below."],
           ]}
         />
