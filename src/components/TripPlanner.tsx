@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { fullGuidePlaces } from "@/lib/destinations";
 import type { KlookDestination } from "@/lib/klook";
 import type { Snap } from "@/lib/map-sheet";
 import { addStop, replaceStop } from "@/lib/trip-logic";
@@ -30,17 +29,20 @@ export type EditStops = (edit: (stops: TripStop[]) => TripStop[]) => void;
 
 /**
  * `tripPlaces` are the stops in the URL when the page loaded. Edits here only ever
- * add full-guide places, so together they cover every stop without the full list.
+ * add `suggestions`, so together they cover every stop without the full list.
  * `transport` covers the same places.
  */
 export function TripPlanner({
   tripPlaces,
+  suggestions,
   splits = {},
   transport,
   klook = {},
   save = null,
 }: {
   tripPlaces: Place[];
+  /** Places near them that the map offers to add. */
+  suggestions: Place[];
   /** Stops at regions since split up, by place id, with the towns to choose from. */
   splits?: Record<string, RegionPicker>;
   transport: Record<string, PlaceTransport>;
@@ -54,12 +56,12 @@ export function TripPlanner({
     () =>
       new Map(
         [
-          ...fullGuidePlaces,
+          ...suggestions,
           ...tripPlaces,
           ...Object.values(splits).flatMap((s) => s.options),
         ].map((p) => [p.id, p]),
       ),
-    [tripPlaces, splits],
+    [tripPlaces, suggestions, splits],
   );
   const trip = useMemo(
     () => parseTripParams(new URLSearchParams(query), (id) => placeById.has(id)),
@@ -156,6 +158,7 @@ export function TripPlanner({
               coveredHeight={coveredHeight}
               // Names collide in the small strip of map above an open sheet.
               showNames={coveredHeight === 0 || snap === "large"}
+              suggestions={suggestions}
               onAdd={handleAdd}
               onStopTap={showStop}
               fullScreen={fullScreen}

@@ -7,6 +7,7 @@ import { coveragePlaces, fileLookups, PRIORITY, RECHECK } from "./coverage";
 import { createNameStore, type NameEntry } from "./name-store";
 import { createResolver } from "./resolver";
 import { createTimetableService, type TimetableOutcome } from "./service";
+import { timetableLegs } from "./warm-legs";
 
 export type LegTimetable = {
   outcome: TimetableOutcome;
@@ -29,7 +30,7 @@ export function createTwelveGo({
 }) {
   const gate = createBlockGate({ store });
   const names = createNameStore({ entries, gate, persist, store, recheck: RECHECK });
-  const { getTimetable } = createTimetableService({ names, gate, store });
+  const { getTimetable, warm } = createTimetableService({ names, gate, store });
   const resolver = createResolver({ places: coveragePlaces, entries, lookups: fileLookups, names, gate, store, recheck: RECHECK, priority: PRIORITY });
 
   return {
@@ -46,6 +47,8 @@ export function createTwelveGo({
       return { outcome, slugs: { from: names.slugOf(from.id), to: names.slugOf(to.id) } };
     },
     resolveNext: () => resolver.runOnce(),
+    /** Keeps popular legs' timetables ready, those between places whose 12Go names are known. */
+    warmTimetables: () => warm(timetableLegs().filter(({ from, to }) => names.slugOf(from.id) && names.slugOf(to.id))),
     /** JSON text, laid out as the files in data/ are, so an export can replace one. */
     adminExport(view: AdminView): string {
       const data = view === "names" ? resolver.learnedNames() : view === "lookups" ? resolver.lookups() : resolver.progress();

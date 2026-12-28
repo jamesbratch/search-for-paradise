@@ -149,11 +149,6 @@ export function HotelsScreen({
             : `Prices for ${formatOccupancy(adults)}`}
           {place.kind === "area" && " · approximate area"}
         </p>
-        {place.coverage === "map-hotels" && (
-          <p className="text-xs text-slate-600">
-            Transport details not checked yet
-          </p>
-        )}
         {today !== null && !bookable && (
           <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
             These dates have started or passed, so there are no live prices.

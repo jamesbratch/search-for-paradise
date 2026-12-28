@@ -136,3 +136,15 @@ describe("popular in Southeast Asia", () => {
     expect(suggestPlaces(placeEntries, real("area-ubud")).heading).toBe("Near your places");
   });
 });
+
+describe("the map's places to add", () => {
+  it("are near a Bali and Lombok trip, all in Indonesia, and none already in it", () => {
+    const trip = real("area-ubud", "area-sanur", "area-kuta-lombok", "area-gili-trawangan");
+    const places = nearbyPlaces(placeEntries, trip).map((s) => s.place);
+    expect(places).toHaveLength(6);
+    for (const place of places) {
+      expect(place.countryCode).toBe("ID");
+      expect(trip).not.toContain(place);
+    }
+  });
+});

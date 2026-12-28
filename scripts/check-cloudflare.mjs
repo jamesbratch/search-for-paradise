@@ -370,7 +370,7 @@ check("the AI's free allocation used up: a calm answer, and it isn't asked again
     for (const body of [IDEAS, { ...IDEAS, pace: "packed" }]) {
       answers.push(await fetch(new URL("/api/suggest", url), { method: "POST", headers, body: JSON.stringify(body) }));
     }
-    answers.push(await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ text: "somewhere with palm trees" }) }));
+    answers.push(await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ text: "somewhere warm and sunny" }) }));
     const kinds = await Promise.all(answers.map(async (r) => (await r.json()).error));
     // In the first ten minutes of a UTC day it may be about the day before.
     if (Date.now() % 86_400_000 < 600_000) return;
@@ -396,14 +396,18 @@ check("roads: 5 visitors at once share one lookup, and island legs have none", a
   assert.equal((await get("/api/road?from=area-gili-trawangan&to=area-gili-air")).status, 404);
   assert.equal(sent.roads, 1);
 });
-check("the cron run looks up one 12Go name and five road legs, and the export has the name, behind the password", async () => {
+check("the cron run looks up one 12Go name, two timetables and five road legs, and the export has the name, behind the password", async () => {
   assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
   const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
   const before = await read("");
   const asked = sent["12go"];
   const roads = sent.roads;
   assert.equal((await (await mf.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
-  assert.equal(sent["12go"], asked + 1);
+  assert.equal(sent["12go"], asked + 3);
+  // A visit finds the timetable stored.
+  const [, from, to] = logs.map((line) => /\[timetable\] (\S+) → (\S+): ok/.exec(line)).findLast(Boolean);
+  assert.equal((await (await get(`/api/timetable?from=${from}&to=${to}`)).json()).status, "ok");
+  assert.equal(sent["12go"], asked + 3);
   assert.equal(sent.roads, roads + 5);
   const stored = logs.flatMap((line) => /\[roads\] warm-up: (\S+)>(\S+) stored, 41 km, 65 min/.exec(line)?.slice(1) ?? []);
   assert.equal(stored.length, 10);

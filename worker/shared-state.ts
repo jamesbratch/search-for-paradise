@@ -91,6 +91,11 @@ export class SharedState extends DurableObject<Env> {
     await this.go.resolveNext();
   }
 
+  /** The cron run: asks 12Go for two timetables at most, so that visitors find them stored. */
+  async warmTimetables() {
+    await this.go.warmTimetables();
+  }
+
   async twelveGoExport(view: AdminView) {
     return this.go.adminExport(view);
   }

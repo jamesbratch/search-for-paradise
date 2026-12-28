@@ -85,8 +85,35 @@ export function createPlaceFinder(entries: SearchEntry[]) {
   };
 }
 
+const ISLAND = /^islands?$/;
+const LONGEST_NAME = 4;
+
+/** Without the "island" of "Lombok island", "Phi Phi Islands" and "the island of Bali": part of a name, not a wish. */
+function withoutNamedIslands(text: string, isName: (words: string) => boolean): string {
+  const words = text.split(" ");
+  const lengths = Array.from({ length: LONGEST_NAME }, (_, i) => i + 1);
+  return words
+    .map((word, i) => {
+      if (!ISLAND.test(word)) return word;
+      const named =
+        lengths.some((n) => n <= i && isName(words.slice(i - n, i).join(" "))) ||
+        (words[i + 1] === "of" && lengths.some((n) => isName(words.slice(i + 2, i + 2 + n).join(" "))));
+      return named ? "|" : word;
+    })
+    .join(" ");
+}
+
 /** The interests the word list finds, once names such as "Nacpan Beach" are taken out. */
 export function createInterestReader(entries: SearchEntry[]) {
+  const known = new Set(
+    entries.flatMap(({ place, searchName, aliases = [] }) =>
+      [place.name, searchName, ...aliases].flatMap((name) => {
+        const words = plainWords(name.replace(/\(.*?\)/g, "")).split(" ");
+        const core = words.filter((w) => !GENERIC.has(w)).join(" ");
+        return core.length >= 3 ? [words.join(" "), core] : [];
+      }),
+    ),
+  );
   const names = new Set(
     entries
       .flatMap(({ place, searchName, aliases = [] }) => [place.name, searchName, ...aliases])
@@ -94,7 +121,12 @@ export function createInterestReader(entries: SearchEntry[]) {
       .filter((name) => interestsIn(name).length > 0),
   );
   return (text: string): Interest[] =>
-    interestsIn([...names].reduce((rest, name) => ` ${rest} `.replaceAll(` ${name} `, " | "), plainWords(text)));
+    interestsIn(
+      [...names].reduce(
+        (rest, name) => ` ${rest} `.replaceAll(` ${name} `, " | "),
+        withoutNamedIslands(plainWords(text), (words) => known.has(words)),
+      ),
+    );
 }
 
 /** The JSON schema for the words' answer. */

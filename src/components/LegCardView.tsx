@@ -16,7 +16,7 @@ import {
   ticketAirportsText,
 } from "@/lib/flights/preview";
 import { boatNote, crossesWater } from "@/lib/islands";
-import { BOAT_TIER_TEXT, type LegTransport, type PartnerCta, roadTierText } from "@/lib/leg-transport";
+import { boatTierText, type LegTransport, type PartnerCta, roadTierText } from "@/lib/leg-transport";
 import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
 import {
   boatsFirst,
@@ -36,7 +36,7 @@ export const TIMETABLE_NOTE =
 /** Above the transport lines: they are 12Go's typical figures, never live ones. */
 export const TYPICAL_LABEL = "Typical prices from 12Go · not live";
 
-/** Under the transport lines: 12Go's service takes no travel date, so seasonal boats may be missing. */
+/** Under the transport lines, where a boat may go: 12Go's service takes no travel date, so seasonal boats may be missing. */
 export const SEASONAL_BOATS_NOTE = "Seasonal boats may not appear here: check your date on 12Go.";
 
 /** 12Go's timetable couldn't be had (blocked, timeout, error): never left unsaid. */
@@ -87,6 +87,8 @@ export function LegCardView({
   const { tier, primaryCta, secondaryCta } = transport;
   const byBoat = crossesWater(from, to);
   const hasTimetable = tier === "timetable" && timetable !== null;
+  // A road all the way, and no boat beside it on 12Go: nothing seasonal to miss.
+  const mayHaveBoat = !leg.byLand || (timetable?.routes[0]?.rows.some((r) => rowMode(r, byBoat).boat) ?? false);
   const isFlight = isFlightLeg(leg);
   const mayFly = isFlight || (timetable?.routes[0]?.rows.some((r) => r.type === "flight") ?? false);
   const islandNote = hasTimetable && listsNoBoat(timetable, byBoat) ? boatNote(from, to, mayFly) : null;
@@ -98,7 +100,7 @@ export function LegCardView({
   return (
     <>
       <p>
-        {tier === "road" ? roadTierText(transport) : tier === "boat" ? BOAT_TIER_TEXT : `${kmFormat.format(leg.km)} km · ${guideText(leg)}`}
+        {tier === "road" ? roadTierText(transport) : tier === "boat" ? boatTierText(transport) : `${kmFormat.format(leg.km)} km · ${guideText(leg)}`}
         {!hasRoad && ROUGH_GUIDE}
       </p>
       {transport.roadDistanceKm !== undefined && (
@@ -125,7 +127,7 @@ export function LegCardView({
             ))}
           </ul>
           {islandNote && <p>{islandNote}</p>}
-          <p className="text-[11px] leading-4 text-slate-600">{SEASONAL_BOATS_NOTE}</p>
+          {mayHaveBoat && <p className="text-[11px] leading-4 text-slate-600">{SEASONAL_BOATS_NOTE}</p>}
         </>
       )}
       {hasTimetable && (

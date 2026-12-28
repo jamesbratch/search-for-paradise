@@ -126,13 +126,43 @@ const nameBox = ({ x, y }: Point, name: string): Box => {
   return { left: x - half, right: x + half, top: y + 20, bottom: y + 46 };
 };
 
+const overlap = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+type Named = { spot: Point; name: string };
+
+/**
+ * Pins beside the trip's own (`stops`, with the names now showing, or null): "hidden" without
+ * room beside another pin or under a stop's name, "named" with room for the name too. The
+ * first go first.
+ */
+export function placeExtraPins(
+  stops: { spot: Point; name: string | null }[],
+  extra: Named[],
+  { radius, gap }: { radius: number; gap: number },
+): ("hidden" | "pin" | "named")[] {
+  const names = stops.flatMap(({ spot, name }) => (name === null ? [] : [nameBox(spot, name)]));
+  const pins = stops.map((s) => s.spot);
+  const shown = extra.map(({ spot }) => {
+    if (pins.some((p) => Math.hypot(p.x - spot.x, p.y - spot.y) < gap) || names.some((box) => touches(spot, radius, box))) return false;
+    pins.push(spot);
+    return true;
+  });
+  return extra.map(({ spot, name }, i) => {
+    if (!shown[i]) return "hidden";
+    const box = nameBox(spot, name);
+    if (names.some((other) => overlap(other, box)) || pins.some((p) => p !== spot && touches(p, radius, box))) return "pin";
+    names.push(box);
+    return "named";
+  });
+}
+
 /** Which names have room: none may cover a number, or another name. The first stops go first. */
 export function namesThatFit(pins: Point[], names: string[], pinRadius: number): boolean[] {
   const taken: Box[] = [];
   return pins.map((pin, i) => {
     const box = nameBox(pin, names[i]);
     if (pins.some((other, j) => j !== i && touches(other, pinRadius, box))) return false;
-    if (taken.some((t) => t.left < box.right && box.left < t.right && t.top < box.bottom && box.top < t.bottom)) return false;
+    if (taken.some((t) => overlap(t, box))) return false;
     taken.push(box);
     return true;
   });

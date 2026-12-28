@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeEntries } from "./place-index";
-import { type Box, fitStops, namesThatFit, type Point, spread, touches } from "./pin-layout";
+import { type Box, fitStops, namesThatFit, placeExtraPins, type Point, spread, touches } from "./pin-layout";
 
 const closest = (pins: Point[]) => Math.min(...pins.flatMap((a, i) => pins.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
 const place = (id: string) => placeEntries.find((e) => e.place.id === id)!.place;
@@ -81,4 +81,13 @@ describe("fitting the stops on a 390 px phone", () => {
 it("shows a name only where it covers no number and no other name", () => {
   const pins = [{ x: 100, y: 100 }, { x: 110, y: 145 }, { x: 300, y: 100 }, { x: 330, y: 105 }];
   expect(namesThatFit(pins, ["Cebu City", "Moalboal", "Loboc", "Panglao"], 18)).toEqual([false, true, false, true]);
+});
+
+it("offers another place only where its pin has room", () => {
+  const at = (x: number): Point => ({ x, y: 0 });
+  const place = (stop: string | null, ...extra: Point[]) =>
+    placeExtraPins([{ spot: at(0), name: stop }], extra.map((spot) => ({ spot, name: "Ekas" })), { radius: 18, gap: 40 });
+  expect(place(null, at(39), at(40), at(79), at(300))).toEqual(["hidden", "named", "hidden", "named"]);
+  // Under a stop's name; and clear of it, but with a name of its own that would cover it.
+  expect(place("Kuta (Lombok)", { x: 45, y: 30 }, { x: 50, y: -10 })).toEqual(["hidden", "pin"]);
 });

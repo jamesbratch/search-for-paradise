@@ -208,6 +208,27 @@ export async function mobileChecks({ base, password, cookie, save, share, day, s
       assertPins(map, 6, []);
       await page.shot("after-desktop");
     }],
+    ["desktop: the map offers places near the trip's own stops, and a stop taken out leaves its nights to assign", async () => {
+      const page = await open({ width: 1280, height: 800, touch: false });
+      const stops = ["area-ubud", "area-sanur", "area-kuta-lombok", "area-gili-trawangan"];
+      await page.goto(`/trip?${urlOf(stops)}`);
+      const offered = `[...document.querySelectorAll('.route-map button[aria-label^="Add "]')].filter((b) => getComputedStyle(b).display !== "none")`;
+      await page.until(`${offered}.length > 0`);
+      await wait(400);
+      const pins = await page.run(`[...document.querySelectorAll('.route-map button[aria-label^="Add "], .route-map button[aria-label^="Stop "]')].filter((b) => getComputedStyle(b).display !== "none").map((b) => { const r = b.firstElementChild.getBoundingClientRect(); return { label: b.getAttribute("aria-label"), x: r.left + r.width / 2, y: r.top + r.height / 2 }; })`);
+      for (const [i, a] of pins.entries()) {
+        assert.doesNotMatch(a.label, /Phuket|Krabi|Koh /);
+        for (const b of pins.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 39, `${a.label} and ${b.label} are too close`);
+      }
+      await page.shot("after-suggested-places");
+      await page.run(`${offered}[0].click()`);
+      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 5 && document.body.textContent.includes("1 night too many")`);
+      await page.run(`[...document.querySelectorAll('button[aria-label^="Remove "]')].at(-1).click()`);
+      await page.until(`document.body.textContent.includes("Matches your dates")`);
+      await page.run(`document.querySelector('button[aria-label^="Remove "]').click()`);
+      await page.until(`document.body.textContent.includes("3 nights left to assign") && document.body.textContent.includes("Your route · 9 nights")`);
+      assert.deepEqual(page.errors, []);
+    }],
   ];
 
   let failed = 0;

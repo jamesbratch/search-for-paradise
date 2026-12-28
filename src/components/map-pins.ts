@@ -71,20 +71,20 @@ export function createTether() {
 }
 
 /**
- * A full-guide place that is not in the trip; tapping it adds it. These sit close
- * together, so zooming out first hides their names (until hover or focus), then
- * the pins. RouteMap sets data-zoom to "far", "middle" or "close".
+ * A place near the trip's stops that is not in the trip; tapping it adds it. RouteMap hides
+ * those without room, and sets data-fits where there is room for the name too: elsewhere
+ * it shows on hover or focus.
  */
 export function createAddPin(name: string, onAdd: () => void) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.setAttribute("aria-label", `Add ${name} to your trip`);
   pin.className =
-    "group/pin relative grid size-11 cursor-pointer place-items-center group-data-[zoom=far]/map:hidden hover:z-20 focus-visible:z-20";
+    "group/pin relative grid size-11 cursor-pointer place-items-center hover:z-20 focus-visible:z-20";
   const label = createName(
     name,
     "-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-slate-900",
-    "group-hover/pin:block group-focus-visible/pin:block group-data-[names=true]/map:group-data-[zoom=close]/map:block",
+    "group-hover/pin:block group-focus-visible/pin:block group-data-[fits=true]/pin:block",
   );
   pin.append(createDot("+", "size-6 bg-slate-500 text-base leading-none"), label);
   pin.addEventListener("click", onAdd);

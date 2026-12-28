@@ -114,6 +114,15 @@ describe("tier 2a: a road goes all the way", () => {
     expect(at(30).modes.map((m) => m.label)).toEqual(["Bus", "Van"]);
   });
 
+  it("has tricycles only in the Philippines, while 12Go is asked and after", () => {
+    for (const checking of [true, false]) {
+      const local = legTransport({ leg: leg("area-ubud", "area-sanur"), checking });
+      expect(roadTierText(local)).toBe("Local trip · usually taxi or van");
+      expect(local.modes.map((m) => m.label)).toEqual(["Taxi", "Van"]);
+      expect(roadTierText(legTransport({ leg: leg(LOBOC, PANGLAO), checking }))).toContain("tricycle");
+    }
+  });
+
   it("without a road length, is a bus or van only where even the straight line is 30 km", () => {
     const long = leg("agoda-13170", "agoda-4816"); // Ho Chi Minh City to Phnom Penh
     expect(long.km).toBeGreaterThan(30);
@@ -133,9 +142,9 @@ describe("tier 2a: a road goes all the way", () => {
 
 describe("tier 2b: no road goes there", () => {
   it("is a boat trip with 12Go's form, never with a drive time", () => {
-    for (const [from, to] of [[GILI_T, GILI_AIR], [KOH_RONG, KEP]]) {
+    for (const [from, to, label] of [[GILI_T, GILI_AIR, "Boat"], [KOH_RONG, KEP, "Boat + van"]]) {
       const transport: LegTransport = legTransport({ leg: leg(from, to), road: { distanceKm: 5, driveTimeMin: 10 } });
-      expect(transport).toMatchObject({ tier: "boat", modes: [{ label: "Boat" }], primaryCta: { kind: "search-form" } });
+      expect(transport).toMatchObject({ tier: "boat", modes: [{ label }], primaryCta: { kind: "search-form" } });
       expect(transport).not.toHaveProperty("driveTimeMin");
       expect(transport).not.toHaveProperty("roadDistanceKm");
     }
@@ -160,6 +169,14 @@ describe("tier 2c: Klook's private transfers", () => {
   it("are left out between two other places", () => {
     expect(legTransport({ leg: leg(SIDEMEN, LOVINA) })).not.toHaveProperty("secondaryCta");
     expect(legTransport({ leg: leg(GILI_T, GILI_AIR) })).not.toHaveProperty("secondaryCta");
+  });
+
+  it("are for roads only, never a leg with a boat", () => {
+    const [sanur, kutaLombok] = ["area-sanur", "area-kuta-lombok"];
+    expect(leg(sanur, kutaLombok).hubs).not.toEqual({ from: false, to: false });
+    expect(legTransport({ leg: leg(sanur, kutaLombok) })).toMatchObject({ tier: "boat" });
+    expect(legTransport({ leg: leg(sanur, kutaLombok) })).not.toHaveProperty("secondaryCta");
+    expect(legTransport({ leg: leg(kutaLombok, sanur) })).not.toHaveProperty("secondaryCta");
   });
 
   it("know an airport town by its distance, and every major hub", () => {

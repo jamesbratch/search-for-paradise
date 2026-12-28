@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { TAG_COLUMNS } from "../../../scripts/build-place-tags.mjs";
+import { placeEntries } from "../place-index";
 import { TRAVELLER_PLACE_IDS } from "../suggest-places";
 import { taggedPlaceIds, tagsOf } from "./place-tags";
-import { interestsIn, TAG_IDS, tagsAmong, withoutTag } from "./tags";
+import { interestsIn, phrasesIn, TAG_IDS, tagsAmong, withoutTag } from "./tags";
+import { createInterestReader } from "./understand";
 
 const tagsIn = (text: string) => tagsAmong(interestsIn(text));
 
@@ -19,6 +21,8 @@ describe("everyday words", () => {
     ["street food", ["food"]], ["what to eat", ["food"]],
     ["waterfalls", ["nature-waterfalls"]], ["jungle", ["nature-waterfalls"]], ["nature", ["nature-waterfalls"]],
     ["with the kids", ["family"]], ["family trip", ["family"]], ["two children", ["family"]],
+    ["palm trees", ["beaches"]], ["somewhere tropical", ["beaches"]], ["an island", ["beaches"]], ["Thai islands", ["beaches"]], ["beachy", ["beaches"]],
+    ["no islands", []],
     ["beach, surf & food", ["beaches", "surf", "food"]],
   ])("%s", (text, tags) => expect(tagsIn(text)).toEqual(tags));
 
@@ -28,6 +32,22 @@ describe("everyday words", () => {
     }
     expect(tagsIn("not busy, but near a beach")).toEqual(["beaches"]);
     expect(tagsIn("fun for the kids")).toEqual(["family"]);
+  });
+});
+
+describe("an island in a name", () => {
+  const read = createInterestReader(placeEntries);
+
+  it("is no wish for beaches", () => {
+    for (const text of ["Siargao Island", "the Gili Islands", "Lombok island", "Phi Phi Islands", "the island of Bali", "hiking near Boracay island"]) {
+      expect(tagsAmong(read(text)), text).toEqual(text.startsWith("hiking") ? ["hiking"] : []);
+    }
+    expect(tagsAmong(read("islands near Cebu"))).toEqual(["beaches"]);
+    expect(tagsAmong(read("Siargao Island and other islands"))).toEqual(["beaches"]);
+  });
+
+  it("doesn't hold the AI's own words to it: an island needn't have beaches", () => {
+    expect(phrasesIn("Island with a volcano")).toEqual([["hiking"]]);
   });
 });
 

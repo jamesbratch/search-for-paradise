@@ -3,9 +3,13 @@ import type { Place } from "../types";
 import {
   CACHE_MS,
   createTimetableService,
+  KEEP_MS,
   notFound,
   TIMETABLE_TIMEOUT_MS,
   timetableUrl,
+  WARM_AFTER_MS,
+  WARM_PER_RUN,
+  WARM_RETRY_MS,
 } from "./service";
 
 import { createBlockGate } from "./block-gate";
@@ -241,7 +245,84 @@ describe("createTimetableService", () => {
     expect(urls).toHaveLength(0);
   });
 
-  it("caches results for 24 hours", async () => {
+  it("shows a result over a day old at once, for up to a week, while it fetches a new one", async () => {
+    let now = 0;
+    let finish = () => {};
+    const page = () => new Response(timetablePage("sunny-bay", "koh-palm-island"));
+    const fetchFn = vi.fn().mockImplementationOnce(async () => page());
+    const { getTimetable } = createTimetableService({ fetchFn, now: () => now, log: silent });
+    const first = await getTimetable(SUNNY, PALM);
+    fetchFn.mockImplementation(() => new Promise((resolve) => { finish = () => resolve(page()); }));
+    now = CACHE_MS + 1;
+    // 12Go hasn't answered yet, and is asked once.
+    expect(await getTimetable(SUNNY, PALM)).toEqual(first);
+    expect(await getTimetable(SUNNY, PALM)).toEqual(first);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    finish();
+    await vi.waitFor(async () => {
+      await getTimetable(SUNNY, PALM);
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    });
+    now += CACHE_MS - 1;
+    await getTimetable(SUNNY, PALM);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the old result when the new one fails, but never for over a week", async () => {
+    let now = 0;
+    const fetchFn = vi.fn().mockResolvedValueOnce(new Response(timetablePage("sunny-bay", "koh-palm-island"))).mockImplementation(async () => new Response("busy", { status: 503 }));
+    const { getTimetable } = createTimetableService({ fetchFn, now: () => now, log: silent });
+    for (now of [0, CACHE_MS + 1, KEEP_MS - 1]) expect((await getTimetable(SUNNY, PALM)).status).toBe("ok");
+    now = KEEP_MS + 1;
+    expect(await getTimetable(SUNNY, PALM)).toEqual({ status: "error", reason: "http" });
+  });
+
+  describe("the cron run", () => {
+    const legs = ["Alpha", "Beta", "Gamma"].map((name) => ({ from: place(name, name), to: SUNNY }));
+    const route = (url: string) => /TH\/([^/]+)/.exec(url)![1];
+
+    it("asks for two timetables, then the next, and again only when one is about to go", async () => {
+      let now = 0;
+      const asked: string[] = [];
+      const fetchFn = (async (input: string | URL | Request) => {
+        asked.push(route(String(input)));
+        return new Response(timetablePage(route(String(input)).toLowerCase(), "sunny-bay"));
+      }) as typeof fetch;
+      const { getTimetable, warm } = createTimetableService({ fetchFn, now: () => now, log: silent });
+      await warm(legs);
+      expect(asked).toHaveLength(WARM_PER_RUN);
+      await warm(legs);
+      await warm(legs);
+      expect(asked).toEqual(["Alpha", "Beta", "Gamma"]);
+      expect((await getTimetable(legs[2].from, SUNNY)).status).toBe("ok");
+      expect(asked).toHaveLength(3);
+      now = WARM_AFTER_MS;
+      await warm(legs);
+      expect(asked).toHaveLength(5);
+    });
+
+    it("stops at a failure and leaves that leg for a day, and asks nothing while 12Go blocks us", async () => {
+      let now = 0;
+      const asked: string[] = [];
+      let status = 503;
+      const fetchFn = (async (input: string | URL | Request) => {
+        asked.push(route(String(input)));
+        return new Response("no", { status });
+      }) as typeof fetch;
+      const { warm } = createTimetableService({ fetchFn, now: () => now, log: silent, gate: createBlockGate({ now: () => now, log: silent }) });
+      await warm(legs);
+      expect(asked).toEqual(["Alpha"]);
+      await warm(legs);
+      expect(asked).toEqual(["Alpha", "Beta"]);
+      now = WARM_RETRY_MS + 1;
+      status = 403;
+      await warm(legs);
+      await warm(legs);
+      expect(asked).toEqual(["Alpha", "Beta", "Alpha"]);
+    });
+  });
+
+  it("asks at most once in 24 hours", async () => {
     let now = 0;
     const { fetchFn, urls } = fakeService({ "Sunny-Bay/Koh-Palm-Island": { status: 200, body: timetablePage("sunny-bay", "koh-palm-island") } });
     const { getTimetable } = createTimetableService({ fetchFn, now: () => now, log: silent });

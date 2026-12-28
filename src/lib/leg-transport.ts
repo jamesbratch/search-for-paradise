@@ -1,4 +1,5 @@
 import { FLIGHT_BUTTON } from "./flights/preview";
+import { needsRoadToHarbour } from "./harbours";
 import { crossesWater } from "./islands";
 import { klookSearchUrl } from "./klook";
 import { isFlightLeg, type Leg, twelveGoLink } from "./legs";
@@ -47,12 +48,16 @@ const GUIDE_MODES: Record<"flight" | "boat", ModeSummary[]> = {
   boat: [mode("⛴", "Boat")],
 };
 
-const LOCAL_MODES = [mode("🛺", "Tricycle"), mode("🚕", "Taxi"), mode("🚐", "Van")];
+const BOAT_ROAD_MODES = [mode("⛴🚐", "Boat + van")];
+const LOCAL_MODES = [mode("🚕", "Taxi"), mode("🚐", "Van")];
+/** Tricycles are the Philippines' own. */
+const PH_LOCAL_MODES = [mode("🛺", "Tricycle"), ...LOCAL_MODES];
 const BUS_MODES = [mode("🚌", "Bus"), mode("🚐", "Van")];
 
 /** By road, from this far on, a leg is no local trip. */
 export const BUS_ROAD_KM = 30;
-export const LOCAL_ROAD_TEXT = "Local trip · usually tricycle, taxi or van";
+export const LOCAL_ROAD_TEXT = "Local trip · usually taxi or van";
+export const PH_LOCAL_ROAD_TEXT = "Local trip · usually tricycle, taxi or van";
 export const BUS_ROAD_TEXT = "Usually bus or van";
 
 /**
@@ -61,8 +66,14 @@ export const BUS_ROAD_TEXT = "Usually bus or van";
  */
 const isBusRoad = (leg: Leg, road: RoadInfo | null) => (road?.distanceKm ?? leg.km) >= BUS_ROAD_KM;
 
-export const roadTierText = (transport: LegTransport) => (transport.modes === BUS_MODES ? BUS_ROAD_TEXT : LOCAL_ROAD_TEXT);
+const localModes = ({ from, to }: Leg) => (from.countryCode === "PH" && to.countryCode === "PH" ? PH_LOCAL_MODES : LOCAL_MODES);
+
+export const roadTierText = ({ modes }: LegTransport) =>
+  modes === BUS_MODES ? BUS_ROAD_TEXT : modes === PH_LOCAL_MODES ? PH_LOCAL_ROAD_TEXT : LOCAL_ROAD_TEXT;
 export const BOAT_TIER_TEXT = "Usually by boat · check locally or search 12Go";
+/** Where the harbour is a road trip away (harbours.ts). */
+export const BOAT_ROAD_TIER_TEXT = "Boat + van · check locally or search 12Go";
+export const boatTierText = ({ modes }: LegTransport) => (modes === BOAT_ROAD_MODES ? BOAT_ROAD_TIER_TEXT : BOAT_TIER_TEXT);
 
 export const KLOOK_TRANSFER_LABEL = "Private transfers on Klook";
 
@@ -109,10 +120,16 @@ export function legTransport({
   }
 
   const tier = isFlight ? "flight" : leg.byLand ? "road" : "boat";
-  const secondaryCta = isFlight ? aviasales : klookTransfer(leg);
+  // Klook's private transfers are cars: only where a road goes all the way.
+  const secondaryCta = isFlight ? aviasales : tier === "road" ? klookTransfer(leg) : null;
+  const modesOf = {
+    flight: () => GUIDE_MODES.flight,
+    road: () => (isBusRoad(leg, road) ? BUS_MODES : localModes(leg)),
+    boat: () => (needsRoadToHarbour(from, to) ? BOAT_ROAD_MODES : GUIDE_MODES.boat),
+  };
   return {
     tier,
-    modes: tier === "road" ? (isBusRoad(leg, road) ? BUS_MODES : LOCAL_MODES) : GUIDE_MODES[tier],
+    modes: modesOf[tier](),
     ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, ...(road.driveTimeMin && { driveTimeMin: road.driveTimeMin }) }),
     source: "rough-guide",
     local,

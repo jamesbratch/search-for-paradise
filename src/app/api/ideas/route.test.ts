@@ -92,17 +92,17 @@ describe("POST /api/ideas", () => {
 
   it("says what the AI's failure was only when there is nothing to show", async () => {
     askForJson.mockRejectedValue(new AiError("rejected", "403"));
-    expect((await post({ text: "palm trees" })).status).toBe(501);
+    expect((await post({ text: "warm and sunny" })).status).toBe(501);
     askForJson.mockRejectedValue(new AiError("failed", "500"));
-    expect((await post({ text: "palm trees" })).status).toBe(503);
+    expect((await post({ text: "warm and sunny" })).status).toBe(503);
     expect((await post(NEAR)).status).toBe(200);
   });
 
   it("never logs the traveller's words", async () => {
-    askForJson.mockRejectedValue(new Error("palm trees near Siargao"));
-    await post({ text: "palm trees" });
+    askForJson.mockRejectedValue(new Error("warm and sunny near Siargao"));
+    await post({ text: "warm and sunny" });
     await post({ text: TEXT });
     const logged = [console.info, console.error].flatMap((f) => vi.mocked(f).mock.calls);
-    expect(JSON.stringify(logged)).not.toMatch(/Siargao|palm/);
+    expect(JSON.stringify(logged)).not.toMatch(/Siargao|sunny/);
   });
 });

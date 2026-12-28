@@ -65,11 +65,12 @@ export default {
   async scheduled(_controller, env) {
     const runs = [
       sharedState(env, "12go").resolveNext(),
+      sharedState(env, "12go").warmTimetables(),
       sharedState(env, "roads").warmRoads(),
       deleteExpired(env.DB as unknown as Database),
       deleteOldFeedback(env.DB as unknown as Database),
     ];
-    // Neither stops the other; one that failed still fails the run.
+    // None stops another; one that failed still fails the run.
     await Promise.allSettled(runs);
     await Promise.all(runs);
   },

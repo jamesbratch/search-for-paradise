@@ -13,7 +13,7 @@ import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { parseTimetable } from "@/lib/timetable/parse";
 import { transportFor } from "@/lib/transport";
-import { BOAT_TIER_TEXT, legTransport, LOCAL_ROAD_TEXT } from "@/lib/leg-transport";
+import { BOAT_TIER_TEXT, legTransport, PH_LOCAL_ROAD_TEXT } from "@/lib/leg-transport";
 import { LegCardView, SEASONAL_BOATS_NOTE, TIMETABLE_NOTE, TIMETABLE_UNAVAILABLE, TYPICAL_LABEL } from "./LegCardView";
 
 const SAMPLE = readFileSync(
@@ -71,7 +71,7 @@ describe("LegCardView", () => {
 
   it("shows a road leg without a timetable as a local trip, with no distance or time", () => {
     const html = render("area-loboc", "area-panglao");
-    expect(html).toContain(`<p>${LOCAL_ROAD_TEXT}${ROUGH_GUIDE}</p>`);
+    expect(html).toContain(`<p>${PH_LOCAL_ROAD_TEXT}${ROUGH_GUIDE}</p>`);
     expect(html).not.toMatch(/\d+ (km|min|h)\b/);
     expect(html).toContain("Private transfers on Klook");
     expect(render("area-sidemen", "area-lovina")).not.toMatch(/klook/i);
@@ -294,7 +294,7 @@ describe("LegCardView", () => {
     expect(order).toEqual(["Ferry", "Taxi", "Ferry", "Taxi"]);
   });
 
-  it("says once, under every typical timetable, that seasonal boats may be missing", () => {
+  it("says once, under a typical timetable where a boat may go, that seasonal boats may be missing", () => {
     expect(SEASONAL_BOATS_NOTE).toBe("Seasonal boats may not appear here: check your date on 12Go.");
     const view = (from: string, to: string, props: Partial<CardProps>) =>
       renderToStaticMarkup(<Card leg={leg(from, to)} {...props} />);
@@ -308,6 +308,10 @@ describe("LegCardView", () => {
       expect(html.split(SEASONAL_BOATS_NOTE)).toHaveLength(2);
       expect(html.indexOf(SEASONAL_BOATS_NOTE)).toBeGreaterThan(html.indexOf("Typical on 12Go"));
     }
+    // By road all the way, unless 12Go lists a boat beside it.
+    expect(view("area-ubud", "area-sanur", { timetable: roadOnly })).not.toContain(SEASONAL_BOATS_NOTE);
+    expect(view("phuket", "krabi-ao-nang", { timetable: roadOnly })).not.toContain(SEASONAL_BOATS_NOTE);
+    expect(view("phuket", "krabi-ao-nang", { timetable })).toContain(SEASONAL_BOATS_NOTE);
     // Without a timetable there is nothing for it to qualify.
     for (const props of [{}, { checking: true }, { unavailable: true }] as const) {
       expect(view("krabi-ao-nang", "koh-lanta", props)).not.toContain(SEASONAL_BOATS_NOTE);

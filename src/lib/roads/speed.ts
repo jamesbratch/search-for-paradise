@@ -13,8 +13,12 @@ export const MAX_AVERAGE_KMH: Record<CountryCode, number> = {
 export type RoadEnds = Record<"from" | "to", Pick<Place, "countryCode">>;
 
 /** Across a border, the lower of the two countries' caps. */
-export function isPlausibleDrive({ from, to }: RoadEnds, road: { metres: number; seconds: number }): boolean {
-  const cap = Math.min(MAX_AVERAGE_KMH[from.countryCode], MAX_AVERAGE_KMH[to.countryCode]);
+const capFor = ({ from, to }: RoadEnds) => Math.min(MAX_AVERAGE_KMH[from.countryCode], MAX_AVERAGE_KMH[to.countryCode]);
+
+export function isPlausibleDrive(ends: RoadEnds, road: { metres: number; seconds: number }): boolean {
   // Multiplied out, so that exactly the cap isn't rounded past it.
-  return road.metres * 3600 <= cap * 1000 * road.seconds;
+  return road.metres * 3600 <= capFor(ends) * 1000 * road.seconds;
 }
+
+/** The same, for a time that came from elsewhere. */
+export const isPlausibleAverage = (ends: RoadEnds, km: number, minutes: number) => km * 60 <= capFor(ends) * minutes;

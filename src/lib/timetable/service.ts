@@ -1,6 +1,7 @@
 // SERVER ONLY. Asks 12Go's official Timetable Service for a leg's typical timetable.
-// This is the only 12Go address the app requests. Results are kept for 24 hours, as
-// 12Go's own client library does, so each leg is asked for at most once a day.
+// This is the only 12Go address the app requests. A result is fresh for 24 hours, as in
+// 12Go's own client library. 12Go takes 20 to 25 s to work out a route it hasn't been asked
+// for lately, so for a week an older result is shown at once, while a new one is fetched.
 
 import { createRateLimiter } from "../rate-limit";
 import { createMemoryStore, type Store } from "../store";
@@ -24,6 +25,14 @@ import type { Timetable } from "./types";
 /** 12Go often takes 21 to 25 s for a route's first request; about 5 s once warm. */
 export const TIMETABLE_TIMEOUT_MS = 30_000;
 export const CACHE_MS = 24 * 60 * 60 * 1000;
+/** The oldest result ever shown: they are 12Go's typical times and prices, and labelled so. */
+export const KEEP_MS = 7 * CACHE_MS;
+/** The cron run asks again once a result is this old, before it is dropped. */
+export const WARM_AFTER_MS = 5 * CACHE_MS;
+/** Legs in one cron run: at most 192 a day, about 100 once all are stored. */
+export const WARM_PER_RUN = 2;
+/** Until a cron run asks again about a leg that failed. */
+export const WARM_RETRY_MS = CACHE_MS;
 /** The most requests to 12Go for one leg while working out the names. */
 export const MAX_REQUESTS_PER_LEG = 4;
 /** Across the whole server, to stay polite whatever our visitors do. */
@@ -63,7 +72,7 @@ export function createTimetableService({
   /** Shared with the name store: a block stops every request to 12Go. */
   gate?: BlockGate;
   /**
-   * `leg:`: finished lookups. `works:`: the name that worked for each place, tried
+   * `leg:`: finished lookups; `leg-at:`: when. `leg-wait:`: failed in a cron run. `works:`: the name that worked for each place, tried
    * first next time. `leg-named:`: the leg was asked for by both places' confirmed
    * names. `unknown:TH/Nowhere`: names the service said it does not know.
    */
@@ -182,7 +191,7 @@ export function createTimetableService({
     return { status: "none", reason: sawRoutesPage ? "no-routes" : "not-found" };
   }
 
-  /** The typical timetable for a leg, from the cache when it is there. */
+  /** The typical timetable for a leg, from the cache when it is there; an old one is then replaced in the background. */
   async function getTimetable(from: Place, to: Place): Promise<TimetableOutcome> {
     const key = `${from.id}>${to.id}`;
     const cached = store.get<TimetableOutcome>(`leg:${key}`, now());
@@ -190,15 +199,26 @@ export function createTimetableService({
     const namesKnown = Boolean(names?.slugOf(from.id) && names.slugOf(to.id));
     const outOfDate =
       cached?.status === "none" && cached.reason === "not-found" && namesKnown && !store.get(`leg-named:${key}`, now());
-    if (cached && !outOfDate) return cached;
+    if (!cached || outOfDate) return ask(from, to);
+    const at = store.get<number>(`leg-at:${key}`, now());
+    // The request goes on after this answer: on Cloudflare it keeps the Durable Object alive.
+    if (at === undefined || now() - at >= CACHE_MS) void ask(from, to).catch(() => {});
+    return cached;
+  }
+
+  /** Asks 12Go, whatever is stored. Visitors and the cron run share a request in progress. */
+  async function ask(from: Place, to: Place): Promise<TimetableOutcome> {
+    const key = `${from.id}>${to.id}`;
     const pending = inFlight.get(key);
     if (pending) return pending;
+    const namesKnown = Boolean(names?.slugOf(from.id) && names.slugOf(to.id));
 
     const promise = lookUp(from, to).then((outcome) => {
       // An error is about now, not the leg: never kept. "No routes" is an answer, and is.
       if (outcome.status !== "error") {
-        store.set(`leg:${key}`, outcome, now() + CACHE_MS);
-        if (namesKnown) store.set(`leg-named:${key}`, true, now() + CACHE_MS);
+        store.set(`leg:${key}`, outcome, now() + KEEP_MS);
+        store.set(`leg-at:${key}`, now(), now() + KEEP_MS);
+        if (namesKnown) store.set(`leg-named:${key}`, true, now() + KEEP_MS);
       }
       log(describe(from, to, outcome));
       return outcome;
@@ -211,7 +231,26 @@ export function createTimetableService({
     }
   }
 
-  return { getTimetable };
+  /**
+   * One cron run: asks about the first legs with no result, or one soon to be dropped, one
+   * at a time. Stops at a failure, as 12Go may be struggling.
+   */
+  async function warm(legs: readonly { from: Place; to: Place }[]): Promise<void> {
+    let asked = 0;
+    for (const { from, to } of legs) {
+      if (asked === WARM_PER_RUN || !gate.isOpen()) return;
+      const key = `${from.id}>${to.id}`;
+      const at = store.get<number>(`leg-at:${key}`, now());
+      if ((at !== undefined && now() - at < WARM_AFTER_MS) || store.get(`leg-wait:${key}`, now())) continue;
+      asked++;
+      if ((await ask(from, to)).status === "error") {
+        store.set(`leg-wait:${key}`, true, now() + WARM_RETRY_MS);
+        return;
+      }
+    }
+  }
+
+  return { getTimetable, warm };
 }
 
 /** "/en/travel/{from}/{to}" in a checked 12Go link → [from, to]. */

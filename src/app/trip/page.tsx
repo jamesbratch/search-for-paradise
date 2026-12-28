@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TripPlanner } from "@/components/TripPlanner";
 import { saveStateFor } from "@/lib/accounts/save-state";
-import { fullGuidePlaces } from "@/lib/destinations";
 import { klookDestinationsFor } from "@/lib/klook-data";
-import { getPlace, isKnownPlace, splitsFor } from "@/lib/place-index";
+import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
+import { nearbyPlaces } from "@/lib/suggest-places";
 import { transportForPlaces } from "@/lib/transport";
 import {
   INVALID_TRIP_PATH,
@@ -39,11 +39,15 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
   // Older links may hold a region since split up ("Palawan"): offer its towns.
   const splits = splitsFor(ids);
   const optionIds = Object.values(splits).flatMap((s) => s.options.map((p) => p.id));
-  // Stops added on this page are full guides or a split region's towns.
-  const placeIds = [...ids, ...optionIds, ...fullGuidePlaces.map((p) => p.id)];
+  const tripPlaces = ids.map((id) => getPlace(id)!);
+  // The same suggestions as under "Your places", in the trip's own countries.
+  const suggestions = nearbyPlaces(placeEntries, tripPlaces).map(({ place }) => place);
+  // Stops added on this page are suggestions or a split region's towns.
+  const placeIds = [...ids, ...optionIds, ...suggestions.map((p) => p.id)];
   return (
     <TripPlanner
-      tripPlaces={ids.map((id) => getPlace(id)!)}
+      tripPlaces={tripPlaces}
+      suggestions={suggestions}
       splits={splits}
       transport={transportForPlaces(placeIds)}
       klook={klookDestinationsFor(placeIds)}

@@ -365,7 +365,7 @@ describe("reading a text without the AI", () => {
 describe("the service", () => {
   const NOW = Date.UTC(2027, 0, 10);
   /** Nothing in it is in our lists. */
-  const VAGUE_TEXT = "somewhere warm with palm trees";
+  const VAGUE_TEXT = "somewhere warm and sunny";
   function setup({ dailyCap = 200, fails }: { dailyCap?: number; fails?: () => Promise<never> } = {}) {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const asked: AiRequest[] = [];
@@ -529,8 +529,8 @@ describe("the service", () => {
     await service.understand(VAGUE_TEXT, "a", NOW);
     await service.understand(SIARGAO_TEXT, "a", NOW);
     await service.ideas(NEAR_SIARGAO, "a", NOW);
-    expect(asked[1].prompt + asked[1].instructions).not.toMatch(/can you suggest|palm trees/);
-    expect(JSON.stringify(set.mock.calls)).not.toMatch(/can you suggest|palm trees/);
+    expect(asked[1].prompt + asked[1].instructions).not.toMatch(/can you suggest|warm and sunny/);
+    expect(JSON.stringify(set.mock.calls)).not.toMatch(/can you suggest|warm and sunny/);
   });
 
   it("asks again after ten minutes when the flight data couldn't be had", async () => {

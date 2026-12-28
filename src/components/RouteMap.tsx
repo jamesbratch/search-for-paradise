@@ -7,12 +7,11 @@ import {
 } from "maplibre-gl";
 import { type CSSProperties, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { createMap } from "@/lib/create-map";
-import { fullGuidePlaces } from "@/lib/destinations";
 import { distanceKm } from "@/lib/geo";
 import { crossesWater } from "@/lib/islands";
 import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
-import { type Box, fitStops, namesThatFit, spread } from "@/lib/pin-layout";
+import { type Box, fitStops, namesThatFit, placeExtraPins, spread } from "@/lib/pin-layout";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { Place } from "@/lib/types";
 import { legKey, loadedLegInfo, noLegInfoOnServer, subscribeLegInfo } from "./leg-info";
@@ -25,12 +24,10 @@ const ROUTE_ID = "route-order";
 /** A trip with one stop, or close ones, should still show its surroundings. */
 const MAX_FIT_ZOOM = 10;
 
-/**
- * Below this zoom the "add" pins are hidden. The closest two, Koh Phi Phi and Koh
- * Lanta, are then under 36px apart, and by zoom 5.9 their 24px circles would touch.
- * Any higher would hide them on small phones even for a trip around those islands.
- */
+/** Below this zoom the "add" pins are hidden: the map then shows whole countries. */
 const ADD_PINS_ZOOM = 6.5;
+/** Between a 24px "add" pin and any other, so that neither is tapped by mistake. */
+const ADD_PIN_GAP = 40;
 
 /** A stop's 36px pin; and between two, room for a 44px tap on each. */
 const PIN_RADIUS = 18;
@@ -40,20 +37,15 @@ const ICON_RADIUS = 16;
 /** A name reaches this far below its pin's edge. */
 const NAME_ROOM = 28;
 
-/** From this zoom there is also room for their names. */
-const ADD_PIN_NAMES_ZOOM = 7;
-
-const zoomLevel = (zoom: number) => {
-  if (zoom < ADD_PINS_ZOOM) return "far";
-  return zoom < ADD_PIN_NAMES_ZOOM ? "middle" : "close";
-};
-
 const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
+
+const NONE: Place[] = [];
 
 export default function RouteMap({
   stops,
   coveredHeight,
   showNames,
+  suggestions = NONE,
   onAdd,
   onStopTap,
   fullScreen,
@@ -64,6 +56,8 @@ export default function RouteMap({
   /** Pixels at the bottom of the map hidden behind the mobile sheet. */
   coveredHeight: number;
   showNames: boolean;
+  /** Places to offer as "+" pins, the nearest first. */
+  suggestions?: Place[];
   /** Without it, the map shows only the route, with no pins to add places. */
   onAdd?: (placeId: string) => void;
   /** Tapping a stop's pin shows its name, and calls this. */
@@ -83,6 +77,7 @@ export default function RouteMap({
   const labelRef = useRef<HTMLParagraphElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const pinsRef = useRef<{ place: Place; marker: Marker; tether: ReturnType<typeof createTether> }[]>([]);
+  const addPinsRef = useRef<{ place: Place; marker: Marker }[]>([]);
   const iconsRef = useRef<Marker[]>([]);
   /** The stop whose pin was tapped last: its name shows whatever is under it. */
   const tappedRef = useRef<string | null>(null);
@@ -109,6 +104,17 @@ export default function RouteMap({
       element.style.zIndex = tapped ? "30" : "";
       element.querySelector<HTMLElement>("[data-name]")!.style.display = tapped || (withNamesRef.current && fits[i]) ? "block" : "none";
     });
+    const extra = addPinsRef.current;
+    const showing = pins.map(({ place }, i) => ({
+      spot: spots[i],
+      name: tappedRef.current === place.id || (withNamesRef.current && fits[i]) ? place.name : null,
+    }));
+    const placed = placeExtraPins(showing, extra.map(({ place }) => ({ spot: map.project(position(place)), name: place.name })), { radius: PIN_RADIUS, gap: ADD_PIN_GAP });
+    extra.forEach(({ marker }, i) => {
+      const element = marker.getElement();
+      element.style.display = placed[i] === "hidden" || map.getZoom() < ADD_PINS_ZOOM ? "none" : "";
+      element.dataset.fits = String(withNamesRef.current && placed[i] === "named");
+    });
     for (const icon of iconsRef.current) {
       const at = map.project(icon.getLngLat());
       const hidden = spots.some((pin) => Math.hypot(pin.x - at.x, pin.y - at.y) < PIN_RADIUS + ICON_RADIUS);
@@ -121,9 +127,6 @@ export default function RouteMap({
     const map = createMap(containerRef.current);
     mapRef.current = map;
 
-    map.on("zoom", () => {
-      wrapperRef.current?.setAttribute("data-zoom", zoomLevel(map.getZoom()));
-    });
     for (const change of ["zoom", "rotate", "pitch"] as const) map.on(change, layOut);
     map.on("click", () => {
       tappedRef.current = null;
@@ -152,13 +155,10 @@ export default function RouteMap({
       new Marker({ element }).setLngLat(position(place)).addTo(map);
 
     const canAdd = onAdd && !isOpen;
-    const added = [
-      ...fullGuidePlaces
-        .filter((place) => canAdd && !stops.some((s) => s.id === place.id))
-        .map((place) =>
-          addMarker(place, createAddPin(place.name, () => onAdd?.(place.id))),
-        ),
-    ];
+    addPinsRef.current = suggestions
+      .filter((place) => canAdd && !stops.some((s) => s.id === place.id))
+      .map((place) => ({ place, marker: addMarker(place, createAddPin(place.name, () => onAdd?.(place.id))) }));
+    const added = addPinsRef.current.map((pin) => pin.marker);
     // Before the pins, so that every line runs under them.
     const tethers = stops.map(() => createTether());
     added.push(...stops.map((place, i) => addMarker(place, tethers[i].element)));
@@ -174,8 +174,9 @@ export default function RouteMap({
     return () => {
       [...added, ...pinsRef.current.map((pin) => pin.marker)].forEach((marker) => marker.remove());
       pinsRef.current = [];
+      addPinsRef.current = [];
     };
-  }, [stops, onAdd, onStopTap, isOpen, layOut]);
+  }, [stops, suggestions, onAdd, onStopTap, isOpen, layOut]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -265,9 +266,8 @@ export default function RouteMap({
   return (
     <div
       ref={wrapperRef}
-      data-names={withNames}
       style={{ "--covered-height": `${isOpen ? 0 : coveredHeight}px` } as CSSProperties}
-      className="route-map group/map h-full w-full"
+      className="route-map h-full w-full"
     >
       <div ref={containerRef} className="h-full w-full" />
       <button

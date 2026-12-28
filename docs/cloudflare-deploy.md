@@ -91,6 +91,11 @@ browser, with the usual password:
 
 Each lookup is also one line in the Worker's **Logs**: search for `12go-resolver`.
 
+The same run asks 12Go for up to two timetables between traveller places under 250 km apart, so
+that visitors find them stored: 12Go takes 20 to 25 seconds to answer for a route nobody has asked
+about lately. Timetables are kept for a week; one over a day old is shown at once and replaced in
+the background.
+
 To review the names and keep them in the repository, from the project folder (`curl` asks for the
 password; `-f` leaves the file alone if anything is wrong):
 

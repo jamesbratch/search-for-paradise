@@ -6,9 +6,9 @@ import { RoutePreview } from "@/components/RoutePreview";
 import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
 import { MY_TRIPS, readTrip } from "@/lib/accounts/paths";
+import { tripFacts } from "@/lib/accounts/trip-facts";
 import { getPlace } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
-import { assignedNights, nightsBetween } from "@/lib/trip-logic";
 
 export const metadata: Metadata = {
   title: "My trips",
@@ -24,21 +24,14 @@ export default async function MyTripsPage() {
     // A place can leave the list after a trip was saved.
     const trip = readTrip(tripUrl);
     if (!trip) return { id, title, shareToken, route: null };
-    const { startDate, endDate } = trip;
-    const places = trip.stops.map((stop) => getPlace(stop.destinationId)!);
-    const range = nightsBetween(startDate, endDate);
     return {
       id,
       title,
       shareToken,
       route: {
         href: `/trip?${tripUrl}&saved=${id}`,
-        startDate,
-        endDate,
-        nights: range.ok ? range.nights : assignedNights(trip.stops),
-        stopCount: places.length,
-        countries: [...new Map(places.map((p) => [p.countryCode, { code: p.countryCode, name: p.country }])).values()],
-        preview: <RoutePreview stops={places} />,
+        ...tripFacts(trip),
+        preview: <RoutePreview stops={trip.stops.map((stop) => getPlace(stop.destinationId)!)} />,
       },
     };
   });
