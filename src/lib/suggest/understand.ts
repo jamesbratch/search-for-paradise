@@ -1,5 +1,6 @@
 // SERVER ONLY: built from the full place list. Turns a traveller's own words into
-// answers we can use. The AI only picks out what was said; what it means is decided here.
+// answers we can use. Our own lists (read-text.ts), or the AI when they find nothing,
+// only pick out what was said; what it means is decided here.
 
 import { z } from "zod";
 import { normalizeWords, type SearchEntry } from "../place-search";
@@ -35,10 +36,10 @@ const isNational = (name: string) => {
   return words.length === 1 && NATIONAL.has(words[0]);
 };
 
-const compact = (text: string) => normalizeWords(text).join("");
+export const compact = (text: string) => normalizeWords(text).join("");
 /** Left out when the plain name isn't one of ours: "Phi Phi" and "Railay Beach". */
 const GENERIC = new Set(["koh", "island", "islands", "city", "town", "beach", "pulau", "province", "the"]);
-const bare = (text: string) => {
+export const bare = (text: string) => {
   const short = normalizeWords(text).filter((w) => !GENERIC.has(w)).join("");
   return short.length >= 3 ? short : compact(text);
 };
@@ -56,7 +57,7 @@ function editDistance(a: string, b: string): number {
   return rows[a.length][b.length];
 }
 /** One slip in a short name, two in a long one. */
-const isMisspelling = (written: string, name: string) =>
+export const isMisspelling = (written: string, name: string) =>
   written.length >= 5 && editDistance(written, name) <= (name.length >= 8 ? 2 : 1);
 
 export function createPlaceFinder(entries: SearchEntry[]) {

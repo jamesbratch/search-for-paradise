@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import type { AiRequest } from "../ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AiError, type AiRequest } from "../ai";
+import { createWorkersAiProvider } from "../ai/workers-ai";
 import { getPlace, placeEntries } from "../place-index";
 import { isPickerOnly } from "../regions";
 import { createMemoryStore } from "../store";
@@ -8,9 +9,10 @@ import { type IdeasRequest, looksLikeSentence, MAX_IDEAS, MAX_TEXT, MIN_IDEAS, o
 import { farPlacesIn } from "./far-places";
 import { addReasons, buildReasonsPrompt, type ChosenPlace, choosePlaces, createIdeasService, type DirectFlights, directFlightsFor, FLIGHT_KM, type IdeaData, readReason } from "./ideas";
 import { taggedPlaceIds, tagsOf } from "./place-tags";
+import { createTextReader } from "./read-text";
 import { REACH_KM } from "./select";
 import { createSuggestionService } from "./service";
-import { type Interest, interestsIn, type Tag } from "./tags";
+import { type Interest, interestsIn, type Tag, tagsAmong } from "./tags";
 import { buildUnderstandPrompt, createInterestReader, createPlaceFinder, readUnderstanding } from "./understand";
 
 const SIARGAO = "agoda-18041";
@@ -328,16 +330,51 @@ describe("the AI's words", () => {
   ])("are kept when short and general: %s", (reason, kept) => expect(readReason(reason)).toBe(kept));
 });
 
+describe("reading a text without the AI", () => {
+  const readText = createTextReader(placeEntries, find);
+  const understood = (text: string) => readUnderstanding(readText(text), text, find, createInterestReader(placeEntries)(text))!;
+  const found = (text: string) => names(understood(text).anchors.map((place) => ({ place })));
+
+  it.each([
+    ["Ubud, busy fun", ["Ubud"]], ["Munduk, relaxing", ["Munduk"]], ["Relaxing near Kuta Lombok", ["Kuta (Lombok)"]],
+    ["Boracay, beaches", ["Boracay Island"]], ["Kuta Lombok, where next?", ["Kuta (Lombok)"]], ["surfing near Kuta (Lombok)", ["Kuta (Lombok)"]],
+    ["ho chi minh city then hội an and Koh Phangan", ["Ho Chi Minh City", "Hoi An", "Koh Pha-ngan"]], ["Saigon for food", ["Ho Chi Minh City"]],
+    ["a long beach holiday near a quiet bay", []], ["Long Beach is where we start, near Bay", ["Bay"]], ["food near Singapore", ["Singapore"]],
+    ["surfing near Siargoa", ["Siargao Island"]], ["change of scene, near a railway", []], ["Chiang Mai, Thailand for a week", ["Chiang Mai"]],
+  ])("%s", (text, places) => expect(found(text)).toEqual(places));
+
+  it("finds any place of ours by its name", () => {
+    for (const { place } of placeEntries) {
+      const { anchors, unclear } = understood(`relaxing near ${place.name}`);
+      expect([...anchors, ...unclear.flatMap((u) => u.options)].map((p) => p.id), place.name).toContain(place.id);
+    }
+  });
+
+  it("reads the country, the length and the month", () => {
+    expect(understood("two weeks in Vietnam in May")).toMatchObject({ countryCode: "VN", days: 14, month: 5 });
+    expect(understood("10 days on Thai islands, we may surf")).toMatchObject({ countryCode: "TH", days: 10, month: null });
+    expect(understood("Thai food in Penang")).toMatchObject({ countryCode: null, anchors: [{ name: "Penang" }] });
+    expect(understood("Tokyo, then Bali")).toMatchObject({ notCovered: ["Tokyo"], anchors: [{ name: "Bali" }] });
+  });
+
+  it("asks which one, in the traveller's own letters", () => {
+    expect(understood("surfing in Kuta").unclear).toMatchObject([{ name: "Kuta" }]);
+  });
+});
+
 describe("the service", () => {
   const NOW = Date.UTC(2027, 0, 10);
-  function setup({ dailyCap = 200 } = {}) {
+  /** Nothing in it is in our lists. */
+  const VAGUE_TEXT = "somewhere warm with palm trees";
+  function setup({ dailyCap = 200, fails }: { dailyCap?: number; fails?: () => Promise<never> } = {}) {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const asked: AiRequest[] = [];
     const provider = {
       label: "Test AI",
       askForJson: async (request: AiRequest) => {
         asked.push(request);
-        if (request.instructions.startsWith("You read")) return reply({ mentions: [mention("Siargao Island")] });
+        if (fails) return fails();
+        if (request.instructions.startsWith("You read")) return reply({ country: "TH" });
         const { places } = JSON.parse(request.prompt);
         return { reasons: places.map((c: { placeId: string }) => ({ placeId: c.placeId, reason: "Island scenery." })) };
       },
@@ -347,24 +384,87 @@ describe("the service", () => {
     return { asked, store, service: createIdeasService({ ...base, data }), suggest: createSuggestionService(base) };
   }
 
-  it("asks once for the same words or choices within 24 hours", async () => {
+  it("asks the AI to read only what our lists can't, once in 24 hours", async () => {
     const { asked, service } = setup();
-    await service.understand(SIARGAO_TEXT, "a", NOW);
-    expect(await service.understand(`${SIARGAO_TEXT.toUpperCase()} `, "b", NOW + 1000)).toMatchObject({ ok: true });
+    for (const text of ["Ubud, busy fun", "beaches", "two weeks in Vietnam", SIARGAO_TEXT]) {
+      expect(await service.understand(text, "a", NOW)).toMatchObject({ ok: true, generatedBy: null });
+    }
+    expect(asked).toHaveLength(0);
+    expect(await service.understand(VAGUE_TEXT, "a", NOW)).toMatchObject({ ok: true, understood: { countryCode: "TH" } });
+    expect(await service.understand(`${VAGUE_TEXT.toUpperCase()} `, "b", NOW + 1000)).toMatchObject({ ok: true });
     expect(asked).toHaveLength(1);
     await Promise.all([service.ideas(NEAR_SIARGAO, "a", NOW), service.ideas(NEAR_SIARGAO, "b", NOW)]);
     expect(asked).toHaveLength(2);
-    await service.understand(SIARGAO_TEXT, "a", NOW + 25 * 3600_000);
+    await service.understand(VAGUE_TEXT, "a", NOW + 25 * 3600_000);
     expect(asked).toHaveLength(3);
+  });
+
+  const SEARCHES: [string, string[], string][] = [
+    ["Boracay, beaches", ["beaches"], "Puerto Galera"],
+    ["Kuta Lombok, where next?", [], "Gerupuk"],
+    ["Ubud, busy fun", ["nightlife"], "Canggu"],
+    ["Munduk, relaxing", ["quiet-beaches", "nature-waterfalls"], "Lovina"],
+    ["Relaxing near Kuta Lombok", ["quiet-beaches", "nature-waterfalls"], "Ekas"],
+  ];
+  const TIMED_OUT = async () => {
+    const ai = { run: () => new Promise(() => {}) };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    return createWorkersAiProvider({ ai, store: createMemoryStore() }).askForJson({ instructions: "", prompt: "", responseSchema: {} }) as Promise<never>;
+  };
+  const fail = (kind: ConstructorParameters<typeof AiError>[0]) => async () => { throw new AiError(kind, "test"); };
+
+  describe.each([
+    ["an AI error", { fails: fail("failed") }, 0, true],
+    ["an AI timeout", { fails: TIMED_OUT }, 0, true],
+    ["the AI out of capacity", { fails: fail("busy") }, 0, true],
+    ["the AI resting", { fails: fail("resting") }, 0, true],
+    ["the site's daily cap", { dailyCap: 0.5 }, 1, true],
+    ["the visitor's 30 a day", {}, 30, true],
+    ["the visitor's five a minute", {}, 0, false],
+  ] as const)("with %s", (_, options, before, mayAskAi) => {
+    afterEach(() => void vi.restoreAllMocks());
+
+    it.each(SEARCHES)("%s: still the chips and the places, known for their tags", async (text, tags, first) => {
+      const { service, asked } = setup(options);
+      for (let i = 0; i < before; i++) await service.ideas({ ...NEAR_SIARGAO, days: 1 }, "a", NOW);
+      asked.length = 0;
+      const read = await service.understand(text, "a", NOW, mayAskAi);
+      if (!read.ok) throw new Error(read.error);
+      expect(tagsAmong(read.understood.interests)).toEqual(tags);
+      const { anchors, countryCode, days, month, interests } = read.understood;
+      const answer = await service.ideas({ anchorIds: anchors.map((p) => p.id), countryCode, days, month, interests }, "a", NOW, mayAskAi);
+      if (!answer.ok) throw new Error(answer.error);
+      expect(answer.generatedBy).toBeNull();
+      expect(answer.ideas[0].place.name).toBe(first);
+      expect(answer.ideas.length).toBeGreaterThanOrEqual(MIN_IDEAS);
+      expect(answer.ideas.every((i) => i.reason === null && i.matches.length > 0)).toBe(true);
+      expect(asked.length).toBe("fails" in options ? 1 : 0);
+    });
+  });
+
+  it("says what went wrong only when there is nothing to show", async () => {
+    expect(await setup({ fails: fail("resting") }).service.understand(VAGUE_TEXT, "a", NOW)).toEqual({ ok: false, error: "resting" });
+    expect(await setup().service.understand(VAGUE_TEXT, "a", NOW, false)).toEqual({ ok: false, error: "busy" });
+    expect(await setup({ fails: fail("failed") }).service.understand("beaches", "a", NOW)).toMatchObject({ ok: true, understood: { anchors: [], interests: [["beaches"]] } });
+  });
+
+  it("past a limit, still gives an answer it has, words and all, and never keeps one without", async () => {
+    const { service, asked } = setup();
+    expect(await service.ideas(NEAR_SIARGAO, "a", NOW, false)).toMatchObject({ generatedBy: null });
+    expect(await service.ideas(NEAR_SIARGAO, "b", NOW)).toMatchObject({ generatedBy: "Test AI" });
+    expect(await service.ideas(NEAR_SIARGAO, "a", NOW, false)).toMatchObject({ generatedBy: "Test AI" });
+    expect(asked).toHaveLength(1);
   });
 
   it("keeps the traveller's words out of the second prompt and the store's keys", async () => {
     const { asked, store, service } = setup();
     const set = vi.spyOn(store, "set");
+    await service.understand(VAGUE_TEXT, "a", NOW);
     await service.understand(SIARGAO_TEXT, "a", NOW);
     await service.ideas(NEAR_SIARGAO, "a", NOW);
-    expect(asked[1].prompt + asked[1].instructions).not.toContain("can you suggest");
-    expect(JSON.stringify(set.mock.calls)).not.toContain("can you suggest");
+    expect(asked[1].prompt + asked[1].instructions).not.toMatch(/can you suggest|palm trees/);
+    expect(JSON.stringify(set.mock.calls)).not.toMatch(/can you suggest|palm trees/);
   });
 
   it("asks again after ten minutes when the flight data couldn't be had", async () => {
@@ -381,7 +481,7 @@ describe("the service", () => {
   it("shares the daily cap and the visitor's day with the country flow", async () => {
     const route = { countryCode: "TH", startDate: "2027-11-03", endDate: "2027-11-24", interests: ["beaches"], pace: "balanced" } as const;
     const capped = setup({ dailyCap: 1 });
-    await capped.service.understand(SIARGAO_TEXT, "a", NOW);
+    await capped.service.ideas(NEAR_SIARGAO, "a", NOW);
     expect(await capped.suggest({ ...route, interests: ["beaches"] } as never, "b", NOW)).toEqual({ ok: false, error: "busy" });
     const { service, suggest } = setup();
     for (let i = 0; i < 30; i++) await service.ideas(NEAR_SIARGAO, "a", NOW);

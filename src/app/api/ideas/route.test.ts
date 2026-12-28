@@ -73,20 +73,33 @@ describe("POST /api/ideas", () => {
     expect(askForJson).not.toHaveBeenCalled();
   });
 
-  it("429 after five in a minute, and what the AI's failures become", async () => {
-    for (let i = 0; i < 5; i++) expect((await post({ text: TEXT })).status).toBe(200);
-    const sixth = await post({ text: TEXT });
-    expect([sixth.status, sixth.response.headers.get("retry-after")]).toEqual([429, "60"]);
+  it("after five in a minute answers without the AI, and refuses only after sixty", async () => {
+    askForJson.mockResolvedValue({ reasons: [] });
+    const surf = (days: number) => post({ ...NEAR, interests: [["surf"]], days });
+    for (let i = 1; i <= 5; i++) expect((await surf(i)).status).toBe(200);
+    expect(askForJson).toHaveBeenCalledTimes(5);
+    const sixth = await surf(6);
+    expect([sixth.status, sixth.json.generatedBy, sixth.json.ideas[0].place.id]).toEqual([200, null, "area-pacifico"]);
+    expect((await post({ text: "Ubud, busy fun" })).json.understood.interests).toEqual([["nightlife"]]);
+    expect(askForJson).toHaveBeenCalledTimes(5);
+    for (let i = 8; i <= 60; i++) expect((await post({ text: TEXT })).status).toBe(200);
+    const last = await post({ text: TEXT });
+    expect([last.status, last.response.headers.get("retry-after")]).toEqual([429, "60"]);
+  });
+
+  it("says what the AI's failure was only when there is nothing to show", async () => {
     askForJson.mockRejectedValue(new AiError("rejected", "403"));
-    expect((await post({ text: "a trip to Bohol" }, "2.2.2.2")).status).toBe(501);
+    expect((await post({ text: "palm trees" })).status).toBe(501);
     askForJson.mockRejectedValue(new AiError("failed", "500"));
-    expect((await post({ text: "a trip to Bohol" }, "2.2.2.2")).status).toBe(503);
+    expect((await post({ text: "palm trees" })).status).toBe(503);
+    expect((await post(NEAR)).status).toBe(200);
   });
 
   it("never logs the traveller's words", async () => {
-    askForJson.mockRejectedValue(new Error(TEXT));
+    askForJson.mockRejectedValue(new Error("palm trees near Siargao"));
+    await post({ text: "palm trees" });
     await post({ text: TEXT });
     const logged = [console.info, console.error].flatMap((f) => vi.mocked(f).mock.calls);
-    expect(JSON.stringify(logged)).not.toContain("Siargao");
+    expect(JSON.stringify(logged)).not.toMatch(/Siargao|palm/);
   });
 });

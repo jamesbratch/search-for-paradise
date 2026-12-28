@@ -18,6 +18,8 @@ export const REQUESTS_PER_MINUTE = {
   roads: 60,
   hotels: 60,
   suggest: 5,
+  /** Trip ideas without the AI. Past `suggest`, they still come from our own list. */
+  ideas: 60,
   /** Asking for a sign-in link, or for Google's page. */
   signin: 5,
   /** Every other accounts and saved trips request. */
@@ -39,9 +41,9 @@ export interface Platform {
   road(from: Place, to: Place): Promise<RoadInfo | null>;
   flightPreview(query: FlightQuery): Promise<FlightPreview>;
   suggest(request: SuggestRequest, visitor: string): Promise<SuggestResult>;
-  /** What a trip described in words says; then places for it. Both count with `suggest`. */
-  understand(text: string, visitor: string): Promise<UnderstandResult>;
-  ideas(request: IdeasRequest, visitor: string): Promise<IdeasResult>;
+  /** What a trip described in words says; then places for it. Both count with `suggest`; without `mayAskAi`, from our own data alone. */
+  understand(text: string, visitor: string, mayAskAi: boolean): Promise<UnderstandResult>;
+  ideas(request: IdeasRequest, visitor: string, mayAskAi: boolean): Promise<IdeasResult>;
   /** Null where there are no accounts: their pages and routes then answer 404. */
   accounts: Accounts | null;
   /** Null without a database to keep it in. */

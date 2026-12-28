@@ -16,6 +16,7 @@ const limiters: Record<LimitedRoute, RateLimit> = {
   roads: env.LIMIT_ROADS,
   hotels: env.LIMIT_HOTELS,
   suggest: env.LIMIT_SUGGEST,
+  ideas: env.LIMIT_IDEAS,
   signin: env.LIMIT_SIGNIN,
   account: env.LIMIT_ACCOUNT,
   feedback: env.LIMIT_FEEDBACK,
@@ -112,18 +113,18 @@ export const platform: Platform = {
     }
   },
 
-  async understand(text, visitor) {
+  async understand(text, visitor, mayAskAi) {
     try {
-      return await shared("suggest").understand(text, visitor);
+      return await shared("suggest").understand(text, visitor, mayAskAi);
     } catch (error) {
       failed("suggest", error);
       return { ok: false, error: "failed" };
     }
   },
 
-  async ideas(request, visitor) {
+  async ideas(request, visitor, mayAskAi) {
     try {
-      return await shared("suggest").ideas(request, visitor);
+      return await shared("suggest").ideas(request, visitor, mayAskAi);
     } catch (error) {
       failed("suggest", error);
       return { ok: false, error: "failed" };

@@ -14,6 +14,7 @@ import type { Place } from "../types";
 import type { Idea, IdeasRequest, Understood } from "./describe";
 import type { SuggestError } from "./errors";
 import { tagsOf } from "./place-tags";
+import { createTextReader } from "./read-text";
 import { type Selected, selectPlaces } from "./select";
 import { askAi, createSuggestionLimits } from "./service";
 import { phrasesIn, type Tag, TAGS, tagsAmong } from "./tags";
@@ -29,8 +30,9 @@ const MAX_REASON_WORDS = REASON_WORDS + 2;
 export const REASON_LIMIT = 90;
 
 type Failure = { ok: false; error: SuggestError };
-export type UnderstandResult = { ok: true; generatedBy: string; understood: Understood } | Failure;
-export type IdeasResult = { ok: true; generatedBy: string; ideas: Idea[] } | Failure;
+/** `generatedBy`: null when no AI had a part in it. */
+export type UnderstandResult = { ok: true; generatedBy: string | null; understood: Understood } | Failure;
+export type IdeasResult = { ok: true; generatedBy: string | null; ideas: Idea[] } | Failure;
 
 /** A place chosen for the traveller, before the AI's words on it. */
 export type ChosenPlace = Omit<Selected, "nearest"> & Pick<Idea, "from">;
@@ -190,6 +192,9 @@ async function fingerprint(text: string): Promise<string> {
 /**
  * Both steps, within the country flow's limits: with the same `store` they share its 30
  * requests a day per visitor and its daily cap on AI calls. Good answers are kept 24 hours.
+ *
+ * Neither needs the AI. Past a limit (`mayAskAi` false for the route's own), when it is
+ * resting or when it fails, places are still chosen, without its words on them.
  */
 export function createIdeasService({
   getProvider,
@@ -208,6 +213,7 @@ export function createIdeasService({
   const inFlight = new Map<string, Promise<{ ok: boolean }>>();
   let finder: ReturnType<typeof createPlaceFinder> | undefined;
   let interests: ReturnType<typeof createInterestReader> | undefined;
+  let reader: ReturnType<typeof createTextReader> | undefined;
 
   /** The answer kept under `key`, or `work`'s: once, however many ask at the same time. */
   async function once<T extends { ok: boolean }>(key: string, now: number, work: () => Promise<T>, keepMs = () => CACHE_MS): Promise<T> {
@@ -228,33 +234,57 @@ export function createIdeasService({
 
   const ask = (request: AiRequest, now: number) => askAi(request, { getProvider, everyone: limits.everyone, now });
 
+  /** Counts the request, unless the route's limit has stopped it already. Logs which limit, never whose. */
+  function allowed(visitor: string, mayAskAi: boolean, now: number) {
+    const limit = !mayAskAi ? "visitor-minute" : !limits.perVisitor(visitor, now) ? "visitor-day" : null;
+    if (limit) console.info("Ideas without the AI", { limit });
+    return !limit;
+  }
+
   return {
-    async understand(text: string, visitor: string, now = Date.now()): Promise<UnderstandResult> {
-      if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
-      return once<UnderstandResult>(`words4:${await fingerprint(text)}`, now, async () => {
-        const said = (interests ??= createInterestReader(entries))(text);
+    async understand(text: string, visitor: string, now = Date.now(), mayAskAi = true): Promise<UnderstandResult> {
+      const maySend = allowed(visitor, mayAskAi, now);
+      const find = (finder ??= createPlaceFinder(entries));
+      const said = (interests ??= createInterestReader(entries))(text);
+      const own = readUnderstanding((reader ??= createTextReader(entries, find))(text), text, find, said)!;
+      if (own.anchors.length || own.unclear.length || own.notCovered.length || own.countryCode || said.length) {
+        return { ok: true, generatedBy: null, understood: own };
+      }
+      // Our lists found nothing at all: only now is the AI any help.
+      const key = `words5:${await fingerprint(text)}`;
+      if (!maySend) return store.get<UnderstandResult>(key, now) ?? { ok: false, error: "busy" };
+      return once<UnderstandResult>(key, now, async () => {
         const answer = await ask(buildUnderstandPrompt(text), now);
         if (!answer.ok) return answer;
-        const understood = readUnderstanding(answer.raw, text, (finder ??= createPlaceFinder(entries)), said);
+        const understood = readUnderstanding(answer.raw, text, find);
         return understood ? { ok: true, generatedBy: answer.label, understood } : { ok: false, error: "failed" };
       });
     },
 
     /** Every anchor must be a place we know. */
-    async ideas(request: IdeasRequest, visitor: string, now = Date.now()): Promise<IdeasResult> {
-      if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
+    async ideas(request: IdeasRequest, visitor: string, now = Date.now(), mayAskAi = true): Promise<IdeasResult> {
+      const nothing: IdeasResult = { ok: false, error: request.interests.length ? "no-options" : "too-few-places" };
+      const key = `near7:${ideasKey(request)}`;
+      if (!allowed(visitor, mayAskAi, now)) {
+        // An answer we have costs nothing. Else from our own data alone: flights aren't looked up either.
+        const cached = store.get<IdeasResult>(key, now);
+        if (cached) return cached;
+        const { ideas } = addReasons(null, choosePlaces(entries, request, data));
+        return ideas.length ? { ok: true, generatedBy: null, ideas } : nothing;
+      }
       let complete = true;
-      return once<IdeasResult>(`near6:${ideasKey(request)}`, now, async () => {
+      return once<IdeasResult>(key, now, async () => {
         const direct = await directFlightsFor(request.anchorIds.map((id) => getPlace(id)!), data);
         complete = direct.complete;
         const chosen = choosePlaces(entries, request, data, direct.flights);
-        if (!chosen.length) return { ok: false, error: request.interests.length ? "no-options" : "too-few-places" };
+        if (!chosen.length) return nothing;
         const answer = await ask(buildReasonsPrompt(request, chosen), now);
-        if (!answer.ok) return answer;
-        const { ideas, rejected } = addReasons(answer.raw, chosen);
-        if (rejected) console.info("Reasons rejected", { rejected });
-        if (ideas.every((i) => !i.reason)) complete = false;
-        return { ok: true, generatedBy: answer.label, ideas };
+        if (!answer.ok) console.info("Ideas without the AI", { error: answer.error });
+        const { ideas, rejected } = addReasons(answer.ok ? answer.raw : null, chosen);
+        if (answer.ok && rejected) console.info("Reasons rejected", { rejected });
+        const worded = ideas.some((i) => i.reason);
+        if (!worded) complete = false;
+        return { ok: true, generatedBy: answer.ok && worded ? answer.label : null, ideas };
         // Without the flight data, or any words from the AI, asked again sooner.
       }, () => (complete ? CACHE_MS : INCOMPLETE_CACHE_MS));
     },

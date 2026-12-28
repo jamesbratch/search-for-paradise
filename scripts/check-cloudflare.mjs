@@ -346,7 +346,8 @@ check("a trip in words: understood, then ideas from our list, each asked for onc
   // The flight data comes from the other object, asked for once.
   assert.ok(ideas.some((i) => i.from.flight && i.from.how.includes("(CEB)")), JSON.stringify(ideas.map((i) => i.from)));
   assert.equal(sent.prices, prices + 2);
-  assert.equal(sent.ai, before + 2);
+  // The words were read from our own lists: only the reasons needed the AI.
+  assert.equal(sent.ai, before + 1);
   assert.ok(logs.some((line) => line.includes("Workers AI reply") && line.includes("neuronsToday")));
   assert.ok(!logs.some((line) => line.includes("Siargao Island, can you")));
 });
@@ -361,11 +362,15 @@ check("the AI's free allocation used up: a calm answer, and it isn't asked again
     for (const body of [IDEAS, { ...IDEAS, pace: "packed" }]) {
       answers.push(await fetch(new URL("/api/suggest", url), { method: "POST", headers, body: JSON.stringify(body) }));
     }
-    answers.push(await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ text: "quiet beaches near Krabi" }) }));
+    answers.push(await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ text: "somewhere with palm trees" }) }));
     const kinds = await Promise.all(answers.map(async (r) => (await r.json()).error));
     // In the first ten minutes of a UTC day it may be about the day before.
     if (Date.now() % 86_400_000 < 600_000) return;
     assert.deepEqual(kinds, ["resting", "resting", "resting"]);
+    // Where our own data has an answer, it is given.
+    const near = await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ anchorIds: ["area-ubud"], countryCode: null, days: null, month: null, interests: [["nightlife"]] }) });
+    const { generatedBy, ideas } = await near.json();
+    assert.deepEqual([near.status, generatedBy, ideas[0].place.id, ideas[0].reason], [200, null, "area-canggu", null]);
     assert.equal(sent.ai, before + 1);
   } finally {
     allocationUsed = false;

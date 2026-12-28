@@ -15,7 +15,7 @@ export const MIN_IDEAS = 3;
 export const MAX_IDEAS = 6;
 
 /** Words of someone describing a trip, in no place's name (tested over the whole list). */
-const TRIP_WORDS = new Set(
+export const TRIP_WORDS = new Set(
   ("i im id ive ill we us our want would like love need trip holiday vacation honeymoon weekend day days night nights " +
     "week weeks month months suggest suggestions recommend ideas where what which how somewhere anywhere places near nearby " +
     "around with without for from after then visit travel travelling traveling going go looking best cheap quiet budget family kids").split(" "),
