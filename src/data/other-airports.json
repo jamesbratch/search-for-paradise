@@ -301,6 +301,7 @@
  "area-lovina": [{"iata":"BWX","name":"Banyuwangi Airport","distanceKm":78}],
  "area-moalboal": [{"iata":"TAG","name":"Bohol-Panglao International Airport","distanceKm":60},{"iata":"DGT","name":"Sibulan Airport","distanceKm":69}],
  "area-oslob": [{"iata":"TAG","name":"Bohol-Panglao International Airport","distanceKm":38}],
+ "area-pacifico": [{"iata":"SUG","name":"Surigao Airport","distanceKm":71}],
  "area-panglao": [{"iata":"DGT","name":"Sibulan Airport","distanceKm":58}],
  "area-perhentian-besar": [{"iata":"TGG","name":"Sultan Mahmud Airport","distanceKm":70}],
  "area-perhentian-kecil": [{"iata":"TGG","name":"Sultan Mahmud Airport","distanceKm":73}],

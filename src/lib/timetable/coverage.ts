@@ -101,8 +101,20 @@ export const RECHECK: ReadonlySet<string> = new Set([
   "agoda-8691", // Jakarta
 ]);
 
-/** Added to the traveller places by hand on 26 Dec 2026: first in line for 12Go names and roads. */
+/** The latest added to the traveller places by hand, on 28 Dec 2026: before even the others below. */
+export const LATEST_PLACES: readonly string[] = [
+  "area-selong-belanak",
+  "area-gerupuk",
+  "area-ekas",
+  "area-sembalun",
+  "area-senaru",
+  "area-pacifico",
+];
+
+/** Added to the traveller places by hand: first in line for 12Go names and roads, the latest first. */
 export const NEW_PLACES: readonly string[] = [
+  ...LATEST_PLACES,
+  // 26 Dec 2026
   "agoda-102326", // Siquijor Island
   "agoda-18874", // Puerto Galera
   "agoda-175256", // La Union
@@ -123,11 +135,12 @@ export const NEW_PLACES: readonly string[] = [
 /**
  * Asked for by hand, to be looked up before any other place. `since`: a lookup from before
  * then doesn't make it wait. `askFrom`: a place 12Go links it from that isn't among its
- * neighbours, asked first. The own-name rule is the same.
+ * neighbours, asked first. `first`: before the others here. The own-name rule is the same.
  */
-export type Priority = { since: number; askFrom?: string };
+export type Priority = { since: number; askFrom?: string; first?: true };
 export const PRIORITY: ReadonlyMap<string, Priority> = new Map([
   ...NEW_PLACES.map((id): [string, Priority] => [id, { since: Date.parse("2026-12-26T21:00:00Z") }]),
+  ...LATEST_PLACES.map((id): [string, Priority] => [id, { since: Date.parse("2026-12-28T12:00:00Z"), first: true }]),
   ["agoda-688616", { since: Date.parse("2026-12-26T21:00:00Z"), askFrom: "agoda-179122" }], // Sagada, from Quezon City
   ["agoda-18868", { since: Date.parse("2026-12-26T09:00:00Z") }], // Bataan
 ]);

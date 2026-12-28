@@ -3404,10 +3404,20 @@
   "name": "Francisco B. Reyes (Busuanga) Airport",
   "distanceKm": 17
  },
+ "area-ekas": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 23
+ },
  "area-el-nido": {
   "iata": "ENI",
   "name": "El Nido Airport",
   "distanceKm": 3
+ },
+ "area-gerupuk": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 18
  },
  "area-gili-air": {
   "iata": "LOP",
@@ -3499,6 +3509,11 @@
   "name": "Sibulan Airport",
   "distanceKm": 25
  },
+ "area-pacifico": {
+  "iata": "IAO",
+  "name": "Siargao Airport",
+  "distanceKm": 14
+ },
  "area-pagudpud": {
   "iata": "LAO",
   "name": "Laoag International Airport",
@@ -3539,10 +3554,25 @@
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
   "distanceKm": 12
  },
+ "area-selong-belanak": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 17
+ },
+ "area-sembalun": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 52
+ },
  "area-seminyak": {
   "iata": "DPS",
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
   "distanceKm": 7
+ },
+ "area-senaru": {
+  "iata": "LOP",
+  "name": "Lombok International Airport",
+  "distanceKm": 53
  },
  "area-senggigi": {
   "iata": "LOP",

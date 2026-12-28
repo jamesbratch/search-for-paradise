@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLeg, isRoadLeg } from "../legs";
-import { coveragePlaces, NEW_PLACES } from "../timetable/coverage";
+import { coveragePlaces, LATEST_PLACES, NEW_PLACES } from "../timetable/coverage";
 import { transportFor } from "../transport";
 import { roadLegs } from "./legs";
 
@@ -24,6 +24,7 @@ describe("the legs looked up in the background", () => {
       ["area-gili-trawangan", "area-gili-air"],
       ["agoda-711920", "agoda-18910"], // Koh Rong to Kep
       ["area-cebu-city", "agoda-18041"], // Cebu City to Siargao
+      ["area-pacifico", "agoda-702026"], // Pacifico to Surigao
       ["agoda-9395", "agoda-7401"], // Bangkok to Chiang Mai: a road, but flown
     ]) expect(ids, `${from} ${to}`).not.toContain(id(from, to));
   });
@@ -38,6 +39,10 @@ describe("the legs looked up in the background", () => {
     const lead = between.indexOf(false);
     expect(lead).toBeGreaterThan(15);
     expect(between.slice(lead)).not.toContain(true);
+    // And before those, the latest: Lombok's, and Pacifico to the rest of Siargao.
+    const isLatest = legs.map(({ from, to }) => LATEST_PLACES.includes(from.id) || LATEST_PLACES.includes(to.id)).slice(0, between.length);
+    expect(isLatest.indexOf(false)).toBe(isLatest.filter(Boolean).length);
+    expect(ids.slice(0, isLatest.indexOf(false))).toEqual(expect.arrayContaining([id("area-kuta-lombok", "area-gerupuk"), id("agoda-18041", "area-pacifico")]));
     expect(counts.filter((n) => n === 2).length).toBeGreaterThan(150);
   });
 });

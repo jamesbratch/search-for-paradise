@@ -94,7 +94,7 @@ describe("near your places", () => {
     expect(found).not.toContain("agoda-16842"); // all of Lombok
     expect(found).not.toContain("area-kuta-lombok");
     expect(found).not.toContain("area-gili-trawangan");
-    expect(found.slice(0, 3)).toEqual(["area-gili-meno", "area-gili-air", "area-senggigi"]);
+    expect(found.slice(0, 3)).toEqual(["area-gili-meno", "area-gili-air", "area-gerupuk"]);
     expect(found.every((id) => TRAVELLER_PLACE_IDS.has(id))).toBe(true);
     expect(ids(nearbyPlaces(placeEntries, real("area-ubud")))).not.toContain("agoda-717279"); // Badung
   });

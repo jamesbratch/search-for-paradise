@@ -38,6 +38,7 @@ const BOAT_ONLY: Record<string, string> = {
   "area-camotes-islands": "camotes",
   "agoda-102326": "siquijor",
   "agoda-18041": "siargao",
+  "area-pacifico": "siargao",
   // Malaysia
   "area-perhentian-besar": "perhentian-besar",
   "area-perhentian-kecil": "perhentian-kecil",
@@ -72,7 +73,7 @@ export const crossesWater = (a: Pick<Place, "id">, b: Pick<Place, "id">) =>
   needsBoat(a, b) && (isCutOff(a) || isCutOff(b));
 
 /** With an airport of their own: a trip there may be all by air. */
-const OWN_AIRPORT = new Set(["agoda-17198", "agoda-18041", "agoda-16928", "agoda-17188", "agoda-105652"]);
+const OWN_AIRPORT = new Set(["agoda-17198", "agoda-18041", "area-pacifico", "agoda-16928", "agoda-17188", "agoda-105652"]);
 
 /**
  * Said under a timetable that lists no boat, though the trip needs one. No time or price:

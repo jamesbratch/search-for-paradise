@@ -211,7 +211,8 @@ describe("ideas", () => {
   });
 
   it("keeps the order of our distances and refuses ids that aren't candidates", () => {
-    const [a, b, c, d] = candidates.map((x) => x.place.id);
+    const [a, b, c] = candidates.map((x) => x.place.id);
+    const d = candidates.find((x) => x.from!.flight)!.place.id;
     const { ideas, rejected } = readIdeas(
       { ideas: [d, "phuket", c, "made-up", a, b, a].map((placeId) => ({ placeId, reason: "Calm lagoons." })) },
       candidates,
@@ -254,8 +255,10 @@ describe("ideas", () => {
 
     it("puts places on the same island first, then those nearby", () => {
       const lombok = near("area-kuta-lombok");
-      expect(lombok.filter((c) => c.sameIsland).map((c) => c.place.name)).toEqual(["Senggigi"]);
-      expect(lombok[0].place.name).toBe("Senggigi");
+      const LOMBOK = ["Gerupuk", "Selong Belanak", "Ekas", "Senggigi", "Sembalun", "Senaru"];
+      expect(lombok.slice(0, 6).map((c) => c.place.name).toSorted()).toEqual(LOMBOK.toSorted());
+      expect(lombok.map((c) => Boolean(c.sameIsland)).lastIndexOf(true)).toBe(5);
+      expect(candidates.filter((c) => c.sameIsland).map((c) => c.place.name)).toEqual(["Pacifico"]);
       // Nusa Lembongan is nearer to Uluwatu than Lovina is, but not on Bali.
       const bali = near("area-uluwatu").map((c) => Boolean(c.sameIsland));
       expect(bali.filter(Boolean).length).toBeGreaterThan(8);
@@ -265,17 +268,17 @@ describe("ideas", () => {
     it("says so to the AI, and only where there are some", () => {
       const { instructions, prompt } = buildIdeasPrompt(NEAR_SIARGAO, near("area-kuta-lombok"));
       expect(instructions).toContain("sameIsland");
-      expect(JSON.parse(prompt).candidates[0]).toMatchObject({ name: "Senggigi", sameIsland: true });
-      expect(buildIdeasPrompt(NEAR_SIARGAO, candidates).instructions).not.toContain("sameIsland");
+      expect(JSON.parse(prompt).candidates[0]).toMatchObject({ name: "Gerupuk", sameIsland: true });
+      expect(buildIdeasPrompt(NEAR_SIARGAO, near("agoda-15903")).instructions).not.toContain("sameIsland");
     });
 
     it("adds one from the same island when the AI chose none, but not against the interests", () => {
       const lombok = near("area-kuta-lombok");
       const others = lombok.filter((c) => !c.sameIsland).slice(0, 6).map((c) => ({ placeId: c.place.id, reason: "Beaches", matches: ["Surf"] }));
       const first = (interests: "surf"[]) => readIdeas({ ideas: others }, lombok, interests).ideas;
-      expect(first([])[0].place.name).toBe("Senggigi");
+      expect(first([])[0].place.name).toBe("Gerupuk");
       expect(first([])).toHaveLength(6);
-      expect(first(["surf"]).map((i) => i.place.name)).not.toContain("Senggigi");
+      expect(first(["surf"]).map((i) => i.place.name)).not.toContain("Gerupuk");
     });
 
     it("means nothing on the mainland", () => {

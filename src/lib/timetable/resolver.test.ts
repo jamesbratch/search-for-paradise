@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "../store";
 import type { Place } from "../types";
 import { createBlockGate } from "./block-gate";
-import { type CoveragePlace, coveragePlaces, type Lookup, MAJOR_HUBS, neighboursOf, NEW_PLACES, PRIORITY, type Priority, RECHECK, sameNamePlaces } from "./coverage";
+import { type CoveragePlace, coveragePlaces, LATEST_PLACES, type Lookup, MAJOR_HUBS, neighboursOf, NEW_PLACES, PRIORITY, type Priority, RECHECK, sameNamePlaces } from "./coverage";
 import { timetablePage } from "./fixtures/page";
 import { createNameStore, fileNames, type NameEntry } from "./name-store";
 import { toSlug } from "./names.mjs";
@@ -179,6 +179,16 @@ describe("resolver", () => {
       expect(asked).toHaveLength(first * 2);
       await resolver.runOnce();
       expect(asked).toHaveLength(first * 2);
+    });
+
+    it("start with the latest, however few hotels they have", async () => {
+      const latest = spot("latest", "Latesttown", 1, { hotels: 1 });
+      const older = spot("wanted", "Wantedtown", 1, { hotels: 900 });
+      const priority = new Map<string, Priority>([["wanted", { since: START }], ["latest", { since: START, first: true }]]);
+      const { resolver, asked } = setUp([BANGKOK, older, latest], [HUB], () => "route", [], undefined, priority);
+      await resolver.runOnce();
+      expect(asked[0]).toContain(">Latesttown");
+      expect([...PRIORITY].filter(([, p]) => p.first).map(([id]) => id)).toEqual(LATEST_PLACES);
     });
 
     it("are the places added by hand, Sagada from Quezon City, and Bataan", () => {

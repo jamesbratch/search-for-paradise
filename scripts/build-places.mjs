@@ -68,6 +68,11 @@ export const AREAS = [
   // Lombok, and the three Gili islands one by one
   { name: "Kuta (Lombok)", countryCode: "ID", terms: ["kuta"], parent: "Lombok", centre: [-8.895, 116.283] },
   { name: "Senggigi", countryCode: "ID", terms: ["senggigi"], parent: "Lombok", centre: [-8.491, 116.042] },
+  { name: "Selong Belanak", countryCode: "ID", terms: ["selong belanak"], parent: "Lombok", centre: [-8.8718, 116.1681] },
+  { name: "Gerupuk", countryCode: "ID", terms: ["gerupuk"], parent: "Lombok", centre: [-8.9109, 116.3443] },
+  { name: "Ekas", countryCode: "ID", terms: ["ekas"], parent: "Lombok", centre: [-8.8737, 116.4558] },
+  { name: "Sembalun", countryCode: "ID", terms: ["sembalun"], parent: "Lombok", centre: [-8.3655, 116.5349] },
+  { name: "Senaru", countryCode: "ID", terms: ["senaru"], parent: "Lombok", centre: [-8.3029, 116.4007] },
   { name: "Gili Trawangan", countryCode: "ID", terms: ["gili trawangan", "trawangan"], parent: "Lombok", centre: [-8.351, 116.038] },
   { name: "Gili Meno", countryCode: "ID", terms: ["gili meno"], parent: "Lombok", centre: [-8.35, 116.057] },
   { name: "Gili Air", countryCode: "ID", terms: ["gili air"], parent: "Lombok", centre: [-8.358, 116.082] },
@@ -133,6 +138,8 @@ export const AREAS = [
     parent: "Cebu",
     centre: [10.65, 124.35],
   },
+  // Siargao: the island's own pin is at General Luna, in the south
+  { name: "Pacifico", countryCode: "PH", terms: ["pacifico"], parent: "Siargao Island", centre: [9.9467, 126.1013] },
   // Bohol
   { name: "Panglao", countryCode: "PH", terms: ["panglao"], parent: "Bohol", centre: [9.58, 123.75] },
   { name: "Tagbilaran", countryCode: "PH", terms: ["tagbilaran"], parent: "Bohol", centre: [9.65, 123.853] },
@@ -154,13 +161,14 @@ export const AREAS = [
 /**
  * Places whose hotels are so spread out that their median is in empty country: the pin is
  * the median of the hotels within `PIN_KM` of the village where most of them are. `near`
- * is that village, from the hotels themselves (Dec 2026).
+ * is that village, from the hotels themselves (Dec 2026). By Agoda city id, or an area's name.
  */
 export const PIN_KM = 2;
 export const VILLAGE_PINS = new Map([
   [19476, [16.9127, 121.0602]], // Banaue: the town, not halfway to Batad
   [716194, [-7.9217, 112.9657]], // Bromo: Cemoro Lawang, the village on the rim
   [512968, [2.6751, 98.8545]], // Samosir: Tuktuk
+  ["Ekas", [-8.8751, 116.4547]], // the village, not halfway to the surf resorts 3 km south
 ]);
 
 /** "Kuta (Lombok)" → "area-kuta-lombok". */
@@ -229,8 +237,8 @@ async function readHotels(csvPath) {
   return hotels;
 }
 
-export function pinOf(cityId, hotels) {
-  const [lat, lng] = VILLAGE_PINS.get(cityId) ?? [];
+export function pinOf(cityOrArea, hotels) {
+  const [lat, lng] = VILLAGE_PINS.get(cityOrArea) ?? [];
   const village = lat === undefined ? [] : hotels.filter((h) => distanceKm({ lat, lng }, h) <= PIN_KM);
   return medianPosition(village.length ? village : hotels);
 }
@@ -369,7 +377,7 @@ function buildAreas(hotels, today, { areas: config = AREAS, minMatches = MIN_ARE
       });
       continue;
     }
-    const position = medianPosition(matches);
+    const position = pinOf(name, matches);
     const kmFromCentre =
       Math.round(distanceKm(position, { lat: centre[0], lng: centre[1] }) * 10) / 10;
     const exactSpreadKm = percentile(

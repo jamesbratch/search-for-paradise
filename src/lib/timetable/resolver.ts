@@ -126,6 +126,7 @@ export function createResolver({
       .sort(
         (a, b) =>
           a.tier - b.tier ||
+          Number(priority.get(b.place.id)?.first ?? false) - Number(priority.get(a.place.id)?.first ?? false) ||
           a.checked.localeCompare(b.checked) ||
           Number(b.traveller) - Number(a.traveller) ||
           b.hotels - a.hotels,

@@ -60,6 +60,11 @@ export const REGIONS: Region[] = [
       "area-gili-trawangan",
       "area-gili-air",
       "area-gili-meno",
+      "area-selong-belanak",
+      "area-gerupuk",
+      "area-ekas",
+      "area-sembalun",
+      "area-senaru",
     ],
   },
   {

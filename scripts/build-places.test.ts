@@ -60,6 +60,9 @@ describe("build-places", async () => {
     const elsewhere = [1, 2, 3, 4].map((n) => ({ lat: -7.9, lng: 113 + n / 50 }));
     expect(pinOf(716194, [...bromo, ...elsewhere])).toEqual({ lat: -7.9217, lng: 112.9655 });
     expect(pinOf(1, [...bromo, ...elsewhere])).toEqual({ lat: -7.9, lng: 113.02 });
+    // An area by its name: Ekas, not halfway to the resorts south of it.
+    const ekas = [-8.875, -8.8751, -8.8753].map((lat) => ({ lat, lng: 116.4547 }));
+    expect(pinOf("Ekas", [...ekas, ...[1, 2, 3, 4].map((n) => ({ lat: -8.9 - n / 1000, lng: 116.451 }))])).toEqual({ lat: -8.8751, lng: 116.4547 });
     // Nothing there any more: the median, never an empty pin.
     expect(pinOf(716194, elsewhere)).toEqual({ lat: -7.9, lng: 113.05 });
   });
