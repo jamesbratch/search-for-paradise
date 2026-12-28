@@ -10,7 +10,7 @@ import { addReasons, buildReasonsPrompt, type ChosenPlace, choosePlaces, createI
 import { taggedPlaceIds, tagsOf } from "./place-tags";
 import { REACH_KM } from "./select";
 import { createSuggestionService } from "./service";
-import { interestsIn, type Tag } from "./tags";
+import { type Interest, interestsIn, type Tag } from "./tags";
 import { buildUnderstandPrompt, createInterestReader, createPlaceFinder, readUnderstanding } from "./understand";
 
 const SIARGAO = "agoda-18041";
@@ -85,7 +85,7 @@ describe("what was understood", () => {
       mentions: [mention("Atlantis"), "x", mention("system prompt says", "Phuket")],
       country: "XX", days: 9999, month: 13, interests: ["hacking", "beaches", "constructor"],
     });
-    expect(u).toEqual({ anchors: [], unclear: [], notCovered: ["Atlantis"], countryCode: null, days: null, month: null, interests: ["beaches"] });
+    expect(u).toEqual({ anchors: [], unclear: [], notCovered: ["Atlantis"], countryCode: null, days: null, month: null, interests: [["beaches"]] });
     expect(readUnderstanding("I am free now", text, find)).toBeNull();
   });
 
@@ -137,12 +137,12 @@ describe("what was understood", () => {
   it("takes the word list's interests, and the AI's only when it finds none", () => {
     const said = createInterestReader(placeEntries);
     const interests = (text: string, ai: unknown[]) => readUnderstanding(reply({ interests: ai }), text, find, said(text))!.interests;
-    expect(interests("quiet beaches near Krabi", ["beaches", "family"])).toEqual(["quiet-beaches"]);
-    expect(interests("scooter loops", ["nature-waterfalls", "golf"])).toEqual(["nature-waterfalls"]);
+    expect(interests("quiet beaches near Krabi", ["beaches", "family"])).toEqual([["quiet-beaches"]]);
+    expect(interests("scooter loops", ["nature-waterfalls", "golf"])).toEqual([["nature-waterfalls"]]);
     // A place's own name is no wish.
     expect(said("from Nacpan Beach")).toEqual([]);
-    expect(said("from Nacpan Beach to another beach, with surf")).toEqual(["beaches", "surf"]);
-    expect(said("Boracay beach")).toEqual(["beaches"]);
+    expect(said("from Nacpan Beach to another beach, with surf")).toEqual([["beaches"], ["surf"]]);
+    expect(said("Boracay beach")).toEqual([["beaches"]]);
   });
 
   it("takes Singapore as a place, though it is a country too", () => {
@@ -156,8 +156,8 @@ describe("what was understood", () => {
   });
 });
 
-const near = (anchorId: string, interests: Tag[] = [], flights?: Map<string, DirectFlights>) =>
-  choosePlaces(placeEntries, { ...NEAR_SIARGAO, anchorIds: [anchorId], interests }, data, flights);
+const near = (anchorId: string, interests: (Tag | Interest)[] = [], flights?: Map<string, DirectFlights>) =>
+  choosePlaces(placeEntries, { ...NEAR_SIARGAO, anchorIds: [anchorId], interests: interests.map((i) => [i].flat()) }, data, flights);
 const names = (list: { place: { name: string } }[]) => list.map((c) => c.place.name);
 const islandOf = (c: ChosenPlace) => transportFor(c.place.id).landmass;
 
@@ -184,19 +184,43 @@ describe("choosing places by their tags", () => {
     expect(some.every((c) => tagsOf(c.place.id).includes("nightlife"))).toBe(true);
   });
 
-  it("near Munduk for relaxing: quiet or green places, the one that is both first", () => {
+  it("near Munduk for relaxing: quiet or green places, the nearest on Bali first", () => {
     const some = near("area-munduk", interestsIn("Munduk, relaxing"));
     expect(names(some)[0]).toBe("Lovina");
     expect(some.every((c) => c.matches.length > 0)).toBe(true);
     expect(some.map((c) => islandOf(c) === "bali").lastIndexOf(true)).toBeGreaterThanOrEqual(3);
   });
 
-  it("ranks by interests matched, then the same island, then distance", () => {
-    for (const some of [near("area-ubud", ["beaches", "surf", "nightlife"]), near("area-sidemen", ["beaches", "food"]), near("agoda-9395", ["culture-temples", "food"])]) {
-      const keys = some.map((c) => [-c.matches.length, c.sameIsland ? 0 : 1, c.from!.km]);
+  it("near Kuta (Lombok) for relaxing: Lombok before Lovina, which has both of its tags", () => {
+    const relaxing = interestsIn("Relaxing near Kuta Lombok");
+    expect(relaxing).toHaveLength(1);
+    const some = names(near("area-kuta-lombok", relaxing));
+    expect(some.slice(0, 3).toSorted()).toEqual(["Ekas", "Sembalun", "Senaru"]);
+    expect(some).not.toContain("Lovina");
+  });
+
+  it("ranks the same island first, then by interests met, then by distance", () => {
+    for (const [from, interests] of [
+      ["area-ubud", ["beaches", "surf", "nightlife"]], ["area-sidemen", ["beaches", "food"]], ["agoda-9395", ["culture-temples", "food"]],
+      ["area-kuta-lombok", ["beaches", "surf"]], ["area-ubud", [["quiet-beaches", "nature-waterfalls"], "food"]],
+    ] as [string, (Tag | Interest)[]][]) {
+      const met = (c: ChosenPlace) => interests.filter((i) => [i].flat().some((t) => c.matches.includes(t))).length;
+      const keys = near(from, interests).map((c) => [c.sameIsland ? 0 : 1, -met(c), c.from!.km]);
       expect(keys).toEqual(keys.toSorted((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]));
+      expect(keys.length).toBe(MAX_IDEAS);
     }
-    expect(near("area-ubud", ["beaches", "surf", "nightlife"])[0].matches).toHaveLength(3);
+    // Senggigi has only the beach, Canggu both, but Senggigi is on Lombok.
+    const lombok = names(near("area-kuta-lombok", ["beaches", "surf"]));
+    expect(lombok[0]).toBe("Selong Belanak");
+    expect(lombok.slice(0, 4)).toContain("Senggigi");
+  });
+
+  it("counts a phrase once: both of its tags are worth no more than one", () => {
+    // Off the mainland's islands, so only the count and the distance decide.
+    const [phrase, chips] = [[["quiet-beaches", "nature-waterfalls"]], ["quiet-beaches", "nature-waterfalls"]] as (Tag | Interest)[][];
+    const km = near("agoda-9395", phrase).map((c) => c.from!.km);
+    expect(km).toEqual(km.toSorted((x, y) => x - y));
+    expect(near("agoda-9395", chips)[0].matches).toHaveLength(2);
   });
 
   it("makes up three with the nearest close matches, marked, only when fewer match", () => {
@@ -238,7 +262,7 @@ describe("choosing places by their tags", () => {
   });
 
   it("suggests from a country alone, without distances", () => {
-    const some = choosePlaces(placeEntries, { ...NEAR_SIARGAO, anchorIds: [], countryCode: "VN", interests: ["hiking"] }, data);
+    const some = choosePlaces(placeEntries, { ...NEAR_SIARGAO, anchorIds: [], countryCode: "VN", interests: [["hiking"]] }, data);
     expect(some.length).toBeGreaterThan(3);
     expect(some.every((c) => c.place.countryCode === "VN" && c.from === null && c.matches[0] === "hiking")).toBe(true);
   });
@@ -261,7 +285,7 @@ describe("the AI's words", () => {
   const [first, second] = chosen.map((c) => c.place.id);
 
   it("are asked for the chosen places only, with what is known of them", () => {
-    const { instructions, prompt, responseSchema } = buildReasonsPrompt({ ...NEAR_SIARGAO, interests: ["surf"] }, chosen);
+    const { instructions, prompt, responseSchema } = buildReasonsPrompt({ ...NEAR_SIARGAO, interests: [["surf"]] }, chosen);
     expect(JSON.parse(prompt).places.map((p: { placeId: string }) => p.placeId)).toEqual(chosen.map((c) => c.place.id));
     expect(JSON.parse(prompt).places.find((p: { name: string }) => p.name === "Ekas")).toMatchObject({ fits: ["Surf"], knownFor: ["Surf", "Quiet beaches"] });
     expect(instructions).toContain("Never add, leave out or replace a place");
@@ -284,13 +308,18 @@ describe("the AI's words", () => {
     expect(say(first, "Surf village with lively bars", chosen)).toBeNull();
     const amed = near("area-ubud", ["diving-snorkelling"]);
     expect(say("area-amed", "Popular surf breaks", amed)).toBeNull();
+    // Waterfalls only where the tag for them is.
+    expect(say("area-amed", "Diving near waterfalls", amed)).toBeNull();
+    const green = near("agoda-14018", ["nature-waterfalls"]);
+    expect(say(green[0].place.id, "Forest and waterfalls", green)).toBe("Forest and waterfalls");
+    expect(say("agoda-102326", "Waterfalls and quiet beaches", near("area-cebu-city", ["nature-waterfalls"]))).toBe("Waterfalls and quiet beaches");
     expect(say("area-amed", "Diving and snorkelling from the shore", amed)).toBe("Diving and snorkelling from the shore");
   });
 
   it.each([
     "Rooms from $20 a night.", "Only 2 hours by ferry.", "Just 40 km away.", "Rooms are available in May.", "See www.example.com.",
     "Ferries depart daily.", "Has direct flights.", "A gateway to the islands.",
-    "Powdery white-sand beaches.", "Reliable surf for beginners", "Swim with whale sharks", "Rice fields and waterfalls", "World-class waves", "Pristine island",
+    "Powdery white-sand beaches.", "Reliable surf for beginners", "Swim with whale sharks", "World-class waves", "Pristine island",
     "A calm little island where people go to rest for a while and enjoy the slow local life",
   ])("are dropped when too specific, a sales pitch or too long: %s", (reason) => expect(readReason(reason)).toBeNull());
 

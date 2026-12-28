@@ -12,7 +12,7 @@ describe("trip ideas", () => {
   it("shows what was understood as parts to change, and what isn't covered", () => {
     const html = renderToStaticMarkup(
       <UnderstoodForm
-        value={{ ...NOTHING, anchors: [siargao], notCovered: ["Tokyo"], days: 10, interests: ["surf"] }}
+        value={{ ...NOTHING, anchors: [siargao], notCovered: ["Tokyo"], days: 10, interests: [["surf"]] }}
         onChange={() => {}}
       />,
     );
@@ -25,6 +25,11 @@ describe("trip ideas", () => {
     expect(html).not.toContain("Luxury");
     expect(html).toContain('selected="">10 days');
     expect(html).toContain("Not covered yet:</span> Tokyo");
+  });
+
+  it("shows a phrase's tags as a chip each", () => {
+    const html = renderToStaticMarkup(<UnderstoodForm value={{ ...NOTHING, interests: [["quiet-beaches", "nature-waterfalls"], ["nature-waterfalls"]] }} onChange={() => {}} />);
+    expect(html.match(/aria-label="Remove [^"]*"/g)).toEqual(['aria-label="Remove Quiet beaches"', 'aria-label="Remove Nature &amp; waterfalls"']);
   });
 
   it("labels only the AI's words as an AI suggestion", () => {

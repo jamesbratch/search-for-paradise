@@ -51,7 +51,7 @@ describe("POST /api/ideas", () => {
     expect(words.status).toBe(200);
     expect(words.json.understood.anchors.map((p: { id: string }) => p.id)).toEqual(["agoda-18041"]);
     askForJson.mockResolvedValue(REASONS);
-    const { status, json } = await post({ ...NEAR, interests: ["surf"] });
+    const { status, json } = await post({ ...NEAR, interests: [["surf"]] });
     expect(status).toBe(200);
     const ids = json.ideas.map((i: { place: { id: string } }) => i.place.id);
     expect(ids[0]).toBe("area-pacifico");
@@ -67,7 +67,7 @@ describe("POST /api/ideas", () => {
     ["words and choices together", { ...NEAR, text: TEXT }],
     ["a place we don't have", { ...NEAR, anchorIds: ["agoda-1"] }],
     ["nothing to search near", { ...NEAR, anchorIds: [] }],
-    ["an unknown interest", { ...NEAR, interests: ["golf"] }],
+    ["an unknown interest", { ...NEAR, interests: [["golf"]] }],
   ])("400 for %s, without asking the AI", async (_, body) => {
     expect((await post(body)).status).toBe(400);
     expect(askForJson).not.toHaveBeenCalled();

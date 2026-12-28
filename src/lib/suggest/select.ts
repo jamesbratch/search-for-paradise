@@ -6,7 +6,7 @@ import type { SearchEntry } from "../place-search";
 import type { Place } from "../types";
 import { type IdeasRequest, MAX_IDEAS, MIN_IDEAS } from "./describe";
 import { tagsOf } from "./place-tags";
-import { RELATED, type Tag } from "./tags";
+import { RELATED, type Tag, tagsAmong } from "./tags";
 
 /** Places further than this from every starting point only make up the numbers. */
 export const REACH_KM = 1000;
@@ -26,8 +26,8 @@ export type Selected = {
 };
 
 /**
- * Up to 6 tagged places, best first: those with the most of the interests, then on the
- * same island, then the nearest. They are in the starting points' own countries, or in
+ * Up to 6 tagged places with any of the interests, best first: those on the same island,
+ * then those that meet the most interests, then the nearest. They are in the starting points' own countries, or in
  * the one asked for. Fewer than 3 are made up to 3 with, in turn: the nearest close
  * matches; matches in the same countries, further away; then matches across a border.
  */
@@ -39,8 +39,8 @@ export function selectPlaces(
 ): Selected[] {
   const islands = new Set(anchors.map((a) => transportOf(a.id).landmass).filter((land) => land && land !== MAINLAND));
   const countries = new Set(countryCode ? [countryCode] : anchors.map((a) => a.countryCode));
-  const wanted = new Set(interests);
-  const related = new Set(interests.flatMap((i) => RELATED[i]));
+  const wanted = new Set(tagsAmong(interests));
+  const related = new Set([...wanted].flatMap((tag) => RELATED[tag]));
 
   const all = entries.flatMap(({ place, hotelCount }) => {
     const tags = tagsOf(place.id);
@@ -53,6 +53,8 @@ export function selectPlaces(
       km: nearest?.km ?? 0,
       sameIsland: islands.has(transportOf(place.id).landmass),
       matches: interests.length ? tags.filter((t) => wanted.has(t)) : [...tags],
+      // Each interest once, however many of its tags the place has. Without any, all count the same.
+      met: interests.filter((i) => i.some((t) => tags.includes(t))).length,
       similar: tags.filter((t) => related.has(t)),
       home: countries.has(place.countryCode),
       // A country asked for by name is wanted however far it is.
@@ -62,13 +64,11 @@ export function selectPlaces(
   type Found = (typeof all)[number];
   const byDistance = (a: Found, b: Found) => a.km - b.km || b.hotelCount - a.hotelCount;
   const byIsland = (a: Found, b: Found) => Number(b.sameIsland) - Number(a.sameIsland);
-  // Without interests every place counts the same.
-  const count = (c: Found) => (interests.length ? c.matches.length : 0);
   const suits = (c: Found) => c.matches.length > 0;
 
   const picked: (Found & { close?: true })[] = all
     .filter((c) => c.home && c.near && suits(c))
-    .sort((a, b) => count(b) - count(a) || byIsland(a, b) || byDistance(a, b))
+    .sort((a, b) => byIsland(a, b) || b.met - a.met || byDistance(a, b))
     .slice(0, MAX_IDEAS);
   const makeUp = (list: (Found & { close?: true })[]) => picked.push(...list.sort(byDistance).slice(0, Math.max(0, MIN_IDEAS - picked.length)));
   makeUp(all.filter((c) => c.home && c.near && !suits(c) && c.similar.length > 0).map((c) => ({ ...c, matches: c.similar, close: true })));

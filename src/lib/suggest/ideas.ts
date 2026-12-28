@@ -16,7 +16,7 @@ import type { SuggestError } from "./errors";
 import { tagsOf } from "./place-tags";
 import { type Selected, selectPlaces } from "./select";
 import { askAi, createSuggestionLimits } from "./service";
-import { phrasesIn, type Tag, TAGS } from "./tags";
+import { phrasesIn, type Tag, TAGS, tagsAmong } from "./tags";
 import { buildUnderstandPrompt, createInterestReader, createPlaceFinder, readUnderstanding } from "./understand";
 import { hasPriceOrDuration } from "./validate";
 
@@ -111,7 +111,7 @@ export function buildReasonsPrompt(request: IdeasRequest, chosen: ChosenPlace[])
       "- Never mention prices, costs, currencies, distances, travel times, how to get there, flights, airports, ferries, being a gateway or hub, schedules, opening times, availability, the weather, web addresses, or hotel or company names.",
     ].join("\n"),
     prompt: JSON.stringify({
-      interests: request.interests.map(toldAs),
+      interests: tagsAmong(request.interests).map(toldAs),
       places: chosen.map(({ place, matches }) => ({
         placeId: place.id,
         name: place.name,
@@ -143,7 +143,7 @@ const NOT_FOR_AI = /https?:|www\.|\.(?:com|net|org)\b|\d\s*(?:km|kilomet|miles?\
 
 /** Details nobody has checked, and sales talk. */
 const TOO_SPECIFIC =
-  /\d|\b(?:white|golden|pink|black|powdery?|turquoise|crystal|emerald|azure)\b|\b(?:whale|shark|turtle|dolphin|manta|monkey|tarsier|dragon|coral|wildlife|marine life|waterfall)s?\b|\b(?:reliable|consistent|gentle|mellow|(?:reef|point|beach) breaks?|beginners?|experienced|all levels)\b|\b(?:best|finest|famous|famed|legendary|iconic|pristine|perfect|stunning|breathtaking|unspoilt|untouched|world[\s-]class|renowned|must[\s-]see)\b/i;
+  /\d|\b(?:white|golden|pink|black|powdery?|turquoise|crystal|emerald|azure)\b|\b(?:whale|shark|turtle|dolphin|manta|monkey|tarsier|dragon|coral|wildlife|marine life)s?\b|\b(?:reliable|consistent|gentle|mellow|(?:reef|point|beach) breaks?|beginners?|experienced|all levels)\b|\b(?:best|finest|famous|famed|legendary|iconic|pristine|perfect|stunning|breathtaking|unspoilt|untouched|world[\s-]class|renowned|must[\s-]see)\b/i;
 
 /** The AI's few words, or null when they say more than they should. */
 export function readReason(text: string): string | null {
@@ -179,7 +179,7 @@ export function addReasons(raw: unknown, chosen: ChosenPlace[]): { ideas: Idea[]
 
 /** Same request, same key, whatever order things were picked in. */
 export const ideasKey = (r: IdeasRequest) =>
-  [r.anchorIds.toSorted().join("+"), r.countryCode ?? "", r.days ?? "", r.month ?? "", r.interests.toSorted().join("+")].join("|");
+  [r.anchorIds.toSorted().join("+"), r.countryCode ?? "", r.days ?? "", r.month ?? "", r.interests.map((i) => i.toSorted().join("/")).toSorted().join("+")].join("|");
 
 /** The words are kept only as a fingerprint, with what was understood. */
 async function fingerprint(text: string): Promise<string> {
@@ -231,7 +231,7 @@ export function createIdeasService({
   return {
     async understand(text: string, visitor: string, now = Date.now()): Promise<UnderstandResult> {
       if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
-      return once<UnderstandResult>(`words3:${await fingerprint(text)}`, now, async () => {
+      return once<UnderstandResult>(`words4:${await fingerprint(text)}`, now, async () => {
         const said = (interests ??= createInterestReader(entries))(text);
         const answer = await ask(buildUnderstandPrompt(text), now);
         if (!answer.ok) return answer;
@@ -244,7 +244,7 @@ export function createIdeasService({
     async ideas(request: IdeasRequest, visitor: string, now = Date.now()): Promise<IdeasResult> {
       if (!limits.perVisitor(visitor, now)) return { ok: false, error: "busy" };
       let complete = true;
-      return once<IdeasResult>(`near5:${ideasKey(request)}`, now, async () => {
+      return once<IdeasResult>(`near6:${ideasKey(request)}`, now, async () => {
         const direct = await directFlightsFor(request.anchorIds.map((id) => getPlace(id)!), data);
         complete = direct.complete;
         const chosen = choosePlaces(entries, request, data, direct.flights);

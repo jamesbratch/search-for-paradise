@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MIN_QUERY_LENGTH, normalizeWords } from "../place-search";
 import type { CountryCode, Place } from "../types";
 import { countryCodeSchema, MAX_TRIP_NIGHTS } from "./options";
-import { TAG_IDS, type Tag } from "./tags";
+import { type Interest, TAG_IDS, type Tag } from "./tags";
 
 // "Describe your trip in words": what the browser and the server both need.
 
@@ -42,7 +42,11 @@ export const ideasRequestSchema = z
     countryCode: countryCodeSchema.nullable(),
     days: z.number().int().min(1).max(MAX_TRIP_NIGHTS).nullable(),
     month: z.number().int().min(1).max(12).nullable(),
-    interests: z.array(z.enum(TAG_IDS)).max(TAG_IDS.length).refine((list) => new Set(list).size === list.length, "Duplicate interest"),
+    /** Each the tags that would meet it: see Interest. */
+    interests: z
+      .array(z.array(z.enum(TAG_IDS)).min(1).max(TAG_IDS.length))
+      .max(2 * TAG_IDS.length)
+      .refine((list) => new Set(list.map((i) => i.toSorted().join("+"))).size === list.length, "Duplicate interest"),
   })
   .refine((r) => r.anchorIds.length > 0 || r.countryCode !== null, "Nothing to search near");
 export type IdeasRequest = z.infer<typeof ideasRequestSchema>;
@@ -56,7 +60,7 @@ export type Understood = {
   countryCode: CountryCode | null;
   days: number | null;
   month: number | null;
-  interests: Tag[];
+  interests: Interest[];
 };
 
 export type Idea = {

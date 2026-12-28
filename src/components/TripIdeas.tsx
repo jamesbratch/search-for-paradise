@@ -6,7 +6,7 @@ import { COUNTRY_CHOICES, countryName } from "@/lib/suggest/countries";
 import { type Idea, type IdeasRequest, MAX_ANCHORS, MONTHS, type Understood } from "@/lib/suggest/describe";
 import { errorIn, RESTING, type SuggestError } from "@/lib/suggest/errors";
 import { MAX_TRIP_NIGHTS } from "@/lib/suggest/options";
-import { TAG_IDS, TAGS, type Tag } from "@/lib/suggest/tags";
+import { TAG_IDS, TAGS, type Tag, tagsAmong, withoutTag } from "@/lib/suggest/tags";
 import type { CountryCode, Place } from "@/lib/types";
 import { FindingIdeas } from "./FindingIdeas";
 
@@ -173,7 +173,8 @@ export function UnderstoodForm({ value, onChange }: { value: Understood; onChang
       anchors:
         place && !anchors.some((p) => p.id === place.id) && anchors.length < MAX_ANCHORS ? [...anchors, place] : anchors,
     });
-  const unused = TAG_IDS.filter((i) => !interests.includes(i));
+  const chips = tagsAmong(interests);
+  const unused = TAG_IDS.filter((tag) => !chips.includes(tag));
 
   return (
     <div role="group" aria-label="Here’s what I understood" className="mt-1">
@@ -205,14 +206,14 @@ export function UnderstoodForm({ value, onChange }: { value: Understood; onChang
           onChange={(n) => set({ month: n ? Number(n) : null })}
           options={[["", "Any month"], ...MONTHS.map((name, i): [string, string] => [String(i + 1), name])]}
         />
-        {interests.map((interest) => (
-          <RemovableChip key={interest} label={TAGS[interest]} onRemove={() => set({ interests: interests.filter((i) => i !== interest) })} />
+        {chips.map((tag) => (
+          <RemovableChip key={tag} label={TAGS[tag]} onRemove={() => set({ interests: withoutTag(interests, tag) })} />
         ))}
         {unused.length > 0 && (
           <SelectChip
             label="Add an interest"
             value=""
-            onChange={(interest) => interest && set({ interests: [...interests, interest as Tag] })}
+            onChange={(tag) => tag && set({ interests: [...interests, [tag as Tag]] })}
             options={[["", "+ Interest"], ...unused.map((i): [string, string] => [i, TAGS[i]])]}
           />
         )}

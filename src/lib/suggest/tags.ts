@@ -68,8 +68,20 @@ export function phrasesIn(text: string): Tag[][] {
   return found.filter((f) => !(family && f.words === "fun")).map((f) => f.tags);
 }
 
-/** The interests a text names, by the fixed list alone, in the order of TAGS. */
-export function interestsIn(text: string): Tag[] {
-  const found = new Set(phrasesIn(text).flat());
-  return TAG_IDS.filter((tag) => found.has(tag));
-}
+/**
+ * One thing the traveller asked for: a chip they added, or a phrase, which may stand for
+ * several tags. "Relaxing" is one interest, met by quiet beaches or by nature.
+ */
+export type Interest = Tag[];
+
+const uniqueInterests = (interests: Interest[]) => [...new Map(interests.map((i) => [i.join("+"), i])).values()];
+
+/** The interests a text names, by the fixed list alone. */
+export const interestsIn = (text: string): Interest[] => uniqueInterests(phrasesIn(text));
+
+/** Every tag among them, each once, in the order of TAGS: the chips. */
+export const tagsAmong = (interests: Interest[]): Tag[] => TAG_IDS.filter((tag) => interests.some((i) => i.includes(tag)));
+
+/** Without a tag, when its chip is taken away: what is left of a phrase still counts. */
+export const withoutTag = (interests: Interest[], tag: Tag): Interest[] =>
+  uniqueInterests(interests.map((i) => i.filter((t) => t !== tag)).filter((i) => i.length > 0));

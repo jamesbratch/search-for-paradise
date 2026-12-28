@@ -9,7 +9,7 @@ import { countriesNamedIn, countryName, withoutCountry } from "./countries";
 import { farPlacesIn, isFarPlace } from "./far-places";
 import { MAX_ANCHORS, type Understood } from "./describe";
 import { countryCodeSchema } from "./options";
-import { interestsIn, plainWords, TAG_IDS, TAGS, type Tag } from "./tags";
+import { type Interest, interestsIn, plainWords, TAG_IDS, TAGS } from "./tags";
 
 const MAX_MENTIONS = 20;
 const NAME_LIMIT = 60;
@@ -92,7 +92,7 @@ export function createInterestReader(entries: SearchEntry[]) {
       .map((name) => plainWords(name.replace(/\(.*?\)/g, "")))
       .filter((name) => interestsIn(name).length > 0),
   );
-  return (text: string): Tag[] =>
+  return (text: string): Interest[] =>
     interestsIn([...names].reduce((rest, name) => ` ${rest} `.replaceAll(` ${name} `, " | "), plainWords(text)));
 }
 
@@ -149,7 +149,7 @@ const looseReply = z.object({
  * named is "not covered". `worded`: the interests found by the word list; only when it finds
  * none do the AI's count. Null when the reply isn't in the expected shape.
  */
-export function readUnderstanding(raw: unknown, text: string, find: (name: string) => Place[], worded: Tag[] = []): Understood | null {
+export function readUnderstanding(raw: unknown, text: string, find: (name: string) => Place[], worded: Interest[] = []): Understood | null {
   const reply = looseReply.safeParse(raw);
   if (!reply.success) return null;
   const said = compact(text);
@@ -209,6 +209,6 @@ export function readUnderstanding(raw: unknown, text: string, find: (name: strin
     countryCode: elsewhere ? named[0] : kept.length ? null : (named[0] ?? reply.data.country),
     days: reply.data.days,
     month: reply.data.month,
-    interests: worded.length ? worded : TAG_IDS.filter((tag) => reply.data.interests.includes(tag)),
+    interests: worded.length ? worded : TAG_IDS.filter((tag) => reply.data.interests.includes(tag)).map((tag) => [tag]),
   };
 }
