@@ -283,7 +283,15 @@ Steps 2 to 4 are "Phase A": local work on the `cloudflare` branch, with nothing 
 - **Agoda account manager:** Is HTTPS supported for `affiliateapi7643.agoda.com`? Is there an IP
   allow-list, given that our server's addresses will change?
 - **12Go affiliate team:** May we call the Timetable Service from Cloudflare Workers, caching each
-  route for 24 hours? Can you allow our Worker if your firewall blocks it?
+  route for a week? May we ask ahead of visitors, one route every 15 minutes, and look up your names
+  for places the same way? What request rate is allowed? Can you allow our Worker if your firewall
+  blocks it?
+
+  Why it matters (read 28 Dec 2026): the [Terms of Use](https://12go.asia/en/terms), 9.3, forbid
+  without "express written consent" to "Use bots, scrapers, or similar automated tools to access,
+  extract, or index any part of our Site or Services", and [robots.txt](https://12go.asia/robots.txt)
+  has `Disallow: /*/timetable/*`. Neither mentions the affiliate Timetable Service. The affiliate
+  agreement (in the affiliate dashboard) hasn't been checked.
 
 ## 11. Monthly cost
 

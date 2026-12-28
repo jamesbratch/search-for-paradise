@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getPlace } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
-import { withoutImpossibleDrives } from "@/lib/timetable/plausible";
 import { visitorOf } from "@/lib/visitor";
 
 /**
@@ -33,7 +32,7 @@ export async function GET(request: NextRequest) {
   return Response.json(
     {
       status,
-      timetable: outcome.status === "ok" ? withoutImpossibleDrives(outcome.timetable, from, to) : null,
+      timetable: outcome.status === "ok" ? outcome.timetable : null,
       slugs,
     },
     { headers: { "Cache-Control": status === "unavailable" ? "no-store" : "private, max-age=3600" } },

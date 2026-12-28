@@ -27,6 +27,7 @@ export const OPTIONAL_SETTINGS = [
   "GEMINI_API_KEY",
   "GEMINI_MODEL",
   "SUGGEST_DAILY_CAP",
+  "TWELVE_GO_PREFETCH",
   // Accounts (docs/accounts.md): off unless all but MAGIC_LINKS_TO_CONSOLE, which is local only, are there.
   "BETTER_AUTH_SECRET",
   "MAGIC_LINKS_TO_CONSOLE",
@@ -84,7 +85,7 @@ export default defineConfig(({ mode }) => ({
       // Once it goes: ["/*", "!/_next/static/*", "!/*/_next/static/*"].
       runWorkerFirst: true,
     },
-    // One place's 12Go name (src/lib/timetable/resolver.ts) and up to five road legs
+    // One place's 12Go name (src/lib/timetable/resolver.ts), one timetable (service.ts) and up to five road legs
     // (src/lib/roads/service.ts) at a time.
     triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
     exports: {

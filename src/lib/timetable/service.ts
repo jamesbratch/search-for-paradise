@@ -29,8 +29,10 @@ export const CACHE_MS = 24 * 60 * 60 * 1000;
 export const KEEP_MS = 7 * CACHE_MS;
 /** The cron run asks again once a result is this old, before it is dropped. */
 export const WARM_AFTER_MS = 5 * CACHE_MS;
-/** Legs in one cron run: at most 192 a day, about 100 once all are stored. */
-export const WARM_PER_RUN = 2;
+/** Legs in one cron run, so at most 96 a day: kept to one until 12Go says what it allows (docs/cloudflare-plan.md, section 10). */
+export const WARM_PER_RUN = 1;
+/** TWELVE_GO_PREFETCH: "off" stops the cron run asking for timetables. Visitors' own requests go on. */
+export const prefetchIsOn = (setting: string | undefined) => !/^(off|0|false|no)$/i.test(setting?.trim() ?? "");
 /** Until a cron run asks again about a leg that failed. */
 export const WARM_RETRY_MS = CACHE_MS;
 /** The most requests to 12Go for one leg while working out the names. */

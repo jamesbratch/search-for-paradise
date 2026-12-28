@@ -396,18 +396,18 @@ check("roads: 5 visitors at once share one lookup, and island legs have none", a
   assert.equal((await get("/api/road?from=area-gili-trawangan&to=area-gili-air")).status, 404);
   assert.equal(sent.roads, 1);
 });
-check("the cron run looks up one 12Go name, two timetables and five road legs, and the export has the name, behind the password", async () => {
+check("the cron run looks up one 12Go name, one timetable and five road legs, and the export has the name, behind the password", async () => {
   assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
   const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
   const before = await read("");
   const asked = sent["12go"];
   const roads = sent.roads;
   assert.equal((await (await mf.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
-  assert.equal(sent["12go"], asked + 3);
+  assert.equal(sent["12go"], asked + 2);
   // A visit finds the timetable stored.
   const [, from, to] = logs.map((line) => /\[timetable\] (\S+) → (\S+): ok/.exec(line)).findLast(Boolean);
   assert.equal((await (await get(`/api/timetable?from=${from}&to=${to}`)).json()).status, "ok");
-  assert.equal(sent["12go"], asked + 3);
+  assert.equal(sent["12go"], asked + 2);
   assert.equal(sent.roads, roads + 5);
   const stored = logs.flatMap((line) => /\[roads\] warm-up: (\S+)>(\S+) stored, 41 km, 65 min/.exec(line)?.slice(1) ?? []);
   assert.equal(stored.length, 10);
@@ -424,6 +424,18 @@ check("the cron run looks up one 12Go name, two timetables and five road legs, a
   assert.ok((await read("?view=lookups")).every((l) => l.outcome && l.date));
   assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
   assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
+});
+check("TWELVE_GO_PREFETCH=off: the cron run asks 12Go for no timetable, only the name", async () => {
+  const runtime = start({ bindings: { ...SECRETS, TWELVE_GO_PREFETCH: "off" }, resourcePersistencePath: undefined });
+  try {
+    await runtime.ready;
+    await makeTables(runtime);
+    const asked = sent["12go"];
+    assert.equal((await (await runtime.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
+    assert.equal(sent["12go"], asked + 1);
+  } finally {
+    await runtime.dispose();
+  }
 });
 check("accounts are off without their secrets", async () => {
   for (const url of ["/sign-in", "/sign-in/confirm?token=x", "/trips", "/shared/x", "/api/auth/callback/google"]) {

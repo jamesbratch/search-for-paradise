@@ -48,12 +48,6 @@ describe("GET /api/timetable", () => {
     );
   });
 
-  it("leaves out a van time no road allows, and keeps its price", async () => {
-    twelveGo.mockResolvedValue(new Response(timetablePage("ubud", "sanur").replaceAll("ferry", "van").replaceAll("Ferry", "Van").replace("1h &ndash; 2h", "15m &ndash; 25m")));
-    const { json } = await get("from=area-ubud&to=area-sanur");
-    expect(json.timetable.routes[0].rows).toMatchObject([{ type: "van", priceUsd: { min: 10, max: 20 }, durationMinutes: null }]);
-  });
-
   it("says the timetable is unavailable when the service fails, and the browser may not keep it", async () => {
     twelveGo.mockResolvedValue(new Response("oops", { status: 500 }));
     const { response, json } = await get("from=phuket&to=koh-phi-phi");

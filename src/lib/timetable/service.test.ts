@@ -5,6 +5,7 @@ import {
   createTimetableService,
   KEEP_MS,
   notFound,
+  prefetchIsOn,
   TIMETABLE_TIMEOUT_MS,
   timetableUrl,
   WARM_AFTER_MS,
@@ -281,7 +282,7 @@ describe("createTimetableService", () => {
     const legs = ["Alpha", "Beta", "Gamma"].map((name) => ({ from: place(name, name), to: SUNNY }));
     const route = (url: string) => /TH\/([^/]+)/.exec(url)![1];
 
-    it("asks for two timetables, then the next, and again only when one is about to go", async () => {
+    it("asks for one timetable a run, then the next, and again only when one is about to go", async () => {
       let now = 0;
       const asked: string[] = [];
       const fetchFn = (async (input: string | URL | Request) => {
@@ -290,7 +291,9 @@ describe("createTimetableService", () => {
       }) as typeof fetch;
       const { getTimetable, warm } = createTimetableService({ fetchFn, now: () => now, log: silent });
       await warm(legs);
-      expect(asked).toHaveLength(WARM_PER_RUN);
+      expect(WARM_PER_RUN).toBe(1);
+      expect(asked).toEqual(["Alpha"]);
+      await warm(legs);
       await warm(legs);
       await warm(legs);
       expect(asked).toEqual(["Alpha", "Beta", "Gamma"]);
@@ -298,7 +301,12 @@ describe("createTimetableService", () => {
       expect(asked).toHaveLength(3);
       now = WARM_AFTER_MS;
       await warm(legs);
-      expect(asked).toHaveLength(5);
+      expect(asked).toHaveLength(4);
+    });
+
+    it("is on unless its setting says off", () => {
+      for (const on of [undefined, "", "on", "1"]) expect(prefetchIsOn(on), on).toBe(true);
+      for (const off of ["off", " OFF ", "0", "false", "no"]) expect(prefetchIsOn(off), off).toBe(false);
     });
 
     it("stops at a failure and leaves that leg for a day, and asks nothing while 12Go blocks us", async () => {

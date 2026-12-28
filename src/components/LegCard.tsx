@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FlightPreview } from "@/lib/flights/preview";
 import { legTransport } from "@/lib/leg-transport";
 import { buildLeg, isFlightLeg, type PlaceTransport } from "@/lib/legs";
+import { withoutImpossibleDrives } from "@/lib/timetable/plausible";
 import type { Place } from "@/lib/types";
 import { loadFlights } from "./flight-info";
 import { type LegInfo, legKey, loadLeg, NO_LEG_INFO } from "./leg-info";
@@ -41,7 +42,9 @@ export function LegCard({
   const [expanded, setExpanded] = useState(false);
   const key = `${from.id}>${to.id}`;
   const info = loaded?.key === key ? loaded.info : NO_LEG_INFO;
-  const { timetable } = info;
+  // Checked here, as it is shown: our server and the browser both keep timetables, from
+  // before a change to the rule too.
+  const timetable = info.timetable && withoutImpossibleDrives(info.timetable, from, to);
   /** Set once the card is on screen and the request has started. */
   const [requested, setRequested] = useState<string | null>(null);
   const checking = loaded?.key !== key;

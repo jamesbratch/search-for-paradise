@@ -56,7 +56,9 @@ dashboard edit, even a new secret).
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | No "See live flights" button |
 | `ORS_API_KEY` | No road distances or drive times |
 
-Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200).
+Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200), and `TWELVE_GO_PREFETCH`:
+set it to `off` to stop the 15-minute job asking 12Go for timetables ahead of visitors. Add it as a
+**Secret** like the others, so that deploys keep it; it takes effect at once. Delete it to start again.
 
 AI ideas need no key: they use Workers AI through the `AI` binding in `cloudflare.config.ts`.
 `GEMINI_API_KEY` is still set on the Worker but nothing reads it, unless `AI_PROVIDER` is set to
@@ -91,7 +93,7 @@ browser, with the usual password:
 
 Each lookup is also one line in the Worker's **Logs**: search for `12go-resolver`.
 
-The same run asks 12Go for up to two timetables between traveller places under 250 km apart, so
+The same run asks 12Go for one timetable at most between traveller places under 250 km apart, so
 that visitors find them stored: 12Go takes 20 to 25 seconds to answer for a route nobody has asked
 about lately. Timetables are kept for a week; one over a day old is shown at once and replaced in
 the background.
