@@ -15,6 +15,8 @@ const BODY = {
   interests: ["beaches", "diving"],
   pace: "balanced",
 };
+/** "Show different ideas": the routes on screen stay, so it gets no route of our own. */
+const AGAIN = { ...BODY, refresh: 1, avoid: [["koh-lanta", "koh-lipe"]] };
 const GOOD = {
   options: [{
     title: "Andaman",
@@ -95,9 +97,9 @@ describe("POST /api/suggest", () => {
     expect(stops.every((s) => s.place.countryCode === "TH")).toBe(true);
   });
 
-  it("says busy, with Retry-After, on the AI's 429 where our list has no route", async () => {
+  it("says busy, with Retry-After, on the AI's 429 to Show different ideas", async () => {
     askForJson.mockRejectedValue(new AiError("busy", "429"));
-    const { status, json, response } = await post({ ...BODY, countryCode: "MM" });
+    const { status, json, response } = await post(AGAIN);
     expect([status, json.error, response.headers.get("Retry-After")]).toEqual([429, "busy", "60"]);
   });
 
@@ -117,19 +119,19 @@ describe("POST /api/suggest", () => {
     expect((await post({ ...BODY, pace: "packed" }, "2.2.2.2")).json).toMatchObject({ generatedBy: null, because: "busy" });
   });
 
-  it("reports a friendly error when no option survives and our list has none", async () => {
+  it("reports a friendly error when no option survives, for Show different ideas", async () => {
     askForJson.mockResolvedValue({ options: [] });
-    expect(await post({ ...BODY, countryCode: "MM" })).toMatchObject({ status: 502, json: { error: "no-options" } });
+    expect(await post(AGAIN)).toMatchObject({ status: 502, json: { error: "no-options" } });
   });
 
-  it("reports other failures where our list has no route", async () => {
+  it("reports other failures of Show different ideas", async () => {
     askForJson.mockRejectedValue(new AiError("failed", "500"));
-    expect(await post({ ...BODY, countryCode: "MM" })).toMatchObject({ status: 503, json: { error: "failed" } });
+    expect(await post(AGAIN)).toMatchObject({ status: 503, json: { error: "failed" } });
   });
 
   it("tells a lasting failure (a rejected key) from one worth trying again", async () => {
     askForJson.mockRejectedValue(new AiError("rejected", "403"));
-    expect(await post({ ...BODY, countryCode: "MM" })).toMatchObject({ status: 501, json: { error: "unavailable" } });
+    expect(await post(AGAIN)).toMatchObject({ status: 501, json: { error: "unavailable" } });
   });
 
   it("allows at most 3 refreshes, each with the routes to avoid", async () => {

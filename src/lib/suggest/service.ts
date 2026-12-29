@@ -1,6 +1,7 @@
 // SERVER ONLY.
 
 import { AiError, type AiProvider, type AiRequest } from "../ai";
+import { HELD_BACK_CHECKED, heldBackIn, isHeldBack } from "../held-back";
 import { getPlace, type RegionPicker, regionPicker } from "../place-index";
 import type { SearchEntry } from "../place-search";
 import { createStoredLimiter } from "../rate-limit";
@@ -35,7 +36,7 @@ export type SuggestedRoute = {
 };
 
 /** Regions the model might name anyway, though they are never candidates. */
-const PICKER_REGIONS = REGIONS.filter((r) => !r.addable).map((r) => ({
+const PICKER_REGIONS = REGIONS.filter((r) => !r.addable && !isHeldBack(r.id)).map((r) => ({
   id: r.id,
   name: getPlace(r.id)!.name,
   optionIds: r.optionIds,
@@ -166,6 +167,7 @@ export function createSuggestionService({
       candidates,
       nights,
       avoid,
+      heldBack: heldBackIn(request.countryCode),
       pickers: PICKER_REGIONS.filter((r) => getPlace(r.id)?.countryCode === request.countryCode),
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);
@@ -191,7 +193,9 @@ export function createSuggestionService({
     if (request.refresh) return generate(request, range.nights, clientKey, now);
 
     const key = cacheKey(request, range.nights);
-    const cached = store.get<SuggestResult>(`idea:${key}`, now);
+    // An answer from before the held-back list last changed may have a place that is on it now.
+    const kept = `idea:${HELD_BACK_CHECKED}:${key}`;
+    const cached = store.get<SuggestResult>(kept, now);
     if (cached) return cached;
     // The same request at the same time makes one AI call.
     const pending = inFlight.get(key);
@@ -202,7 +206,7 @@ export function createSuggestionService({
     try {
       const result = await work;
       // Only good answers are remembered; anything else may work next time.
-      if (result.ok ? result.generatedBy !== null : result.error === "too-few-places") store.set(`idea:${key}`, result, now + CACHE_MS);
+      if (result.ok ? result.generatedBy !== null : result.error === "too-few-places") store.set(kept, result, now + CACHE_MS);
       return result;
     } finally {
       inFlight.delete(key);

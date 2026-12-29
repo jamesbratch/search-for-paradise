@@ -70,6 +70,49 @@ describe("suggestion service", () => {
     ]);
   });
 
+  describe("places held back for travel advice", () => {
+    const PH: SuggestRequest = { ...REQUEST, countryCode: "PH" };
+    const stop = (placeId: string, placeName: string, nights = 7) => ({ placeId, placeName, nights });
+    const option = (title: string, stops: object[], text: object = {}) => ({ title, chips: [], summary: "Beaches.", seasonNote: null, stops, ...text });
+
+    it("are not sent to the AI", async () => {
+      await service()(PH, "ip");
+      const { prompt } = askForJson.mock.calls[0][0];
+      expect(prompt).toContain("Siargao");
+      expect(prompt).not.toMatch(/Davao|Cagayan De Oro|General Santos|Zamboanga|Butuan/);
+    });
+
+    it("are dropped from its reply, by id or by name, and so are unknown ones; the nights still add up", async () => {
+      askForJson.mockResolvedValue({
+        options: [option("Surf south", [stop("agoda-18041", "Siargao Island"), stop("agoda-9360", "Davao City"), stop("made-up", "General Santos City"), stop("made-up-2", "Atlantis"), stop("agoda-105961", "Camiguin")])],
+      });
+      const result = await service()(PH, "ip");
+      if (!result.ok || result.generatedBy === null) throw new Error("expected the AI's route");
+      expect(result.options[0].stops.map((s) => s.place.name)).toEqual(["Siargao Island", "Camiguin"]);
+      expect(result.options[0].stops.reduce((sum, s) => sum + s.nights, 0)).toBe(21);
+    });
+
+    it("are not named in its text either", async () => {
+      askForJson.mockResolvedValue({
+        options: [option("Siargao and Davao City", [stop("agoda-18041", "Siargao Island", 11), stop("agoda-105961", "Camiguin", 10)], { summary: "Surf, then the food of Davao City.", chips: ["Surf", "Cotabato City"] })],
+      });
+      const result = await service()(PH, "ip");
+      expect(result.ok && result.options[0]).toMatchObject({ title: "Route option 1", summary: "", chips: ["Surf"] });
+    });
+
+    it("give a route of our own when nothing else is left", async () => {
+      askForJson.mockResolvedValue({ options: [option("Mindanao", [stop("agoda-9360", "Davao City", 11), stop("agoda-18041", "Siargao Island", 10)])] });
+      const result = await service()(PH, "ip");
+      expect(result).toEqual(ours("no-options"));
+      expect(JSON.stringify(result)).not.toContain("Davao");
+    });
+
+    it("leave Myanmar with too few places, without asking the AI", async () => {
+      expect(await service()({ ...REQUEST, countryCode: "MM" }, "ip")).toEqual({ ok: false, error: "too-few-places" });
+      expect(askForJson).not.toHaveBeenCalled();
+    });
+  });
+
   it("shows a region the model named (Palawan) as its picker, not as a stop", async () => {
     askForJson.mockResolvedValue({
       options: [
@@ -190,11 +233,6 @@ describe("suggestion service", () => {
     it("is not given for Show different ideas, which leaves the routes on screen", async () => {
       askForJson.mockRejectedValue(new AiError("failed", "500"));
       expect(await service()({ ...REQUEST, refresh: 1, avoid: [["phuket", "koh-lanta"]] }, "ip")).toEqual({ ok: false, error: "failed" });
-    });
-
-    it("leaves the error where our own list has nothing to use (Myanmar, held back)", async () => {
-      askForJson.mockRejectedValue(new AiError("failed", "500"));
-      expect(await service()({ ...REQUEST, countryCode: "MM" }, "ip")).toEqual({ ok: false, error: "failed" });
     });
   });
 

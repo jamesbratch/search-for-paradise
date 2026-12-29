@@ -1,6 +1,7 @@
 // SERVER ONLY: built from the full place list.
 
 import { distanceKm } from "../geo";
+import { isHeldBack } from "../held-back";
 import type { SearchEntry } from "../place-search";
 import { isPickerOnly } from "../regions";
 import type { CountryCode, Place } from "../types";
@@ -28,12 +29,13 @@ const cityIdOf = (place: Place) =>
  * The places in a country that the AI may suggest: every full guide and area, then
  * Agoda places with at least 50 hotels, most hotels first, at most 80. Regions that
  * are never a stop (Palawan, Cebu…) are left out: their towns are candidates instead.
+ * So is every place held back for travel advice (held-back.ts).
  */
 export function buildCandidates(
   countryCode: CountryCode,
   entries: SearchEntry[],
 ): Candidate[] {
-  const inCountry = entries.filter((e) => e.place.countryCode === countryCode);
+  const inCountry = entries.filter((e) => e.place.countryCode === countryCode && !isHeldBack(e.place.id));
   const rank = (e: SearchEntry) =>
     e.place.kind === "curated" ? 0 : e.place.kind === "area" ? 1 : 2;
   const chosen = inCountry

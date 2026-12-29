@@ -503,10 +503,16 @@ The AI is gpt-oss-120b on Cloudflare Workers AI (`src/lib/ai/workers-ai.ts`), th
 Worker's `AI` binding, so it needs no key. A request may take 12 seconds, a second try
 included (10 for the words on trip ideas); after 3 the page says "Finding ideas for you…".
 
+**Travel advice.** `src/data/held-back.json` is the one list of places in areas the FCDO advises
+against all travel, or all but essential travel, to, with GOV.UK's wording and the day it was
+checked. They are never sent to the AI, are dropped from its reply (as stops and in its text), and
+have no tags, so our own routes and ideas can't use them either. When the advice changes, edit the
+file and its `checked` date: AI answers kept from before then are no longer used. Nothing checks
+GOV.UK by itself. People can still search for these places and add them.
+
 When the AI fails, takes longer, is resting or a limit is reached, the visitor gets one route
 from our own list instead (`src/lib/suggest/fallback.ts`), labelled as ours, with "Try AI ideas
-again". It uses only places with tags (a place held back, for UK travel advice say, has none)
-and with hotels, counts each interest once, keeps stops near each other, sets the number of
+again". It uses only places with tags and with hotels, counts each interest once, keeps stops near each other, sets the number of
 stops by the pace, and gives the leg cards' rough guides, never a time. Island hopping is met by
 stops on two islands or more; there is no data for Budget and Luxury, so the route says they
 aren't matched. It counts towards none of the limits below and isn't cached. Neurons are still

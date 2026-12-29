@@ -105,9 +105,8 @@ function summaryOf(stops: Candidate[], interests: Interest[], covered: Interest[
 /**
  * One route for the request, or null where our list has fewer than two places to use.
  *
- * Only places with tags are used, and only those with hotels. Leaving a place's tags empty
- * is how we hold it back, for UK travel advice say (place-tags.json), so none of those can
- * be here. Each interest counts once for a place, however many of its tags fit. No journey
+ * Only places with tags are used, and only those with hotels. A place held back for travel
+ * advice (held-back.ts) has no tags, so none of those can be here. Each interest counts once for a place, however many of its tags fit. No journey
  * times: only the same rough guides as the trip's own leg cards.
  */
 export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): SuggestedRoute | null {

@@ -77,7 +77,7 @@ const nameKey = (name: string) => normalizeWords(name).join(" ");
 /**
  * Turns whatever the model returned into routes we can show, never trusting it:
  * only known places, each once, never an area together with its own city, nights
- * adding up to the trip, and no prices or travel times in any text.
+ * adding up to the trip, no prices or travel times in any text, and nowhere held back.
  */
 export function validateSuggestions(
   raw: unknown,
@@ -86,6 +86,7 @@ export function validateSuggestions(
     nights,
     pickers = [],
     avoid = [],
+    heldBack = [],
   }: {
     candidates: Pick<Candidate, "id" | "name" | "parentId">[];
     nights: number;
@@ -93,6 +94,8 @@ export function validateSuggestions(
     pickers?: PickerRegion[];
     /** Routes already shown (place ids): an option repeating one is dropped. */
     avoid?: string[][];
+    /** Places held back for travel advice: never a stop, nor named in any text. */
+    heldBack?: { id: string; name: string }[];
   },
 ): { options: ValidOption[]; corrections: Correction[] } {
   const placeIds = new Set(candidates.map((c) => c.id));
@@ -106,6 +109,9 @@ export function validateSuggestions(
   const parentOf = new Map(
     candidates.flatMap((c) => (c.parentId ? [[c.id, c.parentId] as const] : [])),
   );
+  const heldIds = new Set(heldBack.map((p) => p.id));
+  const heldNames = heldBack.map((p) => nameKey(p.name.replace(/\(.*?\)/g, "")));
+  const namesHeldBack = (text: string) => heldNames.some((name) => ` ${nameKey(text)} `.includes(` ${name} `));
   const corrections: Correction[] = [];
   const rawOptions = z.object({ options: z.array(z.unknown()) }).safeParse(raw);
   if (!rawOptions.success) {
@@ -125,6 +131,10 @@ export function validateSuggestions(
 
     // An unknown id is recovered only when its name matches exactly one candidate.
     const known = option.stops.flatMap((stop): (typeof stop & { picker?: true })[] => {
+      if (heldIds.has(stop.placeId) || heldNames.includes(nameKey(stop.placeName))) {
+        note("dropped stop: held back for travel advice");
+        return [];
+      }
       if (placeIds.has(stop.placeId)) return [stop];
       // A region that is never a stop is kept, to be shown as its picker.
       const region = pickerById.get(stop.placeId) ?? pickerByName.get(nameKey(stop.placeName));
@@ -196,10 +206,14 @@ export function validateSuggestions(
     if (avoided.has(routeKey)) return note("dropped option: same places as one already shown");
     seenRoutes.add(routeKey);
 
-    /** Clipped text, or the fallback if it mentions a price or travel time. */
+    /** Clipped text, or the fallback if it mentions a price, a travel time or a held-back place. */
     function safe<T>(text: string, max: number, field: string, fallback: T): string | T {
       if (hasPriceOrDuration(text)) {
         note(`${field} removed: price or travel time`);
+        return fallback;
+      }
+      if (namesHeldBack(text)) {
+        note(`${field} removed: names a place held back for travel advice`);
         return fallback;
       }
       const clipped = clip(text, max);
