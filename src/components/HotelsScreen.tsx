@@ -14,6 +14,14 @@ import {
   type HotelFilters,
   NO_FILTERS,
 } from "@/lib/hotel-filters";
+import {
+  COMPARED_HOTELS,
+  HOTEL_SORTS,
+  type HotelSort,
+  needsPrices,
+  sortHotels,
+  sortNote,
+} from "@/lib/hotel-sort";
 import { stopDates } from "@/lib/trip-logic";
 import { hotelsPath, serializeTrip } from "@/lib/trip-url";
 import type { Hotel, Place, PlannedTrip } from "@/lib/types";
@@ -31,11 +39,13 @@ const HotelMap = dynamic(() => import("./HotelMap"), {
 });
 
 const PAGE_SIZE = 20;
+const NO_PRICES = new Map();
 
 type HotelList = { status: "loading" | "failed" | "ready"; hotels: Hotel[] };
 
-function useHotels(placeId: string): HotelList {
+function useHotels(placeId: string): HotelList & { retry: () => void } {
   const [list, setList] = useState<HotelList>({ status: "loading", hotels: [] });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,7 +55,9 @@ function useHotels(placeId: string): HotelList {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error(`Hotels failed: ${response.status}`);
-        setList({ status: "ready", hotels: (await response.json()).hotels });
+        const hotels = (await response.json())?.hotels;
+        if (!Array.isArray(hotels)) throw new Error("Hotels failed: no list");
+        setList({ status: "ready", hotels });
       } catch {
         if (controller.signal.aborted) return;
         setList({ status: "failed", hotels: [] });
@@ -53,9 +65,15 @@ function useHotels(placeId: string): HotelList {
     }
     load();
     return () => controller.abort();
-  }, [placeId]);
+  }, [placeId, attempt]);
 
-  return list;
+  return {
+    ...list,
+    retry() {
+      setList({ status: "loading", hotels: [] });
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 export function HotelsScreen({
@@ -73,8 +91,9 @@ export function HotelsScreen({
   place: Place;
   cid: string;
 }) {
-  const { status, hotels } = useHotels(place.id);
+  const { status, hotels, retry: retryHotels } = useHotels(place.id);
   const [filters, setFilters] = useState<HotelFilters>(NO_FILTERS);
+  const [sort, setSort] = useState<HotelSort>("reviewed");
   const [shownCount, setShownCount] = useState(PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -83,11 +102,8 @@ export function HotelsScreen({
     () => filterHotels(hotels, filters),
     [hotels, filters],
   );
-  const shown = matching.slice(0, shownCount);
-  // A hotel picked on the map may be further down the list: bring it to the front.
+  // A hotel picked on the map may be further down the list: it is brought to the front.
   const selected = matching.find((h) => h.agodaHotelId === selectedId);
-  const cards =
-    selected && !shown.includes(selected) ? [selected, ...shown] : shown;
 
   const { adults, currency } = trip;
   const { checkIn, checkOut } = stopDates(trip.startDate, trip.stops)[
@@ -97,10 +113,30 @@ export function HotelsScreen({
   const bookable = today !== null && checkIn >= today;
   const stay = bookable ? { checkIn, checkOut } : null;
   const noHotels = status === "ready" && !hotels.length;
-  const prices = useHotelPrices(
-    cards.map((h) => h.agodaHotelId),
+  const byPrice = needsPrices(sort);
+  // Sorting by price needs every price first: only then does the list move, once.
+  const compared = byPrice ? matching.slice(0, COMPARED_HOTELS) : matching;
+  const wanted = byPrice
+    ? compared
+    : sortHotels(matching, sort, NO_PRICES).slice(0, shownCount);
+  const { prices, retry: retryPrices } = useHotelPrices(
+    (selected ? [selected, ...wanted] : wanted).map((h) => h.agodaHotelId),
     bookable ? { checkIn, checkOut, adults, currency } : null,
   );
+  const answered = compared.filter((h) => prices.has(h.agodaHotelId)).length;
+  const comparing = byPrice && answered < compared.length;
+  const sorted = useMemo(
+    () => (comparing ? compared : sortHotels(compared, sort, prices)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `compared` changes with `matching`
+    [comparing, matching, sort, prices],
+  );
+  const shown = sorted.slice(0, shownCount);
+  const cards =
+    selected && !shown.includes(selected) ? [selected, ...shown] : shown;
+  const pricesFailed = cards.some((h) => {
+    const price = prices.get(h.agodaHotelId);
+    return price && "failed" in price;
+  });
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -113,16 +149,23 @@ export function HotelsScreen({
       });
   }, [selectedId]);
 
-  function changeFilters(next: HotelFilters) {
-    setFilters(next);
+  function toStart() {
     setShownCount(PAGE_SIZE);
     listRef.current?.scrollTo({ top: 0, left: 0 });
   }
 
+  function changeFilters(next: HotelFilters) {
+    setFilters(next);
+    toStart();
+  }
+
+  // The list has just been put in order: its start is what was asked for.
+  useEffect(() => {
+    if (!comparing) listRef.current?.scrollTo({ top: 0, left: 0 });
+  }, [comparing]);
+
   let message = "";
   if (status === "loading") message = "Loading hotels…";
-  else if (status === "failed")
-    message = "Hotels aren’t loading right now. Go back and try again.";
   else if (!matching.length) message = "No hotels match these filters.";
 
   return (
@@ -155,7 +198,35 @@ export function HotelsScreen({
           </p>
         )}
         {!noHotels && (
-          <HotelFilterChips filters={filters} onChange={changeFilters} />
+          <HotelFilterChips filters={filters} onChange={changeFilters}>
+            <SortSelect
+              sort={sort}
+              canCompare={bookable}
+              onChange={(next) => {
+                setSort(next);
+                toStart();
+              }}
+            />
+          </HotelFilterChips>
+        )}
+        {byPrice && matching.length > 0 && (
+          <p role="status" className="text-xs text-slate-600">
+            {comparing
+              ? `Checking Agoda’s prices: ${answered} of ${compared.length}…`
+              : sortNote(sort, matching.length)}
+          </p>
+        )}
+        {pricesFailed && !comparing && (
+          <p role="alert" className="mt-1 flex items-center justify-between gap-2 rounded bg-amber-100 pl-2 text-xs text-amber-950">
+            Agoda’s live prices aren’t loading right now.
+            <button
+              type="button"
+              onClick={retryPrices}
+              className="h-11 shrink-0 cursor-pointer px-3 font-semibold underline"
+            >
+              Try again
+            </button>
+          </p>
         )}
       </header>
 
@@ -171,14 +242,28 @@ export function HotelsScreen({
 
       {/* As tall as a row of cards from the start, so that the map does not shrink
           after it has been fitted to the hotels. */}
-      <div className="min-h-48 border-t border-slate-200 md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
-        {noHotels ? (
-          <div className="p-4">
-            <p className="font-semibold">We don’t list hotels here yet</p>
-            <p className="mt-1 text-sm text-slate-600">
-              Agoda may still have places to stay in {place.name} for your
-              dates.
+      <div className="min-h-52 border-t border-slate-200 md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
+        {noHotels || status === "failed" ? (
+          <div className="p-4" role={noHotels ? undefined : "alert"}>
+            <p className="font-semibold">
+              {noHotels
+                ? "We don’t list hotels here yet"
+                : "Hotels aren’t loading right now"}
             </p>
+            <p className="mt-1 text-sm text-slate-600">
+              {noHotels
+                ? `Agoda may still have places to stay in ${place.name} for your dates.`
+                : `Try again, or look for places to stay in ${place.name} on Agoda.`}
+            </p>
+            {!noHotels && (
+              <button
+                type="button"
+                onClick={retryHotels}
+                className="mt-3 h-11 w-full cursor-pointer rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 md:max-w-xs"
+              >
+                Try again
+              </button>
+            )}
             <a
               href={buildAgodaCityLink({
                 cid,
@@ -203,7 +288,7 @@ export function HotelsScreen({
           // "relative" keeps the cards' screen-reader text from widening the page.
           <ul
             ref={listRef}
-            aria-label="Hotels, most reviewed first"
+            aria-label={`Hotels: ${HOTEL_SORTS[sort].toLowerCase()} first`}
             className="relative flex snap-x gap-3 overflow-x-auto px-4 py-3 md:h-full md:flex-col md:overflow-x-hidden md:overflow-y-auto"
           >
             {cards.map((hotel) => (
@@ -211,6 +296,7 @@ export function HotelsScreen({
                 key={hotel.agodaHotelId}
                 hotel={hotel}
                 selected={hotel.agodaHotelId === selectedId}
+                nights={trip.stops[stopNumber - 1].nights}
                 price={
                   today === null || bookable
                     ? prices.get(hotel.agodaHotelId)
@@ -225,7 +311,7 @@ export function HotelsScreen({
                 })}
               />
             ))}
-            {matching.length > shownCount && (
+            {sorted.length > shownCount && (
               <li className="shrink-0 self-center">
                 <button
                   type="button"
@@ -247,6 +333,35 @@ export function HotelsScreen({
         <PrivacyLink />
       </footer>
     </main>
+  );
+}
+
+function SortSelect({
+  sort,
+  canCompare,
+  onChange,
+}: {
+  sort: HotelSort;
+  /** False without live prices, for dates that have passed. */
+  canCompare: boolean;
+  onChange: (sort: HotelSort) => void;
+}) {
+  return (
+    <label className="flex h-11 shrink-0 items-center gap-1.5 text-sm">
+      Sort
+      <select
+        value={sort}
+        onChange={(event) => onChange(event.target.value as HotelSort)}
+        // 16px on phones: iOS zooms in on anything smaller.
+        className="h-9 cursor-pointer rounded-full border border-slate-400 bg-white px-2 text-base md:text-sm"
+      >
+        {(Object.keys(HOTEL_SORTS) as HotelSort[]).map((key) => (
+          <option key={key} value={key} disabled={needsPrices(key) && !canCompare}>
+            {HOTEL_SORTS[key]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

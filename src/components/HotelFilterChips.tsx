@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { HotelFilters } from "@/lib/hotel-filters";
 
 const STARS = [
@@ -15,17 +16,21 @@ const SCORES = [
 export function HotelFilterChips({
   filters,
   onChange,
+  children,
 }: {
   filters: HotelFilters;
   onChange: (filters: HotelFilters) => void;
+  /** Before the chips, in the same row. */
+  children?: ReactNode;
 }) {
   const { minStars, minScore, hotelsOnly } = filters;
   return (
     <div
       role="group"
-      aria-label="Filter hotels"
+      aria-label="Sort and filter hotels"
       className="-mx-4 mt-1 flex gap-x-2 overflow-x-auto px-4 md:flex-wrap"
     >
+      {children}
       <Chip
         label="Hotels & resorts"
         on={hotelsOnly}

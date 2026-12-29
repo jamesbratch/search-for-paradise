@@ -127,7 +127,7 @@ describe("POST /api/prices", () => {
     expect(sentIds(0)).toEqual(hotelIds.slice(0, 20));
     expect(sentIds(1)).toEqual(hotelIds.slice(20));
     expect(json.prices).toHaveLength(40);
-    expect(json.prices[0]).toEqual({ hotelId: 1, unavailable: true });
+    expect(json.prices[0]).toEqual({ hotelId: 1, unavailable: true, failed: true });
     expect(json.prices[20].dailyRate).toBe(100.5);
   });
 
@@ -158,7 +158,7 @@ describe("POST /api/prices", () => {
     expect(timeout).toHaveBeenCalledWith(8_000);
     expect(agoda.mock.calls[0][1]?.signal).toBe(timeout.mock.results[0].value);
     expect(response.status).toBe(200);
-    expect(json.prices).toEqual([{ hotelId: 1, unavailable: true }]);
+    expect(json.prices).toEqual([{ hotelId: 1, unavailable: true, failed: true }]);
     expect(log).toHaveBeenCalledWith(expect.any(String), { reason: "TimeoutError" });
 
     reply({ results: [rate(1)] });
@@ -173,7 +173,7 @@ describe("POST /api/prices", () => {
     reply(body, status);
     const { response, json } = await post(BODY);
     expect(response.status).toBe(200);
-    expect(json.prices).toEqual([{ hotelId: 1, unavailable: true }]);
+    expect(json.prices).toEqual([{ hotelId: 1, unavailable: true, failed: true }]);
     expect(log).toHaveBeenCalledWith(expect.any(String), { status, errorId });
   });
 
@@ -208,7 +208,7 @@ describe("POST /api/prices", () => {
 
   it("reports unavailable when the account is not set up", async () => {
     vi.stubEnv("AGODA_API_KEY", "");
-    expect((await post(BODY)).json.prices).toEqual([{ hotelId: 1, unavailable: true }]);
+    expect((await post(BODY)).json.prices).toEqual([{ hotelId: 1, unavailable: true, failed: true }]);
     expect(agoda).not.toHaveBeenCalled();
   });
 

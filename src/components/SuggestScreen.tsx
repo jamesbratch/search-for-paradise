@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { SiteFooter } from "@/components/PrivacyLink";
 import { SiteHeader } from "@/components/SiteHeader";
+import { count } from "@/lib/counts/client";
 import { formatDates, formatNights } from "@/lib/format";
 import { CURRENCIES } from "@/lib/schemas";
 import { errorIn, RESTING, type SuggestError } from "@/lib/suggest/errors";
@@ -572,6 +573,7 @@ export function OptionCard({ option, values }: { option: SuggestedRoute; values:
           <Link
             href={tripHref}
             prefetch={false}
+            onClick={() => count("trip-created")}
             className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
           >
             Use this route

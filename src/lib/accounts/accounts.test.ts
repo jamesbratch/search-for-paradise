@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as googleCallback from "@/app/api/auth/callback/google/route";
 import * as codeRoute from "@/app/api/account/code/route";
 import * as confirmRoute from "@/app/api/account/confirm/route";
@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => ({
     throw new Error("not found");
   },
 }));
-const mocked = platform as unknown as { accounts: Accounts | null; allow: ReturnType<typeof vi.fn> };
+const mocked = platform as unknown as { accounts: Accounts | null; allow: ReturnType<typeof vi.fn>; counts?: { add: (event: string) => Promise<void> } };
 
 const SITE = "http://localhost:3001";
 const TRIP = "start=2027-03-01&end=2027-03-11&stops=phuket:4,koh-lanta:6&adults=2&currency=USD";
@@ -106,6 +106,37 @@ async function save(cookie: string | undefined, trip: string) {
 }
 const savedId = async (cookie: string, trip = TRIP) => ((await (await save(cookie, trip)).json()) as { id: string }).id;
 const userId = async (email: string) => (await db.prepare('SELECT id FROM "user" WHERE email = ?').bind(email).first<{ id: string }>())!.id;
+
+describe("daily totals", () => {
+  const add = vi.fn<(event: string) => Promise<void>>();
+  beforeEach(() => {
+    add.mockReset().mockResolvedValue(undefined);
+    mocked.counts = { add };
+  });
+  afterEach(() => delete mocked.counts);
+  const share = (cookie: string, id: string) => shareRoute.POST(request("POST", `/api/trips/${id}/share`, { cookie }), params(id));
+
+  it("count each new saved trip and share link once, by name only", async () => {
+    const cookie = await signIn("ann@example.com");
+    const id = await savedId(cookie);
+    await savedId(cookie);
+    expect(add.mock.calls).toEqual([["trip-saved"]]);
+    await share(cookie, id);
+    await share(cookie, id);
+    expect(add.mock.calls).toEqual([["trip-saved"], ["trip-shared"]]);
+    expect((await save(undefined, TRIP)).status).toBe(401);
+    expect(add).toHaveBeenCalledTimes(2);
+  });
+
+  it("never stop a trip being saved or shared", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    add.mockRejectedValue(new Error("down"));
+    const cookie = await signIn("ann@example.com");
+    const id = await savedId(cookie);
+    expect(((await (await share(cookie, id)).json()) as { token: string }).token).toMatch(/^[\w-]{43}$/);
+    log.mockRestore();
+  });
+});
 
 describe("sign-in links", () => {
   it("signs in once, and goes back to the trip to save", async () => {

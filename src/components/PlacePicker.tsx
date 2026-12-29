@@ -3,6 +3,7 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { count } from "@/lib/counts/client";
 import { formatNights } from "@/lib/format";
 import { buildStops, checkTripDates, MAX_TRIP_NIGHTS, replaceStop } from "@/lib/trip-logic";
 import { CURRENCIES } from "@/lib/schemas";
@@ -78,6 +79,7 @@ export function PlacePicker({
     problem = `${chosen.length} places need at least ${formatNights(chosen.length)}. Remove a place or add more days.`;
 
   function addPlace(place: Place) {
+    if (!chosenIds.includes(place.id)) count("place-added");
     setChosen((places) =>
       places.some((p) => p.id === place.id) ? places : [...places, place],
     );
@@ -96,6 +98,8 @@ export function PlacePicker({
     event.preventDefault();
     if (problem || !built?.ok) return;
     const { stops } = built;
+    // After "Edit" it is the same trip.
+    if (!trip) count("trip-created");
     router.push(
       `/trip?${serializeTrip({
         startDate: arrive,

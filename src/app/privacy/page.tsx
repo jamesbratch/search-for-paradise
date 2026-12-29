@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** The day this text went live: change it with the text. */
-const UPDATED = "28 December 2026";
+const UPDATED = "29 December 2026";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-8 space-y-3">
@@ -48,7 +48,13 @@ export default function PrivacyPage() {
       <p className="mt-1 text-sm text-slate-600">Last updated: {UPDATED}</p>
       <p className="mt-4">
         You can plan a trip without an account. If you sign in, we keep your email address and the trips you save. We don’t
-        sell your data, show adverts or use analytics.
+        sell your data or show adverts.
+      </p>
+      <p className="mt-3">
+        We use analytics without cookies, and they don’t tell us who you are. Cloudflare Web Analytics measures visits: the page
+        (without your trip’s dates and places), the site you came from, your country, device and browser, and how fast the page
+        loaded. We also keep daily totals of a few actions: trips created, saved and shared, places added, and links followed to
+        Agoda, 12Go, Klook and Aviasales. A total is only a number.
       </p>
 
       <Section title="Who we are">

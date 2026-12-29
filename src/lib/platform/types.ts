@@ -1,4 +1,5 @@
 import type { Accounts } from "../accounts/service";
+import type { Counts } from "../counts/service";
 import type { FeedbackBox } from "../feedback/service";
 import type { FlightPreview } from "../flights/preview";
 import type { FlightQuery } from "../flights/service";
@@ -24,6 +25,8 @@ export const REQUESTS_PER_MINUTE = {
   /** Every other accounts and saved trips request. */
   account: 30,
   feedback: 3,
+  /** One total going up by one (src/lib/counts). */
+  count: 60,
 } as const;
 export type LimitedRoute = keyof typeof REQUESTS_PER_MINUTE;
 
@@ -47,4 +50,6 @@ export interface Platform {
   accounts: Accounts | null;
   /** Null without a database to keep it in. */
   feedback: FeedbackBox | null;
+  /** Daily totals; null without a database. */
+  counts: Counts | null;
 }

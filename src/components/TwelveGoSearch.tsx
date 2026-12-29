@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { count } from "@/lib/counts/client";
 import { formatTravelDay } from "@/lib/format";
 import { AffiliateTag } from "./Affiliate";
-import { EMBED_HEIGHT_MESSAGE, formEmbedSrc, LEG_SUB_ID } from "@/lib/twelve-go-form";
+import { EMBED_HEIGHT_MESSAGE, EMBED_OPENED_MESSAGE, formEmbedSrc, LEG_SUB_ID } from "@/lib/twelve-go-form";
 
 /** What the frame may do: run 12Go's script and open its search in a new tab. No same-origin. */
 export const FORM_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox";
@@ -73,7 +74,9 @@ export function TwelveGoForm({ from, to, date, subId }: { from: string; to: stri
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const next = frameHeight(event, frameRef.current?.contentWindow);
+      const frame = frameRef.current?.contentWindow;
+      if (frame && event.source === frame && event.data?.type === EMBED_OPENED_MESSAGE) return count("click-12go");
+      const next = frameHeight(event, frame);
       if (next !== null) setHeight(next);
     };
     window.addEventListener("message", onMessage);

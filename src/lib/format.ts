@@ -45,6 +45,10 @@ export const formatOccupancy = (adults: number) =>
 export const formatPrice = (amount: number, currency: Currency) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);
 
+/** "about US$191": a nightly price over a whole stay, rounded so that it doesn't look exact. */
+export const formatStayTotal = (perNight: number, nights: number, currency: Currency) =>
+  `about ${new Intl.NumberFormat("en-GB", { style: "currency", currency, maximumFractionDigits: 0 }).format(perNight * nights)}`;
+
 /** "10:42" in the user's own timezone. */
 export const formatTime = (isoDateTime: string) =>
   new Date(isoDateTime).toLocaleTimeString("en-GB", {

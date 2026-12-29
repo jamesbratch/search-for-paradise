@@ -9,7 +9,7 @@ import { createTripStore, deleteUser } from "./trips";
 /** How recent the sign-in must be to delete the account. */
 export const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
 
-export type Session = { userId: string; email: string; signedInAt: number };
+export type Session = { userId: string; email: string; emailVerified: boolean; signedInAt: number };
 
 export type AccountsOptions = Pick<AuthOptions, "db" | "secret" | "google"> & {
   db: Database;
@@ -76,7 +76,7 @@ export function createAccounts({ db, secret, google, deliver, allowAddress, code
       // No cookie, no session: nothing to load or look up.
       if (!headers.get("cookie")?.includes("better-auth.session_token=")) return null;
       const found = await (await authFor(origin)).api.getSession({ headers: new Headers({ cookie: headers.get("cookie")! }) });
-      return found && { userId: found.user.id, email: found.user.email, signedInAt: new Date(found.session.createdAt).getTime() };
+      return found && { userId: found.user.id, email: found.user.email, emailVerified: found.user.emailVerified, signedInAt: new Date(found.session.createdAt).getTime() };
     },
 
     /** The same answer whether or not the address has an account. */

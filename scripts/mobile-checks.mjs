@@ -55,7 +55,7 @@ function assertPins(map, count, covers) {
 }
 
 /** Returns how many failed. */
-export async function mobileChecks({ base, password, cookie, save, share, day, shots, lastCode, lastHtml }) {
+export async function mobileChecks({ base, db, password, cookie, save, share, day, shots, lastCode, lastHtml, only = "" }) {
   const urlOf = (stops) => `start=${day(40)}&end=${day(40 + 3 * stops.length)}&stops=${stops.map((s) => `${s}:3`).join()}&adults=2&currency=USD`;
   const ids = [];
   for (const stops of TRIPS) ids.push(await save(urlOf(stops)));
@@ -190,6 +190,71 @@ export async function mobileChecks({ base, password, cookie, save, share, day, s
       await page.until(`location.pathname === "/trip"`);
       assert.deepEqual(page.errors, []);
     }],
+    ["trip panel: the buttons at the bottom never cover the route, however short the phone", async () => {
+      const page = await open();
+      const shown = `[...document.querySelectorAll('[aria-label="Itinerary"] > div a, [aria-label="Itinerary"] > div button, [aria-label="Itinerary"] > div iframe')].filter((e) => e.getBoundingClientRect().height)`;
+      /** Each link, button and form, brought into view as a finger or the keyboard would: what covers its middle or its last line? */
+      const covered = `${shown}.flatMap((e) => ["nearest", "end"].flatMap((block) => {
+        const panel = e.closest('[aria-label="Itinerary"]');
+        e.scrollIntoView({ block });
+        const r = e.getBoundingClientRect();
+        const bar = panel.querySelector(":scope > footer").getBoundingClientRect();
+        // Taller than the list itself, as 12Go's form is: only its end has to be reached.
+        const tall = r.height > bar.top - panel.querySelector(":scope > header").getBoundingClientRect().bottom;
+        if (tall && block === "nearest") return [];
+        const at = tall ? [r.bottom - 3] : [r.top + r.height / 2, r.bottom - 3];
+        const under = at.some((y) => { const top = document.elementFromPoint(r.left + r.width / 2, y); return !e.contains(top); });
+        return under || r.bottom > bar.top + 1 ? [(e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 60) + " " + block + " " + Math.round(r.top) + "-" + Math.round(r.bottom) + " bar " + Math.round(bar.top)] : [];
+      }))`;
+      for (const [height, stops] of [[844, CLOSE], [664, CLOSE], [568, TRIPS[2]]]) {
+        await page.setSize(390, height);
+        await page.goto(`/trip?${urlOf(stops)}`);
+        await page.until(`document.querySelectorAll("[data-stop]").length === ${stops.length}`);
+        // Each leg asks for its timetable once it is in sight.
+        await page.run(`(async () => { for (const stop of document.querySelectorAll("[data-stop]")) { stop.scrollIntoView(); await new Promise((r) => setTimeout(r, 150)); } })()`);
+        await page.until(`${shown}.some((e) => /on 12Go/.test(e.textContent)) && !document.body.textContent.includes("Checking 12Go")`);
+        assert.deepEqual(await page.run(covered), [], `${height} px high`);
+        const search = `[...document.querySelectorAll("button")].find((b) => b.textContent.includes("on 12Go"))`;
+        if (await page.run(`Boolean(${search})`)) {
+          await page.run(`${search}.click()`);
+          await page.until(`document.querySelector("iframe") !== null`);
+          assert.deepEqual(await page.run(covered), [], `${height} px high, with 12Go's form open`);
+        }
+        await page.shot(`trip-bottom-bar-${height}`);
+        // The very end of the list clears the bar too.
+        const end = await page.run(`(() => { const list = document.querySelector('[aria-label="Itinerary"] > div'); list.scrollTop = list.scrollHeight; return [list.lastElementChild.getBoundingClientRect().bottom, list.parentElement.querySelector(":scope > footer").getBoundingClientRect().top]; })()`);
+        assert.ok(end[0] <= end[1], `${height} px high: the end of the list is under the bar`);
+      }
+      assert.deepEqual(page.errors, []);
+    }],
+    ["hotels: totals, sorting and nothing cut off; a click to Agoda is counted and its link unchanged", async () => {
+      const page = await open();
+      await page.goto(`/trip/hotels?${urlOf(["area-ubud"])}&stop=1`);
+      await page.until(`document.body.textContent.includes("about US$150")`);
+      const read = `(() => {
+        const list = document.querySelector("[data-hotel-id]").parentElement;
+        const bar = document.querySelector("footer").getBoundingClientRect();
+        return { bottom: Math.max(...[...document.querySelectorAll("[data-hotel-id]")].map((c) => c.getBoundingClientRect().bottom)), bar: bar.top, list: list.parentElement.getBoundingClientRect().height, wide: document.documentElement.scrollWidth, map: document.querySelector("main > .isolate").getBoundingClientRect().height };
+      })()`;
+      const before = await page.run(read);
+      assert.ok(before.bottom <= before.bar && before.wide <= 390, JSON.stringify(before));
+      assert.equal(before.list, 208, "the cards take the room kept for them");
+      await page.shot("hotels");
+      await page.run(`(() => { const s = document.querySelector("select"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "value"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      await page.until(`document.body.textContent.includes("Half price, half review score")`);
+      await page.shot("hotels-best-value");
+      const href = await page.run(`(() => { const a = document.querySelector("[data-hotel-id] a"); const before = a.href; a.addEventListener("click", (e) => e.preventDefault()); a.click(); return [before, a.href]; })()`);
+      assert.equal(href[0], href[1]);
+      assert.match(href[0], /^https:\/\/www\.agoda\.com\/partners\/partnersearch\.aspx\?cid=99&/);
+      const end = Date.now() + 5_000;
+      let clicks = null;
+      while (!clicks && Date.now() < end) {
+        clicks = await db.prepare("SELECT count FROM daily_counts WHERE event = 'click-agoda'").first("count");
+        await wait(100);
+      }
+      assert.equal(clicks, 1);
+      assert.deepEqual(page.errors, []);
+    }],
     ["shared trip: the same preview", async () => {
       const page = await open();
       await page.goto(`/shared/${token}`);
@@ -260,7 +325,7 @@ export async function mobileChecks({ base, password, cookie, save, share, day, s
   let failed = 0;
   try {
     // Each has a page of its own, but a hidden page's timers are slowed: one at a time.
-    for (const [name, check] of checks) {
+    for (const [name, check] of checks.filter(([name]) => name.includes(only))) {
       try {
         await check();
         console.log(`  ok    ${name}`);

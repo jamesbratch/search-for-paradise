@@ -1,17 +1,20 @@
 import Image from "next/image";
-import { formatPrice, formatTime } from "@/lib/format";
+import { formatNights, formatPrice, formatStayTotal, formatTime } from "@/lib/format";
 import type { Hotel, HotelPrice } from "@/lib/types";
 
 export function HotelCard({
   hotel,
   selected,
   price,
+  nights,
   fallbackLink,
 }: {
   hotel: Hotel;
   selected: boolean;
   /** Undefined while loading. */
   price: HotelPrice | undefined;
+  /** Of the stay, for its rough total. */
+  nights: number;
   /** Opens the hotel on Agoda when there is no live price. */
   fallbackLink: string;
 }) {
@@ -70,13 +73,25 @@ export function HotelCard({
                   </>
                 )}
               </p>
-              <p>per night, before taxes and fees</p>
+              <p>
+                per night
+                {nights > 1 && (
+                  <>
+                    ,{" "}
+                    <span className="font-semibold text-slate-900">{formatStayTotal(live.dailyRate, nights, live.currency)}</span> for{" "}
+                    {formatNights(nights)}
+                  </>
+                )}
+                , before taxes and fees
+              </p>
               <p className="text-green-800">
                 Live · Agoda · updated {formatTime(live.fetchedAt)}
               </p>
             </>
           ) : (
-            <p>{price ? "No live price for these dates" : "Checking price…"}</p>
+            <p>
+              {!price ? "Checking price…" : "failed" in price ? "Couldn’t get Agoda’s price just now" : "No live price for these dates"}
+            </p>
           )}
         </div>
 

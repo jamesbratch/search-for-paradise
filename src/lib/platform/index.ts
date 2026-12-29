@@ -54,4 +54,5 @@ export const platform: Platform = {
   // They need a Cloudflare D1 database: `npm run dev:cloudflare`.
   accounts: null,
   feedback: null,
+  counts: null,
 };

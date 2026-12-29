@@ -27,10 +27,10 @@ export function createTripStore(db: Database, now = () => new Date().toISOString
     )?.token ?? null;
 
   return {
-    /** The id of the saved trip, already there or new; null when the list is full. */
-    async save(userId: string, title: string, tripUrl: string): Promise<string | null> {
+    /** The saved trip, already there or new; null when the list is full. */
+    async save(userId: string, title: string, tripUrl: string): Promise<{ id: string; isNew: boolean } | null> {
       const time = now();
-      await db
+      const { meta } = await db
         .prepare(
           `INSERT INTO trips (id, user_id, title, trip_url, created, updated) SELECT ?, ?, ?, ?, ?, ?
            WHERE (SELECT count(*) FROM trips WHERE user_id = ?) < ? ON CONFLICT (user_id, trip_url) DO NOTHING`,
@@ -38,7 +38,7 @@ export function createTripStore(db: Database, now = () => new Date().toISOString
         .bind(randomUUID(), userId, title, tripUrl, time, time, userId, MAX_SAVED_TRIPS)
         .run();
       const saved = await db.prepare("SELECT id FROM trips WHERE user_id = ? AND trip_url = ?").bind(userId, tripUrl).first<{ id: string }>();
-      return saved?.id ?? null;
+      return saved && { id: saved.id, isNew: meta.changes > 0 };
     },
 
     async list(userId: string): Promise<SavedTrip[]> {
@@ -84,17 +84,18 @@ export function createTripStore(db: Database, now = () => new Date().toISOString
       ]);
     },
 
-    /** The trip's share token: the working one, or a new one. Null when the user has no such trip. */
-    async share(userId: string, tripId: string): Promise<string | null> {
+    /** The trip's share link: the working one, or a new one. Null when the user has no such trip. */
+    async share(userId: string, tripId: string): Promise<{ token: string; isNew: boolean } | null> {
       const time = now();
-      await db
+      const { meta } = await db
         .prepare(
           `INSERT INTO share_links (token, trip_id, created) SELECT ?, id, ? FROM trips
            WHERE id = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM share_links WHERE trip_id = trips.id AND ${ACTIVE})`,
         )
         .bind(randomBytes(32).toString("base64url"), time, tripId, userId, time)
         .run();
-      return activeToken(userId, tripId);
+      const token = await activeToken(userId, tripId);
+      return token ? { token, isNew: meta.changes > 0 } : null;
     },
 
     /** Stops every link to the trip, for good: sharing again makes a new one. */

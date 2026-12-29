@@ -2,7 +2,7 @@
 // @vitest-environment-options {"settings":{"disableIframePageLoading":true,"disableJavaScriptFileLoading":true}}
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatTravelDay } from "@/lib/format";
 import { FORM_SANDBOX, frameHeight, travelDayNote, TwelveGoSearch } from "./TwelveGoSearch";
 
@@ -58,6 +58,26 @@ describe("TwelveGoSearch", () => {
     expect(host.textContent).toContain("Set the date to Thu 4 Feb, your travel day.");
     await act(async () => root.unmount());
   });
+});
+
+it("counts a search that leaves its own form, once each, and nothing about it", async () => {
+  const beacon = vi.fn();
+  Object.defineProperty(navigator, "sendBeacon", { value: beacon, configurable: true });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () => root.render(<TwelveGoSearch from="Manila" to="Cebu" date="2027-02-04" />));
+  await act(async () => host.querySelector("button")!.click());
+  // The frame's page isn't loaded here, so it gets a window to speak from.
+  const frame = {};
+  Object.defineProperty(host.querySelector("iframe")!, "contentWindow", { value: frame });
+  const say = (data: unknown, source: unknown) => window.dispatchEvent(Object.assign(new Event("message"), { data, source }));
+  say({ type: "12go-form-opened" }, frame);
+  say({ type: "12go-form-opened" }, window);
+  say({ type: "12go-form-height", height: 400 }, frame);
+  say(null, frame);
+  expect(beacon.mock.calls).toEqual([["/api/count", "click-12go"]]);
+  await act(async () => root.unmount());
+  host.remove();
 });
 
 describe("travel day", () => {

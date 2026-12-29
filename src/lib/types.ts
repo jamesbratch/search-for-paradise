@@ -159,4 +159,5 @@ export type HotelPrice =
       /** ISO date and time of the Agoda response. */
       fetchedAt: string;
     }
-  | { hotelId: number; unavailable: true };
+  /** `failed` when Agoda could not be asked, which says nothing about rooms. */
+  | { hotelId: number; unavailable: true; failed?: true };

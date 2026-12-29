@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { count } from "@/lib/counts/client";
 import type { KlookDestination } from "@/lib/klook";
 import type { Snap } from "@/lib/map-sheet";
 import { addStop, replaceStop } from "@/lib/trip-logic";
@@ -98,7 +99,10 @@ export function TripPlanner({
   );
 
   const handleAdd = useCallback(
-    (id: string) => editStops((stops) => addStop(stops, id)),
+    (id: string) => {
+      count("place-added");
+      editStops((stops) => addStop(stops, id));
+    },
     [editStops],
   );
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { adultsSchema, currencySchema } from "./schemas";
 import { nightsBetween } from "./trip-logic";
 
-/** Two screens of cards; the hotels screen asks for far fewer at a time. */
+/** Two screens of cards. The hotels screen asks for as many when it compares prices. */
 const MAX_HOTELS = 40;
 
 /** The body of POST /api/prices. */

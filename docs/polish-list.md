@@ -22,7 +22,7 @@ Before the preview password goes.
 - [x] **AI allowed for UK and EU visitors.** Now Cloudflare Workers AI (December 2026), not Gemini's free tier.
 - [ ] **JOIC registration** (James): register with the Jersey Office of the Information Commissioner.
 - [ ] **Workers Paid**: D1 then keeps backups for 30 days, not 7. Change the privacy notice at the same time.
-- [ ] **If we add Cloudflare Web Analytics**, change the "no analytics" line in the privacy notice.
+- [x] **Cloudflare Web Analytics and daily totals** (2026-12-29): the privacy notice's "no analytics" line now says so. See `docs/analytics.md`.
 - [ ] 200 AI calls a day site-wide and 10k Neurons a day will be tight once viewers arrive; review before launch.
 
 ## Done

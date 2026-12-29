@@ -1,4 +1,4 @@
-// SERVER ONLY. What every accounts route, and feedback, checks before it does anything.
+// SERVER ONLY. What every accounts route, feedback and the counts check before it does anything.
 
 // "@/lib/platform", never a relative path: the Cloudflare build swaps that name (vite.config.ts).
 import { platform } from "@/lib/platform";
@@ -17,7 +17,7 @@ const fromThisSite = (request: Request) =>
   request.headers.get("origin") === new URL(request.url).origin || request.headers.get("sec-fetch-site") === "same-origin";
 
 /** Runs a write sent from one of our own pages, within the visitor's limit. */
-export async function fromOurPage(request: Request, limit: "signin" | "account" | "feedback", run: () => Promise<Response>): Promise<Response> {
+export async function fromOurPage(request: Request, limit: "signin" | "account" | "feedback" | "count", run: () => Promise<Response>): Promise<Response> {
   if (!fromThisSite(request)) return answer({ error: "forbidden" }, 403);
   if (!(await platform.allow(limit, visitorOf(request)))) return busy();
   try {

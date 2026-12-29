@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CountClicks } from "@/components/CountClicks";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body className="bg-white text-slate-900 antialiased">{children}</body>
+      <body className="bg-white text-slate-900 antialiased">
+        {children}
+        <CountClicks />
+      </body>
     </html>
   );
 }

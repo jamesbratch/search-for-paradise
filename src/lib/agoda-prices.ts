@@ -111,7 +111,8 @@ async function searchBatch(
 
 /**
  * Looks up live prices, remembering each hotel's answer for 15 minutes. Any hotel
- * without a trustworthy price comes back as unavailable; this never throws.
+ * without a trustworthy price comes back as unavailable, and as failed when Agoda gave no
+ * answer; this never throws.
  */
 export function createPriceFinder() {
   const cache = new Map<string, { price: HotelPrice; expires: number }>();
@@ -175,7 +176,7 @@ export function createPriceFinder() {
     }
 
     return hotelIds.map(
-      (id) => found.get(id) ?? { hotelId: id, unavailable: true },
+      (id) => found.get(id) ?? { hotelId: id, unavailable: true, failed: true },
     );
   };
 }

@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import type { Database } from "../src/lib/accounts/database";
 import { sendFeedbackEmail, sendSignInEmail } from "../src/lib/accounts/email";
 import { type Accounts, createAccounts } from "../src/lib/accounts/service";
+import { createCounts } from "../src/lib/counts/service";
 import { createFeedback, type FeedbackBox } from "../src/lib/feedback/service";
 import type { LimitedRoute, Platform } from "../src/lib/platform/types";
 import type { LegTimetable } from "../src/lib/timetable/twelve-go";
@@ -19,6 +20,7 @@ const limiters: Record<LimitedRoute, RateLimit> = {
   signin: env.LIMIT_SIGNIN,
   account: env.LIMIT_ACCOUNT,
   feedback: env.LIMIT_FEEDBACK,
+  count: env.LIMIT_COUNT,
 };
 
 const objects = env.SHARED as unknown as DurableObjectNamespace<SharedState>;
@@ -68,6 +70,7 @@ function feedbackFrom({ DB, RESEND_API_KEY: resendKey, MAGIC_LINKS_TO_CONSOLE: t
 
 export const platform: Platform = {
   feedback: feedbackFrom(env as unknown as Record<string, unknown>),
+  counts: env.DB ? createCounts({ db: env.DB as unknown as Database }) : null,
   accounts: accountsFrom(env as unknown as Record<string, unknown>),
 
   allow: async (route, visitor) => (await limiters[route].limit({ key: visitor })).success,

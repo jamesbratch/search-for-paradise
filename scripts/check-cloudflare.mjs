@@ -7,7 +7,7 @@
 // --accounts checks and measures only accounts (docs/accounts.md), which are off in every other
 // check: their secrets are missing.
 // --mobile checks the maps in Chrome at 390 px (scripts/mobile-checks.mjs); with
-// --shots=<folder> it also saves screenshots there, on the real map.
+// --shots=<folder> it also saves screenshots there, on the real map; --only=<words> runs the checks named so.
 // --serve keeps the Worker running with the same mocks, to try it in a browser.
 
 import assert from "node:assert/strict";
@@ -442,7 +442,7 @@ check("by default the cron run asks 12Go nothing, still looks up five roads, and
   }
 });
 check("accounts are off without their secrets", async () => {
-  for (const url of ["/sign-in", "/sign-in/confirm?token=x", "/trips", "/shared/x", "/api/auth/callback/google"]) {
+  for (const url of ["/sign-in", "/sign-in/confirm?token=x", "/trips", "/totals", "/shared/x", "/api/auth/callback/google"]) {
     assert.equal((await get(url)).status, 404, url);
   }
   assert.equal((await post("/api/account/link", { email: "a@example.com" })).status, 404);
@@ -585,6 +585,34 @@ async function accountsFlow() {
 
   assert.equal((await own("DELETE", "/api/account", { cookie })).status, 204);
   assert.equal((await get("/trips", { headers: { cookie } })).status, 307);
+}
+
+/** The daily totals: counted without a trace of who, and shown only to hello@. */
+async function countsFlow({ db }) {
+  const send = (event, init) => get("/api/count", { method: "POST", body: event, ...init, headers: { origin: new URL(base).origin, ...init?.headers } });
+  // Saved and shared above, by the server.
+  const { results: before } = await db.prepare("SELECT event, sum(count) AS n FROM daily_counts GROUP BY event ORDER BY event").all();
+  assert.deepEqual(before, [{ event: "trip-saved", n: 1 }, { event: "trip-shared", n: 1 }]);
+  await Promise.all(Array.from({ length: 5 }, () => send("click-agoda")));
+  assert.deepEqual([(await send("trip-saved")).status, (await send("click-agoda", { headers: { origin: "https://elsewhere.example" } })).status], [400, 403]);
+  const { results } = await db.prepare("SELECT * FROM daily_counts WHERE event = 'click-agoda'").all();
+  assert.deepEqual(results.map((r) => [Object.keys(r).join(), r.count]), [["day,event,count", 5]]);
+  const statuses = [];
+  for (let i = 0; i < 130; i++) statuses.push((await send("place-added", { ip: "203.0.113.90" })).status);
+  assert.ok(statuses.includes(429));
+
+  const titleOf = async (r) => /<title>.*?<\/title>/.exec(await r.text())?.[0];
+  const missing = await titleOf(await get("/nowhere"));
+  for (const cookie of ["", cookiesOf(await press(await newLink()))]) {
+    const r = await get("/totals", { headers: { cookie } });
+    assert.deepEqual([r.status, await titleOf(r)], [404, missing]);
+  }
+  assert.equal((await askLink("/trips", "hello@searchforparadise.com")).status, 200);
+  const owner = cookiesOf(await press(new URL(/^http\S+$/m.exec(sentMail.at(-1).text)[0])));
+  const page = await get("/totals", { headers: { cookie: owner } });
+  assert.deepEqual([page.status, page.headers.get("x-robots-tag")], [200, "noindex, nofollow"]);
+  assert.match(page.headers.get("cache-control"), /no-store/);
+  assert.match(await page.text(), /Daily totals[\s\S]*All time[\s\S]*<td[^>]*>5<\/td>/);
 }
 
 async function feedbackFlow({ db }) {
@@ -783,9 +811,10 @@ if (process.argv.includes("--accounts")) {
   base = accounts.url;
   try {
     await accountsFlow();
+    await countsFlow(accounts);
     await feedbackFlow(accounts);
     await accountsCron(accounts);
-    console.log("  ok    accounts and feedback: every flow, the limits and the cron clean-up");
+    console.log("  ok    accounts, daily totals and feedback: every flow, the limits and the cron clean-up");
     if (!process.argv.includes("--no-cpu")) await measureAccounts();
   } catch (error) {
     console.log(`Worker log:\n${logs.slice(-15).join("\n").replace(/token=[^&]*/g, "token=…")}`);
@@ -802,13 +831,14 @@ if (process.argv.includes("--mobile")) {
   await mf.dispose();
   const accounts = await startAccounts();
   base = accounts.url;
+  await (await accounts.runtime.getR2Bucket("HOTELS")).put("places/area-ubud.json", await readFile(".cloudflare/hotels/places/area-ubud.json"));
   const { mobileChecks } = await import("./mobile-checks.mjs");
   try {
     const cookie = cookiesOf(await press(await newLink()));
     const save = async (trip) => (await (await own("POST", "/api/trips", { cookie, body: { trip } })).json()).id;
     const share = async (id) => (await (await own("POST", `/api/trips/${id}/share`, { cookie })).json()).token;
     const shots = process.argv.find((a) => a.startsWith("--shots="))?.slice(8);
-    process.exitCode = (await mobileChecks({ base, password: PASSWORD, cookie, save, share, day, shots, lastCode: () => codeIn(sentMail.at(-1)), lastHtml: () => sentMail.at(-1).html })) ? 1 : 0;
+    process.exitCode = (await mobileChecks({ base, db: accounts.db, password: PASSWORD, cookie, save, share, day, shots, lastCode: () => codeIn(sentMail.at(-1)), lastHtml: () => sentMail.at(-1).html, only: process.argv.find((a) => a.startsWith("--only="))?.slice(7) })) ? 1 : 0;
   } finally {
     await accounts.runtime.dispose();
     await rm(state, { recursive: true, force: true });
