@@ -60,7 +60,7 @@ Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200), and `T
 and `TWELVE_GO_RESOLVER`, which turn on the two background 12Go jobs when set to `on` ("12Go names",
 below). Add them as a **Secret** like the others, so that deploys keep them; they take effect at once.
 Delete one to turn its job off again. `TWELVE_GO_FORM`, added the same way and set to `on`, brings back
-12Go's search form in a frame on leg cards. Without it they link to 12Go, and `/embed/12go-form` is a 404.
+12Go's search form in a frame on leg cards, and its line in the privacy notice. Without it they link to 12Go, and `/embed/12go-form` is a 404.
 Wait for 12Go's yes (`docs/cloudflare-plan.md`, section 10).
 
 AI ideas need no key: they use Workers AI through the `AI` binding in `cloudflare.config.ts`.

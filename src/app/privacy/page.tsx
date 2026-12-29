@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { CONTACT_EMAIL } from "@/lib/accounts/email";
 import { LINK_MINUTES, SESSION_DAYS } from "@/lib/accounts/limits";
+import { isTurnedOn } from "@/lib/timetable/service";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -37,7 +39,10 @@ const Mail = ({ to }: { to: string }) => (
   </a>
 );
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  // At each visit, not once at build time: the setting is the running site's.
+  await connection();
+  const twelveGoForm = isTurnedOn(process.env.TWELVE_GO_FORM);
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-4 pt-2 pb-12 leading-7">
       <SiteHeader />
@@ -132,7 +137,7 @@ export default function PrivacyPage() {
             ["Google", "if you choose “Continue with Google”. It then knows you use this site."],
             ["OpenFreeMap", "when you see a map, it sends the map pictures."],
             ["Agoda", "when you see hotels, it sends their photos."],
-            ["12Go", "when you open its search form on a route."],
+            ...(twelveGoForm ? [["12Go", "when you open its search form on a route."] as [string, string]] : []),
             ["Agoda, 12Go, Aviasales (through Travelpayouts) and Klook", "when you follow a link to them. The link can hold your dates, places and number of travellers, and a code that says you came from us, so we may earn a commission. It never holds your email address."],
           ]}
         />

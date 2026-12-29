@@ -315,11 +315,13 @@ check("hotel files have no address of their own", async () => {
   }
 });
 const FORM = "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg";
-check("12Go form: with TWELVE_GO_FORM on", async () => {
+const FORM_NOTICE = /when you open its search form on a route/;
+check("12Go form: with TWELVE_GO_FORM on, and named in the privacy notice", async () => {
   const r = await get(FORM);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("content-security-policy"), "frame-ancestors 'self'");
   assert.equal((await get("/embed/12go-form?from=<script>")).status, 400);
+  assert.match(await (await get("/privacy")).text(), FORM_NOTICE);
 });
 check("live prices (Agoda)", async () => {
   const { prices } = await (await post("/api/prices", PRICES)).json();
@@ -426,7 +428,7 @@ check("with both 12Go jobs on, the cron run looks up one 12Go name, one timetabl
   assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
   assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
 });
-check("by default the cron run asks 12Go nothing, still looks up five roads, a visitor's timetable works, and there is no 12Go form", async () => {
+check("by default the cron run asks 12Go nothing, still looks up five roads, a visitor's timetable works, and there is no 12Go form, nor a word of it in the privacy notice", async () => {
   const runtime = start({ bindings: SECRETS, resourcePersistencePath: undefined });
   try {
     const url = await runtime.ready;
@@ -439,6 +441,9 @@ check("by default the cron run asks 12Go nothing, still looks up five roads, a v
     assert.equal((await (await get(new URL(LEG, url))).json()).status, "ok");
     assert.ok(sent["12go"] > asked);
     assert.equal((await get(new URL(FORM, url))).status, 404);
+    const notice = await (await get(new URL("/privacy", url))).text();
+    assert.match(notice, /when you follow a link to them/);
+    assert.doesNotMatch(notice, FORM_NOTICE);
   } finally {
     await runtime.dispose();
   }
