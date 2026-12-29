@@ -51,9 +51,10 @@ describe("Workers AI provider", () => {
     expect(options?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("gives up after 30 seconds, even if the binding doesn't", async () => {
+  it("gives up after 12 seconds, even if the binding doesn't", async () => {
     run.mockReturnValue(new Promise(() => {}));
     const answer = expect(provider().askForJson(INPUT)).rejects.toMatchObject({ kind: "failed", code: "timeout" });
+    expect(TIMEOUT_MS).toBe(12_000);
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
     expect(log).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);

@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiError, type AiProvider } from "../ai";
 import { placeEntries } from "../place-index";
 import type { SuggestRequest } from "./options";
-import { cacheKey, createSuggestionService } from "./service";
+import { cacheKey, createSuggestionService, ROUTES_TIMEOUT_MS } from "./service";
+import { createWorkersAiProvider } from "../ai/workers-ai";
+import { createMemoryStore } from "../store";
 
 const REQUEST: SuggestRequest = {
   countryCode: "TH",
@@ -30,6 +32,10 @@ let askForJson: ReturnType<typeof vi.fn<AiProvider["askForJson"]>>;
 const service = (dailyCap = 200, provider: AiProvider | null = { label: "Test AI", askForJson }) =>
   createSuggestionService({ getProvider: () => provider, entries: placeEntries, dailyCap });
 
+/** A route of our own, with why the AI gave none. */
+const ours = (because: string) => ({ ok: true, generatedBy: null, because, options: [expect.objectContaining({ stops: expect.any(Array) })] });
+const byAi = (result: { ok: boolean; generatedBy?: string | null }) => result.ok && result.generatedBy === "Test AI";
+
 beforeEach(() => {
   askForJson = vi.fn<AiProvider["askForJson"]>().mockResolvedValue(GOOD);
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -44,7 +50,7 @@ describe("suggestion service", () => {
     expect((await suggest(REQUEST, "a")).ok).toBe(true);
     resting = true;
     expect((await suggest(REQUEST, "b")).ok).toBe(true);
-    for (const visitor of ["c", "d", "e"]) expect(await suggest({ ...REQUEST, pace: "packed" }, visitor)).toEqual({ ok: false, error: "resting" });
+    for (const visitor of ["c", "d", "e"]) expect(await suggest({ ...REQUEST, pace: "packed" }, visitor)).toEqual(ours("resting"));
     expect(askForJson).toHaveBeenCalledTimes(1);
     resting = false;
     expect((await suggest({ ...REQUEST, pace: "packed" }, "f")).ok).toBe(true);
@@ -52,7 +58,7 @@ describe("suggestion service", () => {
 
   it("rests when the AI says the day's allocation is used up", async () => {
     askForJson.mockRejectedValue(new AiError("resting", "3036"));
-    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "resting" });
+    expect(await service()(REQUEST, "ip")).toEqual(ours("resting"));
   });
 
   it("returns checked routes with their places", async () => {
@@ -132,8 +138,64 @@ describe("suggestion service", () => {
   it("does not cache failures", async () => {
     askForJson.mockRejectedValueOnce(new AiError("failed", "500"));
     const suggest = service();
-    expect(await suggest(REQUEST, "ip")).toEqual({ ok: false, error: "failed" });
-    expect((await suggest(REQUEST, "ip")).ok).toBe(true);
+    expect(await suggest(REQUEST, "ip")).toEqual(ours("failed"));
+    expect(byAi(await suggest(REQUEST, "ip"))).toBe(true);
+  });
+
+  describe("a route of our own instead of the AI's", () => {
+    const start = Date.parse("2027-01-01T00:00:00Z");
+
+    it("after 12 seconds, not 30, when Workers AI is slow", async () => {
+      vi.useFakeTimers({ now: start });
+      try {
+        // AbortSignal.timeout doesn't follow fake timers by itself.
+        vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(new DOMException("slow", "TimeoutError")), ms);
+          return controller.signal;
+        });
+        const run = vi.fn(() => new Promise(() => {}));
+        const store = createMemoryStore();
+        const suggest = createSuggestionService({ getProvider: () => createWorkersAiProvider({ ai: { run }, store }), entries: placeEntries, dailyCap: 200, store });
+        let answer: unknown;
+        const waiting = suggest(REQUEST, "ip").then((result) => (answer = result));
+        expect(ROUTES_TIMEOUT_MS).toBe(12_000);
+        await vi.advanceTimersByTimeAsync(11_999);
+        expect(answer).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(1);
+        await waiting;
+        expect(answer).toEqual(ours("failed"));
+        expect(run).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("counts towards no limit: the visitor's minute and day, or everyone's day", async () => {
+      const suggest = service(6);
+      askForJson.mockRejectedValue(new AiError("failed", "timeout"));
+      for (let i = 0; i < 40; i++) expect(await suggest(REQUEST, "ip", start)).toEqual(ours("failed"));
+      // Nor when the reply was of no use.
+      askForJson.mockResolvedValue({ options: [] });
+      for (let i = 0; i < 40; i++) expect(await suggest(REQUEST, "ip", start)).toEqual(ours("no-options"));
+      // All five of the minute, and everyone's six, are still there.
+      askForJson.mockResolvedValue(GOOD);
+      const paces = [14, 15, 16, 17, 18].map((day) => ({ ...REQUEST, endDate: `2027-11-${day}` }));
+      for (const request of paces) expect(byAi(await suggest(request, "ip", start))).toBe(true);
+      expect(await suggest(REQUEST, "ip", start)).toEqual(ours("busy"));
+      expect(byAi(await suggest(REQUEST, "other", start))).toBe(true);
+      expect(await suggest({ ...REQUEST, pace: "packed" }, "third", start)).toEqual(ours("busy"));
+    });
+
+    it("is not given for Show different ideas, which leaves the routes on screen", async () => {
+      askForJson.mockRejectedValue(new AiError("failed", "500"));
+      expect(await service()({ ...REQUEST, refresh: 1, avoid: [["phuket", "koh-lanta"]] }, "ip")).toEqual({ ok: false, error: "failed" });
+    });
+
+    it("leaves the error where our own list has nothing to use (Myanmar, held back)", async () => {
+      askForJson.mockRejectedValue(new AiError("failed", "500"));
+      expect(await service()({ ...REQUEST, countryCode: "MM" }, "ip")).toEqual({ ok: false, error: "failed" });
+    });
   });
 
   describe("limits per visitor", () => {
@@ -181,7 +243,7 @@ describe("suggestion service", () => {
     const now = Date.parse("2027-01-01T00:00:00Z");
     expect((await suggest(REQUEST, "a", now)).ok).toBe(true);
     expect((await suggest({ ...REQUEST, pace: "packed" }, "b", now)).ok).toBe(true);
-    expect(await suggest({ ...REQUEST, pace: "relaxed" }, "c", now)).toEqual({ ok: false, error: "busy" });
+    expect(await suggest({ ...REQUEST, pace: "relaxed" }, "c", now)).toEqual(ours("busy"));
     // Cached answers cost nothing, so they are still given.
     expect((await suggest(REQUEST, "d", now)).ok).toBe(true);
     expect(askForJson).toHaveBeenCalledTimes(2);
@@ -189,12 +251,12 @@ describe("suggestion service", () => {
 
   it("reports the AI's rate limit as busy", async () => {
     askForJson.mockRejectedValueOnce(new AiError("busy", "429"));
-    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "busy" });
+    expect(await service()(REQUEST, "ip")).toEqual(ours("busy"));
   });
 
-  it("reports no options when nothing survives checking", async () => {
+  it("gives a route of our own when nothing survives checking", async () => {
     askForJson.mockResolvedValueOnce({ options: [{ title: "x", stops: [{ placeId: "atlantis", nights: 21 }] }] });
-    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "no-options" });
+    expect(await service()(REQUEST, "ip")).toEqual(ours("no-options"));
   });
 
   it("does not call the AI where there are too few places", async () => {
@@ -203,9 +265,9 @@ describe("suggestion service", () => {
   });
 
   it("is unavailable without a configured provider, or when the AI rejects our key", async () => {
-    expect(await service(200, null)(REQUEST, "ip")).toEqual({ ok: false, error: "unavailable" });
+    expect(await service(200, null)(REQUEST, "ip")).toEqual(ours("unavailable"));
     askForJson.mockRejectedValue(new AiError("rejected", "403"));
-    expect(await service()(REQUEST, "ip")).toEqual({ ok: false, error: "unavailable" });
+    expect(await service()(REQUEST, "ip")).toEqual(ours("unavailable"));
   });
 
   describe("Show different ideas (refresh)", () => {

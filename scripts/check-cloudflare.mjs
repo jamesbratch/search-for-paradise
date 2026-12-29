@@ -93,12 +93,15 @@ async function outside(request) {
 
 /** Workers AI, behind Cloudflare's own binding code, which the runtime points at this address. */
 let allocationUsed = false;
+/** Workers AI down: every request to it fails. */
+let aiDown = false;
 const aiServer = createServer(async (request, response) => {
   sent.ai++;
   const asked = await text(request);
   await wait(50);
   const answer = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   if (allocationUsed) return answer(429, { name: "AccountLimited", internalCode: 3036, description: "You have used up your daily free allocation of 10,000 neurons." });
+  if (aiDown) return answer(500, { name: "InferenceUpstreamError", internalCode: 3043, description: "Internal server error." });
   assert.equal(request.headers["mf-header-cf-consn-model-id"], "@cf/openai/gpt-oss-120b");
   const reply = (content) => answer(200, { choices: [{ message: { content: JSON.stringify(content) }, finish_reason: "stop" }], usage: { prompt_tokens: 900, completion_tokens: 300, neurons: 49.1 } });
   if (asked.includes("mentions")) {
@@ -362,6 +365,23 @@ check("a trip in words: understood, then ideas from our list, each asked for onc
   assert.ok(logs.some((line) => line.includes("Workers AI reply") && line.includes("neuronsToday")));
   assert.ok(!logs.some((line) => line.includes("Siargao Island, can you")));
 });
+check("the AI down: a route from our own list, counted towards no limit, and the AI asked again next time", async () => {
+  const trip = { countryCode: "PH", startDate: day(40), endDate: day(68), interests: ["diving", "island-hopping", "nature", "surf"], pace: "balanced" };
+  const ask = async () => (await post("/api/suggest", trip, { ip: "203.0.113.40" })).json();
+  aiDown = true;
+  try {
+    for (let i = 0; i < 7; i++) {
+      const before = sent.ai;
+      const { generatedBy, because, options } = await ask();
+      assert.deepEqual([generatedBy, because, options.length], [null, "failed", 1]);
+      assert.deepEqual(options[0].stops.map((s) => s.place.name), ["Moalboal", "Siquijor Island", "Camiguin", "Siargao Island"]);
+      assert.equal(options[0].stops.reduce((sum, s) => sum + s.nights, 0), 28);
+      assert.ok(sent.ai > before);
+    }
+  } finally {
+    aiDown = false;
+  }
+});
 check("the AI's free allocation used up: a calm answer, and it isn't asked again", async () => {
   const runtime = start({ resourcePersistencePath: undefined });
   allocationUsed = true;
@@ -374,7 +394,7 @@ check("the AI's free allocation used up: a calm answer, and it isn't asked again
       answers.push(await fetch(new URL("/api/suggest", url), { method: "POST", headers, body: JSON.stringify(body) }));
     }
     answers.push(await fetch(new URL("/api/ideas", url), { method: "POST", headers, body: JSON.stringify({ text: "somewhere warm and sunny" }) }));
-    const kinds = await Promise.all(answers.map(async (r) => (await r.json()).error));
+    const kinds = await Promise.all(answers.map(async (r) => { const a = await r.json(); return a.because ?? a.error; }));
     // In the first ten minutes of a UTC day it may be about the day before.
     if (Date.now() % 86_400_000 < 600_000) return;
     assert.deepEqual(kinds, ["resting", "resting", "resting"]);
@@ -479,15 +499,15 @@ check("without PREVIEW_PASSWORD everything is shut, whatever is sent", async () 
 });
 check("limits: per visitor, by CF-Connecting-IP; X-Forwarded-For changes nothing; only asking the AI counts", async () => {
   const before = sent.ai;
-  const ask = async (body, i = 0, ip = "203.0.113.9") => (await post("/api/suggest", body, { ip, headers: { "x-forwarded-for": `198.51.100.${i}` } })).status;
+  const ask = async (body, i = 0, ip = "203.0.113.9") => (await post("/api/suggest", body, { ip, headers: { "x-forwarded-for": `198.51.100.${i}` } })).json().then((a) => a.because ?? (a.generatedBy ? "ai" : a.error));
   // Kept since the check above.
-  for (let i = 0; i < 8; i++) assert.equal(await ask(IDEAS, i), 200);
+  for (let i = 0; i < 8; i++) assert.equal(await ask(IDEAS, i), "ai");
   const statuses = [];
   for (let i = 0; i < 6; i++) statuses.push(await ask({ ...IDEAS, endDate: day(48 + i), pace: "relaxed" }, i));
-  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
+  assert.deepEqual(statuses, ["ai", "ai", "ai", "ai", "ai", "busy"]);
   assert.equal(sent.ai, before + 5);
-  assert.equal(await ask(IDEAS), 200);
-  assert.equal(await ask({ ...IDEAS, endDate: day(53), pace: "relaxed" }, 0, "203.0.113.10"), 200);
+  assert.equal(await ask(IDEAS), "ai");
+  assert.equal(await ask({ ...IDEAS, endDate: day(53), pace: "relaxed" }, 0, "203.0.113.10"), "ai");
 });
 check("a 12Go block stops every request, and outlives a restart, like the caches", async () => {
   twelveGoBlocks = true;

@@ -63,12 +63,25 @@ export const ERRORS: Record<SuggestError, string> = {
   "too-few-places": "We don’t know enough places here to suggest routes yet. Pick places yourself.",
 };
 
-type Results = {
+/** Under "Here's a route from our list.": why there are no AI ideas, and whether to try again. */
+export const WHY_OURS: Record<SuggestError, string> = {
+  busy: "AI ideas are busy right now — try again for more.",
+  failed: "AI ideas are busy right now — try again for more.",
+  resting: "AI ideas are resting until tomorrow — try again after midnight UTC for more.",
+  unavailable: "AI ideas aren’t available at the moment.",
+  "no-options": "The AI had no ideas we could use this time — try again for more.",
+  "too-few-places": "",
+};
+
+/** `generatedBy` null: a route of our own, and `because` is why the AI gave none. */
+type Answer = { generatedBy: string | null; because?: SuggestError; options: SuggestedRoute[] };
+type Results = Answer & {
   key: string;
-  generatedBy: string;
-  options: SuggestedRoute[];
   values: Values;
 };
+
+const askForRoutes = (body: string, signal?: AbortSignal) =>
+  fetch("/api/suggest", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal });
 
 /** The request body sent for "Show different ideas", or null once the visit's refreshes are used. */
 export function refreshRequest(
@@ -166,12 +179,7 @@ export function SuggestScreen({
     const formPath = suggestPath(countryCode, values, { interests: url.interests, pace: url.pace });
     async function load() {
       try {
-        const response = await fetch("/api/suggest", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: requestKey,
-          signal: controller.signal,
-        });
+        const response = await askForRoutes(requestKey!, controller.signal);
         if (!response.ok) {
           const kind = await errorIn(response);
           if (controller.signal.aborted) return;
@@ -179,9 +187,10 @@ export function SuggestScreen({
           window.history.replaceState(null, "", formPath);
           return;
         }
-        const { generatedBy, options } = await response.json();
-        setResults({ key: requestKey!, generatedBy, options, values });
-        setShownSets([options]);
+        const answer: Answer = await response.json();
+        if (controller.signal.aborted) return;
+        setResults({ ...answer, key: requestKey!, values });
+        setShownSets([answer.options]);
       } catch {
         if (controller.signal.aborted) return;
         setError("failed");
@@ -217,6 +226,8 @@ export function SuggestScreen({
     event.preventDefault();
     if (problem || loading || !canSuggest) return;
     setError(null);
+    // A route of our own is only shown until the AI answers: ask again.
+    if (results?.generatedBy === null) setResults(null);
     const choices = { interests, pace };
     // The form entry keeps these choices, so Back from the routes returns to them.
     window.history.replaceState(null, "", suggestPath(countryCode, values, choices));
@@ -246,16 +257,28 @@ export function SuggestScreen({
     const body = request && shown ? refreshRequest(request, refreshesUsed, shownSets) : null;
     if (!body || !shown) return null;
     try {
-      const response = await fetch("/api/suggest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const response = await askForRoutes(JSON.stringify(body));
       if (!response.ok) return await errorIn(response);
-      const { generatedBy, options } = await response.json();
+      const answer: Answer = await response.json();
       setRefreshesUsed(body.refresh);
-      setShownSets((sets) => [...sets, options]);
-      setResults({ ...shown, generatedBy, options });
+      setShownSets((sets) => [...sets, answer.options]);
+      setResults({ ...shown, ...answer });
+      return null;
+    } catch {
+      return "failed";
+    }
+  }
+
+  /** From a route of our own: the same question again. Uses none of the visit's refreshes. */
+  async function askAiAgain(): Promise<SuggestError | null> {
+    if (!shown) return null;
+    try {
+      const response = await askForRoutes(shown.key);
+      if (!response.ok) return await errorIn(response);
+      const answer: Answer = await response.json();
+      if (answer.generatedBy === null) return answer.because ?? "failed";
+      setResults({ ...shown, ...answer, because: undefined });
+      setShownSets([answer.options]);
       return null;
     } catch {
       return "failed";
@@ -269,7 +292,7 @@ export function SuggestScreen({
         results={shown}
         onBack={backToForm}
         refreshesLeft={MAX_REFRESHES - refreshesUsed}
-        onRefresh={showDifferentIdeas}
+        onRefresh={shown.generatedBy === null ? askAiAgain : showDifferentIdeas}
       />
     );
   }
@@ -410,7 +433,9 @@ export function SuggestResults({
   /** Resolves with an error, or null once the new ideas are shown. */
   onRefresh: () => Promise<SuggestError | null>;
 }) {
-  const { values, options, generatedBy } = results;
+  const { values, options, generatedBy, because = "failed" } = results;
+  /** Ours, not the AI's: the button then asks the AI again. */
+  const ours = generatedBy === null;
   const nights = options[0].stops.reduce((sum, s) => sum + s.nights, 0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<SuggestError | null>(null);
@@ -440,10 +465,17 @@ export function SuggestResults({
         <p className="text-sm text-slate-600">
           {formatDates(values.arrive, values.leave)} · {formatNights(nights)}
         </p>
-        <p className="mt-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-950">
-          <strong>AI suggestions</strong> · generated by {generatedBy}. Places are
-          from our list; check transport and weather before booking.
-        </p>
+        {ours ? (
+          <p role="status" className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-950">
+            <strong>Here’s a route from our list.</strong> {WHY_OURS[because]} Check transport and
+            weather before booking.
+          </p>
+        ) : (
+          <p className="mt-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-950">
+            <strong>AI suggestions</strong> · generated by {generatedBy}. Places are
+            from our list; check transport and weather before booking.
+          </p>
+        )}
       </header>
 
       <ol
@@ -456,6 +488,7 @@ export function SuggestResults({
             key={`${results.key}:${option.stops.map((s) => s.place.id).join(",")}`}
             option={option}
             values={values}
+            ours={ours}
           />
         ))}
       </ol>
@@ -464,16 +497,19 @@ export function SuggestResults({
         <button
           type="button"
           onClick={refresh}
-          disabled={refreshing || refreshesLeft <= 0}
+          disabled={refreshing || (!ours && refreshesLeft <= 0)}
           className="h-11 w-full cursor-pointer rounded-lg border border-teal-700 px-4 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-500 md:w-auto"
         >
-          {refreshing ? "Finding different ideas…" : "Show different ideas"}
+          {ours
+            ? refreshing ? "Asking for AI ideas…" : "Try AI ideas again"
+            : refreshing ? "Finding different ideas…" : "Show different ideas"}
         </button>
         <p aria-live="polite" className="w-full max-w-60 text-xs text-slate-600">
           {refreshing ? (
             <FindingIdeas first="This usually takes about 10 seconds." />
           ) : refreshError
             ? REFRESH_ERRORS[refreshError]
+            : ours ? null
             : refreshesLeft > 0
               ? `${refreshesLeft} more ${refreshesLeft === 1 ? "set" : "sets"} of ideas this visit`
               : "That’s all the new ideas for this visit."}
@@ -488,7 +524,8 @@ export function SuggestResults({
 export const routeFacts = (option: SuggestedRoute) =>
   `${option.stops.length} stops · ${formatNights(option.stops.reduce((sum, s) => sum + s.nights, 0))}`;
 
-export function OptionCard({ option, values }: { option: SuggestedRoute; values: Values }) {
+/** `ours`: a route from our own list, so nothing on it is called an AI suggestion. */
+export function OptionCard({ option, values, ours = false }: { option: SuggestedRoute; values: Values; ours?: boolean }) {
   /** Towns picked for stops the AI gave as a region ("Palawan"), by region id. */
   const [picked, setPicked] = useState<Record<string, Place>>({});
   const stops = option.stops.map((stop) => ({ ...stop, place: picked[stop.place.id] ?? stop.place }));
@@ -508,8 +545,8 @@ export function OptionCard({ option, values }: { option: SuggestedRoute; values:
       <div className="flex flex-1 flex-col p-3">
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-lg leading-snug font-semibold">{option.title}</h2>
-          <span className="mt-0.5 shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-950">
-            AI suggestion
+          <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${ours ? "bg-teal-50 text-teal-950" : "bg-violet-50 text-violet-950"}`}>
+            {ours ? "From our list" : "AI suggestion"}
           </span>
         </div>
         <p className="text-sm text-slate-600">{routeFacts(option)}</p>
@@ -539,6 +576,7 @@ export function OptionCard({ option, values }: { option: SuggestedRoute; values:
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1">
+                {stop.travel && <p className="text-xs text-slate-600">{stop.travel}</p>}
                 <span className="font-medium">{stop.place.name}</span>{" "}
                 <span className="text-slate-600">{formatNights(stop.nights)}</span>{" "}
                 <CoverageLabel place={stop.place} />

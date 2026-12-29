@@ -10,6 +10,7 @@ import { nightsBetween } from "../trip-logic";
 import type { Place } from "../types";
 import { buildCandidates } from "./candidates";
 import type { SuggestError } from "./errors";
+import { fallbackRoute } from "./fallback";
 import { stopRange, type SuggestRequest } from "./options";
 import { buildPrompt, responseSchema } from "./prompt";
 import { validateSuggestions } from "./validate";
@@ -29,7 +30,8 @@ export type SuggestedRoute = {
   summary: string;
   seasonNote: string | null;
   /** `picker` is set for a region that is never a stop: the user picks a town. */
-  stops: { place: Place; nights: number; picker?: RegionPicker }[];
+  /** `travel`, on our own routes only: the rough guide to getting there from the stop before. Never a time. */
+  stops: { place: Place; nights: number; picker?: RegionPicker; travel?: string }[];
 };
 
 /** Regions the model might name anyway, though they are never candidates. */
@@ -41,6 +43,8 @@ const PICKER_REGIONS = REGIONS.filter((r) => !r.addable).map((r) => ({
 
 export type SuggestResult =
   | { ok: true; generatedBy: string; options: SuggestedRoute[] }
+  /** Our own route, not the AI's: `because` says why there is no answer from it. */
+  | { ok: true; generatedBy: null; because: SuggestError; options: SuggestedRoute[] }
   | { ok: false; error: SuggestError };
 
 /**
@@ -50,6 +54,9 @@ export type SuggestResult =
 export const cacheKey = (r: SuggestRequest, nights: number) =>
   [r.countryCode, r.startDate.slice(0, 7), nights, r.interests.toSorted().join("+"), r.pace].join("|");
 
+/** For the whole of one question for routes, a second try included. After it, our own route is shown. */
+export const ROUTES_TIMEOUT_MS = 12_000;
+
 const DEFAULT_DAILY_CAP = 200;
 /** SUGGEST_DAILY_CAP: AI calls a day for everyone. */
 export const dailyCapFrom = (setting: string | undefined) => {
@@ -58,9 +65,10 @@ export const dailyCapFrom = (setting: string | undefined) => {
 };
 
 export type AiAnswer =
-  | { ok: true; raw: unknown; label: string }
+  /** `giveBack`: takes the question off the visitor's and everyone's counts again. */
+  | { ok: true; raw: unknown; label: string; giveBack: () => void }
   /** `asked`: false when the AI never got the question, so nothing was counted. */
-  | { ok: false; error: SuggestError; asked: boolean };
+  | { ok: false; error: SuggestError; asked: boolean; giveBack: () => void };
 
 /**
  * The only way to ask the AI, within the limits: 5 a minute and 30 a day per visitor, and
@@ -74,29 +82,45 @@ export function createAiGate({ getProvider, dailyCap, store }: { getProvider: ()
 
   return async function askAi(request: AiRequest, visitor: string, now: number): Promise<AiAnswer> {
     const provider = getProvider();
-    if (!provider) return { ok: false, error: "unavailable", asked: false };
-    if (provider.isResting?.(now)) return { ok: false, error: "resting", asked: false };
+    const nothingCounted = () => {};
+    if (!provider) return { ok: false, error: "unavailable", asked: false, giveBack: nothingCounted };
+    if (provider.isResting?.(now)) return { ok: false, error: "resting", asked: false, giveBack: nothingCounted };
     const limit = !minute.hasRoom(visitor, now) ? "visitor-minute" : !day.hasRoom(visitor, now) ? "visitor-day" : !everyone.hasRoom("all", now) ? "everyone-day" : null;
     if (limit) {
       // Which limit, never whose.
       console.info("AI not asked", { limit });
-      return { ok: false, error: "busy", asked: false };
+      return { ok: false, error: "busy", asked: false, giveBack: nothingCounted };
     }
+    // Counted before it is sent, so that several at once can't pass the limits.
     minute(visitor, now);
     day(visitor, now);
     everyone("all", now);
+    const giveBack = () => {
+      minute.giveBack(visitor, now);
+      day.giveBack(visitor, now);
+      everyone.giveBack("all", now);
+    };
     try {
-      return { ok: true, raw: await provider.askForJson(request), label: provider.label };
+      return { ok: true, raw: await provider.askForJson(request), label: provider.label, giveBack };
     } catch (error) {
       const kind = error instanceof AiError ? error.kind : "failed";
-      return { ok: false, error: kind === "rejected" ? "unavailable" : kind, asked: true };
+      return { ok: false, error: kind === "rejected" ? "unavailable" : kind, asked: true, giveBack };
     }
   };
+}
+
+/** Our own route when there is no answer from the AI; the error itself where our list has none. */
+export function withoutAi(request: SuggestRequest, entries: SearchEntry[], error: SuggestError): SuggestResult {
+  // "Show different ideas" leaves the routes already on screen, so it needs none.
+  const route = request.refresh ? null : fallbackRoute(request, entries);
+  return route ? { ok: true, generatedBy: null, because: error, options: [route] } : { ok: false, error };
 }
 
 /**
  * Suggestions, within the AI's limits (createAiGate). Answers are cached for 24 hours,
  * and a cached one counts towards no limit; "Show different ideas" always asks the AI.
+ * When the AI has no answer in time, the visitor gets a route of our own instead
+ * (fallback.ts): it counts towards no limit and is never cached, so trying again asks the AI.
  */
 export function createSuggestionService({
   getProvider,
@@ -124,11 +148,19 @@ export function createSuggestionService({
       .map((route) => route.filter((id) => known.has(id)))
       .filter((route) => route.length > 0);
     const answer = await askAi(
-      { ...buildPrompt(request, nights, candidates, stops, avoid), responseSchema: responseSchema(stops) },
+      { ...buildPrompt(request, nights, candidates, stops, avoid), responseSchema: responseSchema(stops), timeoutMs: ROUTES_TIMEOUT_MS },
       visitor,
       now,
     );
-    if (!answer.ok) return { ok: false, error: answer.error };
+    const ownRoute = (error: SuggestError) => {
+      const result = withoutAi(request, entries, error);
+      if (result.ok) {
+        answer.giveBack();
+        console.info("Route from our own list", { because: error });
+      }
+      return result;
+    };
+    if (!answer.ok) return ownRoute(answer.error);
 
     const { options, corrections } = validateSuggestions(answer.raw, {
       candidates,
@@ -137,7 +169,7 @@ export function createSuggestionService({
       pickers: PICKER_REGIONS.filter((r) => getPlace(r.id)?.countryCode === request.countryCode),
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);
-    if (!options.length) return { ok: false, error: "no-options" };
+    if (!options.length) return ownRoute("no-options");
     return {
       ok: true,
       generatedBy: answer.label,
@@ -170,7 +202,7 @@ export function createSuggestionService({
     try {
       const result = await work;
       // Only good answers are remembered; anything else may work next time.
-      if (result.ok || result.error === "too-few-places") store.set(`idea:${key}`, result, now + CACHE_MS);
+      if (result.ok ? result.generatedBy !== null : result.error === "too-few-places") store.set(`idea:${key}`, result, now + CACHE_MS);
       return result;
     } finally {
       inFlight.delete(key);

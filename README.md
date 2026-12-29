@@ -500,8 +500,21 @@ travel times is removed. Answers are cached for 24 hours per country, month, len
 interests and pace.
 
 The AI is gpt-oss-120b on Cloudflare Workers AI (`src/lib/ai/workers-ai.ts`), through the
-Worker's `AI` binding, so it needs no key. A request may take 30 seconds, a second try
-included (10 for the words on trip ideas); after 3 the page says "Finding ideas for you…". Optional: `AI_PROVIDER` (default
+Worker's `AI` binding, so it needs no key. A request may take 12 seconds, a second try
+included (10 for the words on trip ideas); after 3 the page says "Finding ideas for you…".
+
+When the AI fails, takes longer, is resting or a limit is reached, the visitor gets one route
+from our own list instead (`src/lib/suggest/fallback.ts`), labelled as ours, with "Try AI ideas
+again". It uses only places with tags (a place held back, for UK travel advice say, has none)
+and with hotels, counts each interest once, keeps stops near each other, sets the number of
+stops by the pace, and gives the leg cards' rough guides, never a time. Island hopping is met by
+stops on two islands or more; there is no data for Budget and Luxury, so the route says they
+aren't matched. It counts towards none of the limits below and isn't cached. Neurons are still
+counted: a request that timed out may have used them. Where our list has fewer than two places
+(Singapore, Brunei, Timor-Leste, Myanmar), and for "Show different ideas", the page says so
+instead.
+
+Optional: `AI_PROVIDER` (default
 `workers-ai`) and `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200). Each
 address may ask the AI 5 times a minute and 30 a day; answers already kept, or from our own data,
 don't count. All ideas requests, AI or not, are limited to 60 a minute.
@@ -511,8 +524,8 @@ Cloudflare gives an account 10,000 Neurons a day, for everything in it, starting
 the trial of 28 Dec 2026 a country request used about 155 and a trip in words about 73 (two
 calls): some 65 or 137 a day. Each reply's log line, "Workers AI reply", has its Neurons and
 the day's total so far. Once fewer than 200 are left by our own count, or Cloudflare says they
-are used up (error 3036), nothing more is asked until the reset and visitors see "Ideas are
-resting until tomorrow"; answers already kept are still given. Our count leaves out anything
+are used up (error 3036), nothing more is asked until the reset and visitors get a route from our
+list, or "Ideas are resting until tomorrow"; answers already kept are still given. Our count leaves out anything
 else in the account that uses Workers AI. On Workers Paid, use past the allocation is billed;
 our own count still stops at the free amount.
 

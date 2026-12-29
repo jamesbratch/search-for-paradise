@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** An answer often takes 5 to 10 seconds, at most about 30 for each question to the AI. */
+/** An answer often takes 5 to 10 seconds, at most about 12 for each question to the AI. */
 const SLOW_MS = 3_000;
 
 /**

@@ -11,7 +11,7 @@ export type WorkersAi = {
 /** The best of the five compared in December 2026: no wrong place ids, 3–11 seconds a call. */
 export const WORKERS_AI_MODEL = "@cf/openai/gpt-oss-120b";
 /** For the whole of one request, a second try included, unless it sets its own. Waiting is free: the Durable Object only pays for CPU. */
-export const TIMEOUT_MS = 30_000;
+export const TIMEOUT_MS = 12_000;
 /** Before asking once more when Cloudflare is out of capacity. */
 export const CAPACITY_WAIT_MS = 2_000;
 

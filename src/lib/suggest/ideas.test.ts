@@ -548,10 +548,10 @@ describe("the service", () => {
     const route = { countryCode: "TH", startDate: "2027-11-03", endDate: "2027-11-24", interests: ["beaches"], pace: "balanced" } as const;
     const capped = setup({ dailyCap: 1 });
     await capped.service.ideas(NEAR_SIARGAO, "a", NOW);
-    expect(await capped.suggest({ ...route, interests: ["beaches"] } as never, "b", NOW)).toEqual({ ok: false, error: "busy" });
+    expect(await capped.suggest({ ...route, interests: ["beaches"] } as never, "b", NOW)).toMatchObject({ generatedBy: null, because: "busy" });
     const { service, suggest } = setup();
     for (let days = 1; days <= 5; days++) await service.ideas({ ...NEAR_SIARGAO, days }, "a", NOW);
-    expect(await suggest({ ...route, interests: ["beaches"] } as never, "a", NOW)).toEqual({ ok: false, error: "busy" });
+    expect(await suggest({ ...route, interests: ["beaches"] } as never, "a", NOW)).toMatchObject({ generatedBy: null, because: "busy" });
   });
 
   it("says nothing of prices to the AI", () => {

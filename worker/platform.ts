@@ -115,7 +115,9 @@ export const platform: Platform = {
       return await shared("suggest").suggest(request, visitor);
     } catch (error) {
       failed("suggest", error);
-      return { ok: false, error: "failed" };
+      // Loaded only here: it brings the whole list of places.
+      const [{ withoutAi }, { placeEntries }] = await Promise.all([import("../src/lib/suggest/service"), import("../src/lib/place-index")]);
+      return withoutAi(request, placeEntries, "failed");
     }
   },
 

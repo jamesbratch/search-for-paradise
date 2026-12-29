@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { placeEntries } from "../place-index";
+import { transportFor } from "../transport";
+import { fallbackRoute } from "./fallback";
+import { type Interest, INTERESTS, PACES, type Pace, type SuggestRequest } from "./options";
+import { tagsOf } from "./place-tags";
+import { hasPriceOrDuration } from "./validate";
+
+const PHILIPPINES: SuggestRequest = {
+  countryCode: "PH",
+  startDate: "2027-01-02",
+  endDate: "2027-01-30",
+  interests: ["diving", "island-hopping", "nature", "surf"],
+  pace: "balanced",
+};
+const route = (change: Partial<SuggestRequest> = {}) => fallbackRoute({ ...PHILIPPINES, ...change }, placeEntries);
+const stopsOf = (change?: Partial<SuggestRequest>) => route(change)!.stops.map((s) => [s.place.name, s.nights]);
+const hotels = new Map(placeEntries.map((e) => [e.place.id, e.hotelCount]));
+
+describe("the Philippines, 2 to 30 January, for diving, island hopping, nature and surf", () => {
+  it("relaxed: 3 longer stops", () => {
+    expect(stopsOf({ pace: "relaxed" })).toEqual([["Siquijor Island", 10], ["Camiguin", 9], ["Siargao Island", 9]]);
+  });
+
+  it("balanced: 4 stops on 4 islands, each next to the one before", () => {
+    expect(stopsOf()).toEqual([["Moalboal", 7], ["Siquijor Island", 7], ["Camiguin", 7], ["Siargao Island", 7]]);
+    expect(route()).toMatchObject({
+      title: "Moalboal to Siargao Island",
+      chips: ["Diving & snorkelling", "Island hopping", "Nature & hiking", "Surf"],
+      summary:
+        "Diving & snorkelling: Moalboal, Siquijor Island and Camiguin. Island hopping: stops on 4 islands. Nature & hiking: every stop. Surf: Siargao Island.",
+    });
+  });
+
+  it("packed: 6 stops", () => {
+    expect(stopsOf({ pace: "packed" })).toEqual([
+      ["Malapascua", 4], ["Moalboal", 5], ["Panglao", 4], ["Siquijor Island", 5], ["Camiguin", 5], ["Siargao Island", 5],
+    ]);
+  });
+
+  it("gives the leg cards' own guide between stops, not a time", () => {
+    expect(route()!.stops.map((s) => s.travel)).toEqual([undefined, ...Array(3).fill("Usually ferry, boat, bus or van")]);
+  });
+});
+
+describe("a route of our own", () => {
+  it("has fewer stops on a short trip, within the pace", () => {
+    expect(stopsOf({ endDate: "2027-01-09" })).toHaveLength(3);
+    expect(stopsOf({ endDate: "2027-01-04", pace: "packed" })).toHaveLength(2);
+  });
+
+  it("says which interests it couldn't match, and claims nothing for them", () => {
+    const thai = route({ countryCode: "TH", interests: ["beaches", "surf", "luxury"] })!;
+    expect(thai.chips).toEqual(["Beaches"]);
+    expect(thai.summary).toContain("Not matched: Surf and Luxury.");
+    expect(route({ countryCode: "LA", interests: ["budget"] })!.summary).toBe("Places on our list that are near each other. Not matched: Budget.");
+  });
+
+  it("is none where our list has under two places: Singapore, and Myanmar, which is held back", () => {
+    for (const countryCode of ["SG", "MM", "BN", "TL"] as const) expect(route({ countryCode })).toBeNull();
+  });
+
+  it("always: no held-back place, hotels at every stop, no place with its own area, and every night used", () => {
+    const interests = Object.keys(INTERESTS) as Interest[];
+    const choices = [...interests.map((i) => [i]), ...interests.flatMap((a, n) => interests.slice(n + 1).map((b) => [a, b])), PHILIPPINES.interests];
+    let routes = 0;
+    for (const countryCode of ["TH", "VN", "KH", "LA", "MY", "ID", "PH"] as const) {
+      for (const pace of Object.keys(PACES) as Pace[]) {
+        for (const [endDate, nights] of [["2027-01-04", 2], ["2027-01-12", 10], ["2027-01-30", 28]] as const) {
+          for (const chosen of choices) {
+            const found = route({ countryCode, pace, endDate, interests: chosen })!;
+            const what = `${countryCode} ${pace} ${nights} ${chosen}`;
+            const places = found.stops.map((s) => s.place);
+            routes++;
+            expect(places.length, what).toBeGreaterThanOrEqual(2);
+            expect(places.length, what).toBeLessThanOrEqual(PACES[pace].maxStops);
+            expect(new Set(places.map((p) => p.id)).size, what).toBe(places.length);
+            expect(found.stops.reduce((sum, s) => sum + s.nights, 0), what).toBe(nights);
+            expect(found.stops.every((s) => s.nights >= 1), what).toBe(true);
+            expect(places.every((p) => p.countryCode === countryCode && tagsOf(p.id).length > 0 && hotels.get(p.id)! > 0), what).toBe(true);
+            // The Philippines rule: in Mindanao only Siargao, Camiguin and Dinagat, islands of their own in our data.
+            expect(places.some((p) => transportFor(p.id).landmass === "mindanao"), what).toBe(false);
+            const cities = new Set(places.flatMap((p) => (p.kind === "area" ? [p.parentAgodaCityId] : [])));
+            expect(places.some((p) => p.kind !== "area" && cities.has(p.agodaCityId)), what).toBe(false);
+            expect(hasPriceOrDuration([found.title, found.summary, ...found.stops.map((s) => s.travel ?? "")].join(" ")), what).toBe(false);
+          }
+        }
+      }
+    }
+    expect(routes).toBe(7 * 3 * 3 * choices.length);
+  });
+
+  it("uses no place without hotels, or without tags", () => {
+    const changed = placeEntries.map((e) => (e.place.id === "agoda-105961" ? { ...e, hotelCount: 0 } : e));
+    expect(fallbackRoute(PHILIPPINES, changed)!.stops.map((s) => s.place.name)).not.toContain("Camiguin");
+    expect(stopsOf({ interests: ["food"], pace: "packed" }).flat()).not.toContain("Davao City");
+  });
+
+  it("finishes an island before leaving it", () => {
+    for (const interests of [["beaches", "surf"], ["nature", "diving"], ["island-hopping", "beaches"]] as Interest[][]) {
+      const lands = route({ countryCode: "ID", interests, pace: "packed" })!.stops.map((s) => transportFor(s.place.id).landmass);
+      const visits = lands.filter((land, i) => land !== lands[i - 1]);
+      expect(new Set(visits).size, `${interests}: ${lands}`).toBe(visits.length);
+    }
+  });
+});
