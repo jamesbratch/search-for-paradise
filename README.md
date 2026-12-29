@@ -133,10 +133,10 @@ the facts in `src/lib/legs.ts`. The first tier that fits:
 1. **timetable**: 12Go has typical times, whatever the distance, short boat hops and local
    rides too. Each mode with its typical price and time (a price range over three times its lowest
    shows as "from US$12"; the open timetable has it whole), and the route's page on 12Go when
-   both slugs are known, else 12Go's search form, filled in.
-2. Without a timetable, always with 12Go's search form:
+   both slugs are known, else "Search this leg on 12Go".
+2. Without a timetable, always with "Search this leg on 12Go":
    - **flight**: usually flown (250 km or more with an airport at both ends, or a far
-     airport, below). Aviasales leads; the form is one quieter line.
+     airport, below). Aviasales leads; 12Go is one quieter line.
    - **road**: by the road's length, under 30 km "Local trip · usually tricycle, taxi or
      van", else "Usually bus or van", with "120 km by road · about 2 h 40 min without
      traffic" from openrouteservice (below), which
@@ -278,7 +278,7 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
 - **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
   to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494&sub_id=sfp-deeplink`.
   (`sfp-deeplink` shows these bookings by source in 12Go's stats); otherwise the card has
-  the search form below. While 12Go is still being asked, a ground leg offers the route
+  "Search this leg on 12Go" (below). While 12Go is still being asked, a ground leg offers the route
   page if both slugs are known, and nothing if not. A slug is never
   guessed: 12Go answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit
   behind an AWS WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app
@@ -311,7 +311,15 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
   routes have no links of their own: the card's one 12Go button is above. Each
   lookup logs one line, e.g. `[timetable] phuket → koh-phi-phi: ok as
   Phuket/Koh-Phi-Phi, route link`.
-- **12Go search form** (`src/components/TwelveGoSearch.tsx`, `src/lib/twelve-go-form.ts`,
+- **"Search this leg on 12Go"**: a leg card with no typical timetable, or with one but
+  without both slugs, has this plain link in a new tab (on flight legs "Ferry or bus
+  instead? Search on 12Go"). It goes to the route's page with the travel date where both
+  slugs are known, as above, else to 12Go's front page
+  (`https://12go.asia/?z=17995494&sub_id=sfp-deeplink`), as a slug is never guessed.
+- **12Go search form, off unless `TWELVE_GO_FORM=on`**: 12Go's affiliate rules restrict
+  iframes, so nothing on the site frames 12Go until they agree. Off, `/embed/12go-form` is
+  a 404. The rest of this and the next point describe it when on.
+  (`src/components/TwelveGoSearch.tsx`, `src/lib/twelve-go-form.ts`,
   `src/app/embed/12go-form/route.ts`): a leg card with no typical timetable, or
   with one but without both slugs, shows "Search this leg on 12Go".
   Tapping it shows "Set the date to Thu 4 Feb, your travel day." (the day the

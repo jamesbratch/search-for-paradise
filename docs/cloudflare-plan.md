@@ -37,7 +37,7 @@ vinext is in beta [1], although npm has it at 1.4.9.
 | `/api/hotels` | Runs, but returns no hotels (section 4) | Same |
 | `/api/timetable` | Loads; tested only with a leg that never contacts 12Go | Same |
 | `/api/prices`, `/api/flights`, `/api/suggest` | Not tested: need keys | Not tested: need keys |
-| `/embed/12go-form` | Tested: 200, and 400 for bad input | Same |
+| `/embed/12go-form` | Tested: 200, and 400 for bad input (a 404 since 29 Dec 2026, unless `TWELVE_GO_FORM` is on) | Same |
 | MapLibre | Runs in the browser, so neither adapter should affect it. Check in a browser | Same |
 | Tailwind through `turbopack.rules` | Rules are ignored; `vinext init` adds a PostCSS config instead | Works, as it uses `next build` |
 | Cron and Durable Objects | Custom entry file that wraps vinext's handler | Also needs a custom entry file |
@@ -295,6 +295,9 @@ Steps 2 to 4 are "Phase A": local work on the `cloudflare` branch, with nothing 
   `TWELVE_GO_RESOLVER` to the Worker as Secrets, each set to `on`. Not paused: timetable requests a
   visitor starts, the name lookup that opening a leg can start, the one-week storage, and the
   openrouteservice road warm-up.
+
+  **The search form is off too (29 Dec 2026):** leg cards link to 12Go instead, and nothing on the site
+  frames it. If 12Go agrees to the frame, set `TWELVE_GO_FORM` to `on` in the same way.
 
   Why it matters (read 28 Dec 2026): the [Terms of Use](https://12go.asia/en/terms), 9.3, forbid
   without "express written consent" to "Use bots, scrapers, or similar automated tools to access,

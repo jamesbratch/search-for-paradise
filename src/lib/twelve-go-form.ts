@@ -2,6 +2,8 @@
 // for legs without a typical timetable. It runs only inside a sandboxed iframe
 // (/embed/12go-form), in the traveller's browser, once they ask for it; our server
 // never contacts 12Go for it. Safe for the browser and the server.
+// Off unless TWELVE_GO_FORM is "on" (29 Dec 2026: 12Go's rules restrict iframes, and they
+// haven't said yes): leg cards then link to 12Go, and the embed page is a 404.
 
 import { escapeHtml } from "./escape-html";
 import { TWELVE_GO_AFFILIATE_ID } from "./timetable/names.mjs";

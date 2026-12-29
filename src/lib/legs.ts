@@ -142,6 +142,9 @@ export function twelveGoLink({
   };
 }
 
+/** 12Go's own front page, for a leg without a route page we know of. */
+export const TWELVE_GO_HOME = `https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}`;
+
 export type Leg = {
   from: Place;
   to: Place;

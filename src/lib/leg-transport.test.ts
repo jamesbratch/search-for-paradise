@@ -49,7 +49,7 @@ describe("tier 1: 12Go has a timetable", () => {
     expect(legTransport({ leg: leg("phuket", "koh-phi-phi"), timetable: timetable(row("ferry", null, null)) })).not.toHaveProperty("duration");
   });
 
-  it("links to the route when both slugs are known, else to the filled-in form", () => {
+  it("links to the route when both slugs are known, else searches from 12Go's front page", () => {
     expect(legTransport({ leg: leg(GILI_T, GILI_AIR), timetable: FERRY }).primaryCta).toEqual({
       provider: "12go",
       kind: "route",
@@ -58,7 +58,7 @@ describe("tier 1: 12Go has a timetable", () => {
     });
     const oneSlug = leg(GILI_T, GILI_AIR, { to: { twelveGoSlug: null } });
     expect(legTransport({ leg: oneSlug, timetable: FERRY }).primaryCta).toEqual({
-      provider: "12go", kind: "search-form", from: "Gili Trawangan", to: "Gili Air",
+      provider: "12go", kind: "search", href: "https://12go.asia/?z=17995494&sub_id=sfp-deeplink", from: "Gili Trawangan", to: "Gili Air",
     });
   });
 
@@ -81,7 +81,7 @@ describe("flight legs", () => {
       tier: "timetable", primaryCta: { kind: "route" }, secondaryCta: aviasales,
     });
     expect(legTransport({ leg: flight, liveFlightsUrl: LIVE })).toMatchObject({
-      tier: "flight", source: "rough-guide", primaryCta: { kind: "search-form" }, secondaryCta: aviasales,
+      tier: "flight", source: "rough-guide", primaryCta: { kind: "search" }, secondaryCta: aviasales,
     });
   });
 
@@ -96,13 +96,13 @@ describe("flight legs", () => {
 });
 
 describe("tier 2a: a road goes all the way", () => {
-  it("is a local trip with 12Go's form, even when both slugs are known", () => {
+  it("is a local trip with a search on 12Go, on the route's page when both slugs are known", () => {
     const transport = legTransport({ leg: leg(LOBOC, PANGLAO) });
     expect(leg(LOBOC, PANGLAO).slugs).toEqual({ from: "loboc", to: "panglao" });
     expect(transport).toMatchObject({
       tier: "road",
       source: "rough-guide",
-      primaryCta: { provider: "12go", kind: "search-form", from: "Loboc", to: "Panglao" },
+      primaryCta: { provider: "12go", kind: "search", href: "https://12go.asia/en/travel/loboc/panglao?date=2027-02-06&z=17995494&sub_id=sfp-deeplink", from: "Loboc", to: "Panglao" },
     });
   });
 
@@ -141,10 +141,10 @@ describe("tier 2a: a road goes all the way", () => {
 });
 
 describe("tier 2b: no road goes there", () => {
-  it("is a boat trip with 12Go's form, never with a drive time", () => {
+  it("is a boat trip with a search on 12Go, never with a drive time", () => {
     for (const [from, to, label] of [[GILI_T, GILI_AIR, "Boat"], [KOH_RONG, KEP, "Boat + van"]]) {
       const transport: LegTransport = legTransport({ leg: leg(from, to), road: { distanceKm: 5, driveTimeMin: 10 } });
-      expect(transport).toMatchObject({ tier: "boat", modes: [{ label }], primaryCta: { kind: "search-form" } });
+      expect(transport).toMatchObject({ tier: "boat", modes: [{ label }], primaryCta: { kind: "search" } });
       expect(transport).not.toHaveProperty("driveTimeMin");
       expect(transport).not.toHaveProperty("roadDistanceKm");
     }
@@ -191,6 +191,6 @@ describe("tier 2c: Klook's private transfers", () => {
 describe("while 12Go hasn't answered", () => {
   it("offers the route's page when it is known, on ground legs", () => {
     expect(legTransport({ leg: leg(LOBOC, PANGLAO), checking: true })).toMatchObject({ tier: "road", primaryCta: { kind: "route" } });
-    expect(legTransport({ leg: leg(CEBU, SIARGAO), checking: true }).primaryCta.kind).toBe("search-form");
+    expect(legTransport({ leg: leg(CEBU, SIARGAO), checking: true }).primaryCta.kind).toBe("search");
   });
 });

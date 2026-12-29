@@ -40,6 +40,7 @@ export function TripPlanner({
   transport,
   klook = {},
   save = null,
+  twelveGoForm = false,
 }: {
   tripPlaces: Place[];
   /** Places near them that the map offers to add. */
@@ -51,6 +52,8 @@ export function TripPlanner({
   klook?: Record<string, KlookDestination>;
   /** What can be saved; null without accounts. */
   save?: SaveState | null;
+  /** TWELVE_GO_FORM: 12Go's own search form in a frame, in place of links to 12Go. */
+  twelveGoForm?: boolean;
 }) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
@@ -150,6 +153,7 @@ export function TripPlanner({
           undoStops={undo?.query === query ? undo.stops : null}
           onSuggestOrder={handleSuggestOrder}
           onCoveredHeightChange={setCoveredHeight}
+          twelveGoForm={twelveGoForm}
         />
         {/* The same map either way, so only one is ever open. */}
         <div

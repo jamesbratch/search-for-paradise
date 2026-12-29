@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { AffiliateTag } from "./Affiliate";
-import { MAIN_LINK, QUIET_LINK, TwelveGoSearch } from "./TwelveGoSearch";
+import { FLIGHT_LINK, MAIN_LINK, QUIET_LINK, QUIET_SEARCH_ACTION, QUIET_SEARCH_PROMPT, SEARCH_LABEL, TwelveGoSearch } from "./TwelveGoSearch";
 import {
   farAirportLines,
   FLIGHT_CHECKING,
@@ -64,6 +64,7 @@ export function LegCardView({
   onToggle,
   flights = null,
   flightsChecking = false,
+  twelveGoForm = false,
 }: {
   leg: Leg;
   transport: LegTransport;
@@ -81,6 +82,8 @@ export function LegCardView({
   flights?: FlightPreview | null;
   /** While they are being asked for. */
   flightsChecking?: boolean;
+  /** TWELVE_GO_FORM: 12Go's own search form in a frame, in place of the link to it. */
+  twelveGoForm?: boolean;
 }) {
   const panelId = useId();
   const { from, to, flight } = leg;
@@ -94,9 +97,9 @@ export function LegCardView({
   const islandNote = hasTimetable && listsNoBoat(timetable, byBoat) ? boatNote(from, to, mayFly) : null;
   // On flight legs flights lead: no 12Go status lines, and its search is a quieter line.
   const status = isFlight || hasTimetable ? null : checking ? (slow ? TIMETABLE_STILL_CHECKING : TIMETABLE_CHECKING) : unavailable ? TIMETABLE_UNAVAILABLE : null;
-  // A ground leg's form waits for 12Go's answer, which may bring the route's own page.
+  // A ground leg's search waits for 12Go's answer, which may bring the route's own page.
   const hasRoad = transport.roadDistanceKm !== undefined;
-  const showForm = primaryCta.kind === "search-form" && (isFlight || !checking);
+  const showSearch = primaryCta.kind === "search" && (isFlight || !checking);
   return (
     <>
       <p>
@@ -150,11 +153,20 @@ export function LegCardView({
         </div>
       )}
       {!hasTimetable && primaryCta.kind === "route" && <PartnerLink cta={primaryCta} leg={leg} quiet={transport.local} className="-mx-3 px-3" />}
-      {showForm && <TwelveGoSearch from={primaryCta.from} to={primaryCta.to} date={leg.date} quiet={isFlight ? "flight" : transport.local ? "local" : undefined} />}
+      {showSearch && !twelveGoForm && (
+        <PartnerLink
+          cta={{ ...primaryCta, label: isFlight ? QUIET_SEARCH_ACTION : SEARCH_LABEL }}
+          leg={leg}
+          lead={isFlight ? QUIET_SEARCH_PROMPT : undefined}
+          quiet={transport.local}
+          className="-mx-3 px-3"
+        />
+      )}
+      {showSearch && twelveGoForm && <TwelveGoSearch from={primaryCta.from} to={primaryCta.to} date={leg.date} quiet={isFlight ? "flight" : transport.local ? "local" : undefined} />}
       {secondaryCta?.provider === "klook" && !checking && (
         <PartnerLink cta={secondaryCta} leg={leg} className="-mx-3 px-3" />
       )}
-      {!hasTimetable && !showForm && primaryCta.kind !== "route" && <div className="h-1.5" />}
+      {!hasTimetable && !showSearch && primaryCta.kind !== "route" && <div className="h-1.5" />}
       {hasTimetable && expanded && (
         <div id={panelId} className="border-t border-slate-200 pt-2 pb-1">
           <p className="rounded bg-amber-50 px-2 py-1 text-amber-950">{TIMETABLE_NOTE}</p>
@@ -199,12 +211,15 @@ export function LegCardView({
 function PartnerLink({
   cta,
   leg,
+  lead,
   quiet = false,
   stacked = false,
   className,
 }: {
   cta: { provider: string; href: string; label: string };
   leg: Leg;
+  /** Words before a lighter link: 12Go's on a flight leg, where flights lead. */
+  lead?: string;
   quiet?: boolean;
   /** The tag under the words, to leave room for a button beside them. */
   stacked?: boolean;
@@ -218,7 +233,8 @@ function PartnerLink({
       data-link-source={cta.provider}
       className={`group flex h-11 ${stacked ? "flex-col items-start justify-center" : "items-center gap-1.5"} ${className}`}
     >
-      <span className={quiet ? QUIET_LINK : MAIN_LINK}>
+      {lead && <span className="text-slate-600">{lead}</span>}
+      <span className={lead ? FLIGHT_LINK : quiet ? QUIET_LINK : MAIN_LINK}>
         {cta.label}
         <span aria-hidden="true">&nbsp;↗</span>
         <span className="sr-only">

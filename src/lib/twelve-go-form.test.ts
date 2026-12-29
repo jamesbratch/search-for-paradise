@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/embed/12go-form/route";
 import {
   embedHtml,
@@ -97,6 +97,15 @@ describe("embed page parameters", () => {
 describe("GET /embed/12go-form", () => {
   const get = (params: Record<string, string>) =>
     GET(new Request(`http://localhost/embed/12go-form?${new URLSearchParams(params)}`));
+  beforeEach(() => vi.stubEnv("TWELVE_GO_FORM", "on"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([undefined, "", "off"])("is a 404 with nothing of 12Go's unless turned on (%s)", async (setting) => {
+    vi.stubEnv("TWELVE_GO_FORM", setting);
+    const response = get(leg);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Not found");
+  });
 
   it("serves the form page, framable only by our own pages", async () => {
     const response = get(leg);

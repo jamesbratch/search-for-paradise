@@ -41,22 +41,37 @@ const Card = ({ today = null, ...props }: CardProps) => (
     transport={legTransport({ leg: props.leg, timetable: props.timetable, checking: props.checking, today, liveFlightsUrl: props.flights?.liveUrl })}
   />
 );
-/** Every way to 12Go on a card: links, and buttons that open its form. */
+/** Every way to 12Go on a card. */
 const twelveGoLinks = (html: string) =>
-  (html.match(/href="https:\/\/12go/g) ?? []).length + (html.match(/Search this leg on 12Go|Search on 12Go/g) ?? []).length;
+  (html.match(/href="https:\/\/12go/g) ?? []).length;
 
 const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<Card leg={leg(...args)} />);
 
 describe("LegCardView", () => {
-  it("offers 12Go's search form only when there is no typical timetable", () => {
+  it("offers a search on 12Go only when there is no typical timetable", () => {
     const button = "Search this leg on 12Go";
     const view = (props: Partial<CardProps>) => renderToStaticMarkup(<Card leg={leg("koh-lipe", "koh-lanta")} {...props} />);
     expect(view({ unavailable: true })).toContain(button);
     expect(view({})).toContain(button);
     expect(view({ checking: true })).not.toContain(button);
     expect(view({ timetable: parseTimetable(SAMPLE) })).not.toContain(button);
-    // Nothing from 12Go's form is on the page before the tap.
-    expect(view({})).not.toMatch(/trainbusferry|<iframe/);
+    expect(view({})).not.toMatch(/trainbusferry|<iframe|<button/);
+  });
+
+  it("links the search to the route and date where both slugs are known, else to 12Go's front page", () => {
+    const known = leg("area-loboc", "area-panglao");
+    const link = (l: typeof known) => /<a href="(https:\/\/12go[^"]*)" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"/.exec(renderToStaticMarkup(<Card leg={l} />))?.[1].replaceAll("&amp;", "&");
+    expect(link(known)).toBe("https://12go.asia/en/travel/loboc/panglao?date=2027-01-05&z=17995494&sub_id=sfp-deeplink");
+    expect(link({ ...known, slugs: { from: "loboc", to: null } })).toBe("https://12go.asia/?z=17995494&sub_id=sfp-deeplink");
+    expect(link(leg("agoda-1622", "area-el-nido"))).toBe("https://12go.asia/en/travel/manila/el-nido?date=2027-01-05&z=17995494&sub_id=sfp-deeplink");
+  });
+
+  it("has a button for 12Go's form in the link's place with TWELVE_GO_FORM on", () => {
+    for (const [from, to, words] of [["area-loboc", "area-panglao", "Search this leg on 12Go"], ["agoda-1622", "area-el-nido", "Search on 12Go"]]) {
+      const html = renderToStaticMarkup(<Card leg={leg(from, to)} twelveGoForm />);
+      expect(html).toMatch(new RegExp(`<button[^>]*>.*${words}`));
+      expect(html).not.toContain('href="https://12go');
+    }
   });
 
   it("never has two ways to 12Go on one card", () => {
@@ -101,13 +116,13 @@ describe("LegCardView", () => {
   it("tags every partner link and 12Go search 'Affiliate', with no sentence on the card", () => {
     const flights: FlightPreview = { status: "none", month: null, airports: null, direct: null, withStops: null, liveUrl: "https://tp.media/r?x=1" };
     const cards: [string, number][] = [
-      [render("area-loboc", "area-panglao"), 2], // 12Go's form and Klook
+      [render("area-loboc", "area-panglao"), 2], // 12Go and Klook
       [renderToStaticMarkup(<Card leg={leg("phuket", "koh-phi-phi")} timetable={timetable} />), 1],
       [renderToStaticMarkup(<Card leg={leg("agoda-1622", "area-el-nido")} flights={flights} />), 2],
     ];
     for (const [html, links] of cards) {
       expect(html.split(">Affiliate</span>")).toHaveLength(links + 1);
-      expect((html.match(/<a |Search this leg|Search on 12Go/g) ?? [])).toHaveLength(links);
+      expect((html.match(/<a /g) ?? [])).toHaveLength(links);
       expect(html).not.toContain("commission");
     }
   });
@@ -227,7 +242,7 @@ describe("LegCardView", () => {
     // Nothing about whether flights exist until recent prices are in.
     expect(html).not.toContain("Direct flights");
     expect(html).not.toContain("See live flights");
-    expect(html).toContain("Ferry or bus instead?\u00a0<span");
+    expect(html).toMatch(/<a [^>]*><span class="text-slate-600">Ferry or bus instead\?<\/span>/);
     expect(html).toContain("Search on 12Go");
     // Flights lead: no 12Go route button without a typical timetable.
     expect(html).not.toContain("See times &amp; book on 12Go");
@@ -278,7 +293,7 @@ describe("LegCardView", () => {
     expect(html).not.toContain("Typical timetable");
   });
 
-  it("opens 12Go's form when a slug is not known, never guessing one", () => {
+  it("searches from 12Go's front page when a slug is not known, never guessing one", () => {
     const html = renderToStaticMarkup(
       <Card leg={{ ...leg("phuket", "koh-phi-phi"), slugs: { from: "phuket", to: null } }} timetable={timetable} />,
     );
@@ -368,7 +383,7 @@ describe("LegCardView: Kuta (Lombok) to Gili Trawangan", () => {
       date: "2027-01-05",
     });
 
-  it("has no 12Go slug for Kuta (Lombok), so offers nothing until 12Go answers, then the form", () => {
+  it("has no 12Go slug for Kuta (Lombok), so offers nothing until 12Go answers, then the search", () => {
     expect(transportFor("area-kuta-lombok").twelveGoSlug).toBeNull();
     const html = renderToStaticMarkup(<Card leg={kutaGili("gili-trawangan")} checking />);
     expect(html).toContain("(rough guide)");

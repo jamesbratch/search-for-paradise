@@ -26,7 +26,7 @@ export default async function TotalsPage() {
       <h1 className="mt-3 text-2xl font-semibold">Daily totals</h1>
       <p className="mt-1 text-sm text-slate-700">
         The last {DAYS} days, in UTC. Your own visits count too. Places added are single places, not those in a suggested route.
-        12Go clicks are taps on our own links and “Search this leg on 12Go” buttons, not what is done in 12Go’s form.
+        12Go clicks are taps on our own links to 12Go.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">

@@ -6,8 +6,8 @@ import { partnerClick } from "@/lib/counts/events";
 
 /**
  * Counts links followed to a partner, by partner only. It only listens: the links are not
- * wrapped, changed or held up. "Search this leg on 12Go" is a button, counted in TwelveGoSearch;
- * nothing is counted in 12Go's own form.
+ * wrapped, changed or held up. With TWELVE_GO_FORM on, "Search this leg
+ * on 12Go" is a button, counted in TwelveGoSearch; nothing is counted in 12Go's own form.
  */
 export function CountClicks() {
   useEffect(() => {

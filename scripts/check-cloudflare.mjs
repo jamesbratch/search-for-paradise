@@ -137,7 +137,7 @@ const start = (extra = {}) =>
       modules: files.map((file) => ({ type: "ESModule", path: file })),
       compatibilityDate: config.compatibilityDate,
       compatibilityFlags: config.compatibilityFlags,
-      bindings: { ...SECRETS, TWELVE_GO_PREFETCH: "on", TWELVE_GO_RESOLVER: "on" },
+      bindings: { ...SECRETS, TWELVE_GO_PREFETCH: "on", TWELVE_GO_RESOLVER: "on", ...(!process.argv.includes("--serve") && { TWELVE_GO_FORM: "on" }) },
       ai: { binding: "AI", remoteProxyConnectionString: new URL(`http://127.0.0.1:${aiServer.address().port}`) },
       d1Databases: { DB: "accounts" },
       r2Buckets: { HOTELS: config.env.HOTELS.name },
@@ -314,8 +314,9 @@ check("hotel files have no address of their own", async () => {
     assert.equal((await get(url)).status, 404, url);
   }
 });
-check("12Go form", async () => {
-  const r = await get("/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg");
+const FORM = "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg";
+check("12Go form: with TWELVE_GO_FORM on", async () => {
+  const r = await get(FORM);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("content-security-policy"), "frame-ancestors 'self'");
   assert.equal((await get("/embed/12go-form?from=<script>")).status, 400);
@@ -425,7 +426,7 @@ check("with both 12Go jobs on, the cron run looks up one 12Go name, one timetabl
   assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
   assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
 });
-check("by default the cron run asks 12Go nothing, still looks up five roads, and a visitor's timetable works", async () => {
+check("by default the cron run asks 12Go nothing, still looks up five roads, a visitor's timetable works, and there is no 12Go form", async () => {
   const runtime = start({ bindings: SECRETS, resourcePersistencePath: undefined });
   try {
     const url = await runtime.ready;
@@ -437,6 +438,7 @@ check("by default the cron run asks 12Go nothing, still looks up five roads, and
     assert.equal(sent.roads, roads + 5);
     assert.equal((await (await get(new URL(LEG, url))).json()).status, "ok");
     assert.ok(sent["12go"] > asked);
+    assert.equal((await get(new URL(FORM, url))).status, 404);
   } finally {
     await runtime.dispose();
   }

@@ -27,6 +27,7 @@ export function LegCard({
   date,
   today,
   adults,
+  twelveGoForm = false,
 }: {
   from: Place;
   to: Place;
@@ -36,6 +37,7 @@ export function LegCard({
   today: string | null;
   /** Travellers, for Aviasales' search. */
   adults: number;
+  twelveGoForm?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [loaded, setLoaded] = useState<{ key: string; info: LegInfo } | null>(null);
@@ -126,6 +128,7 @@ export function LegCard({
         slow={slowKey === key}
         flights={flightPreview}
         flightsChecking={flightsChecking}
+        twelveGoForm={twelveGoForm}
         expanded={expanded}
         onToggle={() => setExpanded((value) => !value)}
       />

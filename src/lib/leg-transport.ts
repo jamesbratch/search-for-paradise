@@ -2,7 +2,7 @@ import { FLIGHT_BUTTON } from "./flights/preview";
 import { needsRoadToHarbour } from "./harbours";
 import { crossesWater } from "./islands";
 import { klookSearchUrl } from "./klook";
-import { isFlightLeg, type Leg, twelveGoLink } from "./legs";
+import { isFlightLeg, type Leg, TWELVE_GO_HOME, twelveGoLink } from "./legs";
 import { type ModeSummary, type Range, spanning, type Timetable, timetableModes } from "./timetable/types";
 
 // What one leg's card shows, as one object. Nothing here is estimated: times and prices
@@ -15,10 +15,14 @@ import { type ModeSummary, type Range, spanning, type Timetable, timetableModes 
  */
 export type LegTier = "timetable" | "flight" | "road" | "boat";
 
-/** The card's one 12Go button: the route's own page, or 12Go's search form, filled in. */
+/**
+ * The card's one 12Go button: the route's own page beside 12Go's times, or a search. A
+ * search is a link to `href` (the route's page where we know it, else 12Go's front page);
+ * with TWELVE_GO_FORM on, 12Go's own form, filled in with `from` and `to`.
+ */
 export type TwelveGoCta =
   | { provider: "12go"; kind: "route"; href: string; label: string }
-  | { provider: "12go"; kind: "search-form"; from: string; to: string };
+  | { provider: "12go"; kind: "search"; href: string; from: string; to: string };
 
 export type PartnerCta = { provider: "klook" | "aviasales"; href: string; label: string };
 
@@ -98,12 +102,12 @@ export function legTransport({
 }): LegTransport {
   const { from, to } = leg;
   const isFlight = isFlightLeg(leg);
-  const searchForm: TwelveGoCta = { provider: "12go", kind: "search-form", from: from.name, to: to.name };
   const aviasales: PartnerCta | null =
     isFlight && liveFlightsUrl ? { provider: "aviasales", href: liveFlightsUrl, label: FLIGHT_BUTTON } : null;
 
   const link = twelveGoLink({ fromSlug: leg.slugs.from, toSlug: leg.slugs.to, date: leg.date, today });
   const route: TwelveGoCta | null = link && { provider: "12go", kind: "route", ...link };
+  const search: TwelveGoCta = { provider: "12go", kind: "search", href: link?.href ?? TWELVE_GO_HOME, from: from.name, to: to.name };
   const local = leg.byLand && !isFlight && !isBusRoad(leg, road);
   const modes = timetable ? timetableModes(timetable, crossesWater(from, to)) : [];
   if (modes.length > 0) {
@@ -114,7 +118,7 @@ export function legTransport({
       ...(duration && { duration }),
       source: "12go",
       local,
-      primaryCta: route ?? searchForm,
+      primaryCta: route ?? search,
       ...(aviasales && { secondaryCta: aviasales }),
     };
   }
@@ -133,7 +137,7 @@ export function legTransport({
     ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, ...(road.driveTimeMin && { driveTimeMin: road.driveTimeMin }) }),
     source: "rough-guide",
     local,
-    primaryCta: checking && !isFlight && route ? route : searchForm,
+    primaryCta: checking && !isFlight && route ? route : search,
     ...(secondaryCta && { secondaryCta }),
   };
 }

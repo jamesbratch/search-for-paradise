@@ -193,7 +193,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     ["trip panel: the buttons at the bottom never cover the route, however short the phone", async () => {
       const page = await open();
       const shown = `[...document.querySelectorAll('[aria-label="Itinerary"] > div a, [aria-label="Itinerary"] > div button, [aria-label="Itinerary"] > div iframe')].filter((e) => e.getBoundingClientRect().height)`;
-      /** Each link, button and form, brought into view as a finger or the keyboard would: what covers its middle or its last line? */
+      /** Each link and button, brought into view as a finger or the keyboard would: what covers its middle or its last line? */
       const covered = `${shown}.flatMap((e) => ["nearest", "end"].flatMap((block) => {
         const panel = e.closest('[aria-label="Itinerary"]');
         e.scrollIntoView({ block });
@@ -214,12 +214,9 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         await page.run(`(async () => { for (const stop of document.querySelectorAll("[data-stop]")) { stop.scrollIntoView(); await new Promise((r) => setTimeout(r, 150)); } })()`);
         await page.until(`${shown}.some((e) => /on 12Go/.test(e.textContent)) && !document.body.textContent.includes("Checking 12Go")`);
         assert.deepEqual(await page.run(covered), [], `${height} px high`);
-        const search = `[...document.querySelectorAll("button")].find((b) => b.textContent.includes("on 12Go"))`;
-        if (await page.run(`Boolean(${search})`)) {
-          await page.run(`${search}.click()`);
-          await page.until(`document.querySelector("iframe") !== null`);
-          assert.deepEqual(await page.run(covered), [], `${height} px high, with 12Go's form open`);
-        }
+        // Without TWELVE_GO_FORM, only links lead to 12Go and nothing frames it.
+        assert.ok(await page.run(`document.querySelector("iframe") === null && ![...document.querySelectorAll("button")].some((b) => b.textContent.includes("on 12Go"))`));
+        assert.ok(await page.run(`[...document.querySelectorAll('a[data-link-source="12go"]')].every((a) => a.target === "_blank" && /[?&]z=17995494&sub_id=sfp-deeplink$/.test(a.href))`));
         await page.shot(`trip-bottom-bar-${height}`);
         // The very end of the list clears the bar too.
         const end = await page.run(`(() => { const list = document.querySelector('[aria-label="Itinerary"] > div'); list.scrollTop = list.scrollHeight; return [list.lastElementChild.getBoundingClientRect().bottom, list.parentElement.querySelector(":scope > footer").getBoundingClientRect().top]; })()`);

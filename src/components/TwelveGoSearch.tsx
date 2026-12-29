@@ -23,10 +23,14 @@ export const QUIET_SEARCH_ACTION = "Search on 12Go";
 /** 12Go on a local trip, which few book ahead: plain text, not a button in bold. */
 export const QUIET_LINK = "text-slate-600 underline underline-offset-2 group-hover:text-slate-900";
 export const MAIN_LINK = "text-sm font-semibold text-teal-800 group-hover:underline";
+/** Beside QUIET_SEARCH_PROMPT. */
+export const FLIGHT_LINK = "font-semibold text-teal-800 group-hover:underline";
+export const SEARCH_LABEL = "Search this leg on 12Go";
 
 const ROW = "group -mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-1.5 px-3 text-left";
 
 /**
+ * Only with TWELVE_GO_FORM on; without it the same words are a plain link (LegCardView).
  * "Search this leg on 12Go": on tap, 12Go's own search form, prefilled with both
  * places, in a sandboxed frame. Nothing from 12Go loads until the tap. `quiet` opens the
  * same form from a lighter line: "Ferry or bus instead? Search on 12Go" on flight legs,
@@ -47,7 +51,7 @@ export function TwelveGoSearch({ from, to, date, quiet }: { from: string; to: st
       className={`${ROW} text-slate-600`}
     >
       <span>
-        {QUIET_SEARCH_PROMPT}&nbsp;<span className="font-semibold text-teal-800 group-hover:underline">{QUIET_SEARCH_ACTION}</span>
+        {QUIET_SEARCH_PROMPT}&nbsp;<span className={FLIGHT_LINK}>{QUIET_SEARCH_ACTION}</span>
       </span>
       <AffiliateTag />
     </button>
@@ -57,7 +61,7 @@ export function TwelveGoSearch({ from, to, date, quiet }: { from: string; to: st
       onClick={openForm}
       className={ROW}
     >
-      <span className={quiet === "local" ? QUIET_LINK : MAIN_LINK}>Search this leg on 12Go</span>
+      <span className={quiet === "local" ? QUIET_LINK : MAIN_LINK}>{SEARCH_LABEL}</span>
       <AffiliateTag />
     </button>
   );
