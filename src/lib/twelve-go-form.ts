@@ -19,9 +19,6 @@ export const EMBED_PATH = "/embed/12go-form";
 /** The message the embed page posts to the trip page with its height. */
 export const EMBED_HEIGHT_MESSAGE = "12go-form-height";
 
-/** The one it posts when a search or a link opens 12Go: that it happened, not what for. */
-export const EMBED_OPENED_MESSAGE = "12go-form-opened";
-
 const MAX_NAME = 60;
 const PLACE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} -]*$/u;
 const SUB_ID = /^[A-Za-z0-9-]+$/;
@@ -91,8 +88,8 @@ export function formAttributes({ from, to, subId }: FormParams) {
 
 /**
  * The embed page: only the builder's embed and the mandatory "Powered by" link, plus a
- * few lines that tell the trip page how tall the form is, and when it opens 12Go (the
- * sandboxed frame has no same-origin access, so the trip page can't see either). The form's search and
+ * few lines that tell the trip page how tall the form is (the sandboxed frame has no
+ * same-origin access, so the trip page cannot measure it). The form's search and
  * every link open in a new tab.
  *
  * script[data-one2go]{display:block}: the form script calls jQuery 1.11's show() on its
@@ -136,14 +133,6 @@ export function embedHtml(params: FormParams) {
   document.addEventListener("input", function () { setTimeout(post, 600); setTimeout(post, 1500); }, true);
   setInterval(post, 1000);
   post();
-  function opened() { parent.postMessage({ type: "${EMBED_OPENED_MESSAGE}" }, "*"); }
-  window.addEventListener("submit", function (e) {
-    // The form's own script stops a search without both places.
-    setTimeout(function () { if (!e.defaultPrevented) opened(); }, 0);
-  }, true);
-  window.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest('a[target="_blank"]')) opened();
-  }, true);
 })();
 </script>
 </body>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { count } from "@/lib/counts/client";
 import { formatTravelDay } from "@/lib/format";
 import { AffiliateTag } from "./Affiliate";
-import { EMBED_HEIGHT_MESSAGE, EMBED_OPENED_MESSAGE, formEmbedSrc, LEG_SUB_ID } from "@/lib/twelve-go-form";
+import { EMBED_HEIGHT_MESSAGE, formEmbedSrc, LEG_SUB_ID } from "@/lib/twelve-go-form";
 
 /** What the frame may do: run 12Go's script and open its search in a new tab. No same-origin. */
 export const FORM_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox";
@@ -30,15 +30,20 @@ const ROW = "group -mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-ce
  * "Search this leg on 12Go": on tap, 12Go's own search form, prefilled with both
  * places, in a sandboxed frame. Nothing from 12Go loads until the tap. `quiet` opens the
  * same form from a lighter line: "Ferry or bus instead? Search on 12Go" on flight legs,
- * the same words as plain text on local trips.
+ * the same words as plain text on local trips. The tap on our button is what is counted:
+ * nothing is counted in 12Go's form.
  */
 export function TwelveGoSearch({ from, to, date, quiet }: { from: string; to: string; date: string; quiet?: "flight" | "local" }) {
   const [open, setOpen] = useState(false);
   if (open) return <TwelveGoForm from={from} to={to} date={date} subId={LEG_SUB_ID} />;
+  function openForm() {
+    count("click-12go");
+    setOpen(true);
+  }
   return quiet === "flight" ? (
     <button
       type="button"
-      onClick={() => setOpen(true)}
+      onClick={openForm}
       className={`${ROW} text-slate-600`}
     >
       <span>
@@ -49,7 +54,7 @@ export function TwelveGoSearch({ from, to, date, quiet }: { from: string; to: st
   ) : (
     <button
       type="button"
-      onClick={() => setOpen(true)}
+      onClick={openForm}
       className={ROW}
     >
       <span className={quiet === "local" ? QUIET_LINK : MAIN_LINK}>Search this leg on 12Go</span>
@@ -74,9 +79,7 @@ export function TwelveGoForm({ from, to, date, subId }: { from: string; to: stri
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const frame = frameRef.current?.contentWindow;
-      if (frame && event.source === frame && event.data?.type === EMBED_OPENED_MESSAGE) return count("click-12go");
-      const next = frameHeight(event, frame);
+      const next = frameHeight(event, frameRef.current?.contentWindow);
       if (next !== null) setHeight(next);
     };
     window.addEventListener("message", onMessage);

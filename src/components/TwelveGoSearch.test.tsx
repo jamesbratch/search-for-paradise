@@ -8,6 +8,12 @@ import { FORM_SANDBOX, frameHeight, travelDayNote, TwelveGoSearch } from "./Twel
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const beacon = vi.fn();
+beforeEach(() => {
+  beacon.mockClear();
+  Object.defineProperty(navigator, "sendBeacon", { value: beacon, configurable: true });
+});
+
 describe("TwelveGoSearch", () => {
   let host: HTMLDivElement;
   beforeEach(() => {
@@ -60,22 +66,20 @@ describe("TwelveGoSearch", () => {
   });
 });
 
-it("counts a search that leaves its own form, once each, and nothing about it", async () => {
-  const beacon = vi.fn();
-  Object.defineProperty(navigator, "sendBeacon", { value: beacon, configurable: true });
+it.each([undefined, "flight", "local"] as const)("counts the tap on our own button (%s), and nothing from 12Go's form", async (quiet) => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  await act(async () => root.render(<TwelveGoSearch from="Manila" to="Cebu" date="2027-02-04" />));
+  await act(async () => root.render(<TwelveGoSearch from="Manila" to="Cebu" date="2027-02-04" quiet={quiet} />));
+  expect(beacon).not.toHaveBeenCalled();
   await act(async () => host.querySelector("button")!.click());
+  expect(beacon.mock.calls).toEqual([["/api/count", "click-12go"]]);
   // The frame's page isn't loaded here, so it gets a window to speak from.
   const frame = {};
   Object.defineProperty(host.querySelector("iframe")!, "contentWindow", { value: frame });
-  const say = (data: unknown, source: unknown) => window.dispatchEvent(Object.assign(new Event("message"), { data, source }));
-  say({ type: "12go-form-opened" }, frame);
-  say({ type: "12go-form-opened" }, window);
-  say({ type: "12go-form-height", height: 400 }, frame);
-  say(null, frame);
-  expect(beacon.mock.calls).toEqual([["/api/count", "click-12go"]]);
+  for (const data of [{ type: "12go-form-opened" }, { type: "12go-form-height", height: 400 }, null]) {
+    await act(async () => window.dispatchEvent(Object.assign(new Event("message"), { data, source: frame })));
+  }
+  expect(beacon).toHaveBeenCalledTimes(1);
   await act(async () => root.unmount());
   host.remove();
 });
