@@ -139,12 +139,35 @@ describe("sorting", () => {
     expect(host.textContent).toContain("Compares the 100 most-reviewed hotels.");
 
     await sortBy("rated");
+    await settle();
     expect(names().slice(0, 2)).toEqual(["Hotel 3", "Hotel 6"]);
+  });
+
+  it.each(["rated", "value"])("%s: puts the hotels with a live price first, wherever they were in the list", async (sort) => {
+    // Scores go 7, 8, 9, 7…: the 9s are 3, 6, 9… Only 60, 90 and 1 have a price, none of them on the first page by score.
+    list = () => Response.json({ hotels: hotels(150) });
+    prices = (body) => Response.json({ prices: livePrices(body).map((p) => ([1, 60, 90].includes(p.hotelId) ? p : { hotelId: p.hotelId, unavailable: true })) });
+    await show(trip("2027-02-01", "2027-02-04", [3]));
+    await sortBy(sort);
+    await settle();
+    // 100 at most are compared: the highest rated, which leaves out Hotel 1, or the most reviewed.
+    const first = sort === "rated" ? ["Hotel 60", "Hotel 90"] : ["Hotel 90", "Hotel 60", "Hotel 1"];
+    expect(names().slice(0, first.length)).toEqual(first);
+    expect(cards().map((c) => c.textContent!.includes("US$"))).toEqual(Array.from({ length: 20 }, (_, i) => i < first.length));
+    if (sort === "rated") {
+      expect(names().slice(2, 4)).toEqual(["Hotel 3", "Hotel 6"]);
+      expect(host.textContent).toContain("Compares the 100 highest-rated hotels.");
+    }
   });
 
   it("offers no price sorting for dates that have passed", async () => {
     await show(trip("2026-12-01", "2026-12-04", [3]));
     expect([...host.querySelectorAll("option")].filter((o) => o.disabled).map((o) => o.value)).toEqual(["cheapest", "value"]);
+    await sortBy("rated");
+    await settle();
+    expect(names()[0]).toBe("Hotel 3");
+    expect(asked).toEqual([]);
+    expect(host.textContent).not.toMatch(/Checking Agoda|come first/);
   });
 });
 

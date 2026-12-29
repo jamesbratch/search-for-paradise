@@ -15,9 +15,9 @@ import {
   NO_FILTERS,
 } from "@/lib/hotel-filters";
 import {
-  COMPARED_HOTELS,
   HOTEL_SORTS,
   type HotelSort,
+  hotelsToCompare,
   needsPrices,
   sortHotels,
   sortNote,
@@ -113,9 +113,10 @@ export function HotelsScreen({
   const bookable = today !== null && checkIn >= today;
   const stay = bookable ? { checkIn, checkOut } : null;
   const noHotels = status === "ready" && !hotels.length;
-  const byPrice = needsPrices(sort);
+  // For dates that have passed there are no prices: "Highest rated" is then by score alone.
+  const byPrice = needsPrices(sort) || (sort === "rated" && bookable);
   // Sorting by price needs every price first: only then does the list move, once.
-  const compared = byPrice ? matching.slice(0, COMPARED_HOTELS) : matching;
+  const compared = byPrice ? hotelsToCompare(matching, sort) : matching;
   const wanted = byPrice
     ? compared
     : sortHotels(matching, sort, NO_PRICES).slice(0, shownCount);
@@ -127,8 +128,8 @@ export function HotelsScreen({
   const comparing = byPrice && answered < compared.length;
   const sorted = useMemo(
     () => (comparing ? compared : sortHotels(compared, sort, prices)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `compared` changes with `matching`
-    [comparing, matching, sort, prices],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `compared` changes with `matching`, `sort` and `byPrice`
+    [comparing, matching, sort, byPrice, prices],
   );
   const shown = sorted.slice(0, shownCount);
   const cards =
