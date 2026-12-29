@@ -8,6 +8,7 @@ import { errorIn, RESTING, type SuggestError } from "@/lib/suggest/errors";
 import { MAX_TRIP_NIGHTS } from "@/lib/suggest/options";
 import { TAG_IDS, TAGS, type Tag, tagsAmong, withoutTag } from "@/lib/suggest/tags";
 import type { CountryCode, Place } from "@/lib/types";
+import { AdviceWarning } from "./AdviceWarning";
 import { FindingIdeas } from "./FindingIdeas";
 
 /** "Try again" only where that can help. */
@@ -311,9 +312,12 @@ function NamedPlaces({ places, chosenIds, onAdd }: { places: Place[]; chosenIds:
       <h3 className="mt-3 text-sm font-semibold">You mentioned</h3>
       <ul>
         {stops.map((place) => (
-          <li key={place.id} className="flex items-center justify-between gap-3 py-1">
-            <span className="min-w-0">{place.name}</span>
-            <AddButton place={place} added={chosenIds.includes(place.id)} onAdd={onAdd} />
+          <li key={place.id} className="py-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0">{place.name}</span>
+              <AddButton place={place} added={chosenIds.includes(place.id)} onAdd={onAdd} />
+            </div>
+            <AdviceWarning place={place} />
           </li>
         ))}
       </ul>

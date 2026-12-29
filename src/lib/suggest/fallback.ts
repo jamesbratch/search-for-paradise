@@ -8,6 +8,7 @@ import { nightsBetween, splitNightsByWeight } from "../trip-logic";
 import type { Place } from "../types";
 import { type Interest, INTERESTS, type Pace, stopRange, type SuggestRequest } from "./options";
 import { tagsOf } from "./place-tags";
+import { inShortestOrder, islandOf, MAX_STOP_KM } from "./route-order";
 import type { SuggestedRoute } from "./service";
 import type { Tag } from "./tags";
 
@@ -24,8 +25,6 @@ const TAGS_FOR: Partial<Record<Interest, readonly Tag[]>> = {
 };
 /** Known from the map, not from tags: met by a route with stops on two islands or more. */
 const HOPPING: Interest = "island-hopping";
-/** Too big to be what anyone means by an island. In landmasses.json. */
-const NOT_ISLANDS = new Set(["mainland", "luzon", "mindanao", "java", "sumatra", "borneo"]);
 
 /** The nights a stop should get before another one is added, within the pace's range of stops. */
 const NIGHTS_A_STOP: Record<Pace, number> = { relaxed: 5, balanced: 4, packed: 3 };
@@ -61,30 +60,6 @@ const coveredBy = (stops: Candidate[], interests: Interest[]) =>
   (Object.keys(INTERESTS) as Interest[]).filter(
     (i) => interests.includes(i) && (i === HOPPING ? islandsIn(stops).size >= 2 : stops.some((s) => s.met.includes(i))),
   );
-
-/**
- * From each stop to the nearest one left, finishing an island before leaving it. Every
- * stop is tried as the first; the shortest way wins, then the one that starts nearest
- * to the country's biggest place.
- */
-function inOrder(stops: Candidate[], biggest: Place): { stops: Candidate[]; km: number } {
-  const ways = stops.map((first) => {
-    const left = stops.filter((s) => s !== first);
-    const ordered = [first];
-    let km = 0;
-    while (left.length) {
-      const here = ordered[ordered.length - 1];
-      const away = (s: Candidate) => distanceKm(here.place, s.place);
-      const sameIsland = (s: Candidate) => Number(here.island !== null && s.island === here.island);
-      left.sort((a, b) => sameIsland(b) - sameIsland(a) || away(a) - away(b));
-      const next = left.shift()!;
-      km += away(next);
-      ordered.push(next);
-    }
-    return { stops: ordered, km };
-  });
-  return ways.sort((a, b) => Math.round(a.km - b.km) || distanceKm(a.stops[0].place, biggest) - distanceKm(b.stops[0].place, biggest))[0];
-}
 
 const listOf = (words: string[]) =>
   words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
@@ -124,7 +99,7 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
       hotelCount,
       met: interests.filter((i) => TAGS_FOR[i]?.some((tag) => tags.includes(tag))),
       land,
-      island: land && !NOT_ISLANDS.has(land) ? land : null,
+      island: islandOf(place.id),
     }];
   });
   const stops = stopRange(pace, nights, candidates.length);
@@ -157,8 +132,10 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
         .map((c) => {
           const [nearest] = route.map((s) => ({ s, km: distanceKm(s.place, c.place) })).sort((a, b) => a.km - b.km);
           const tooClose = nearest.km < TOO_CLOSE_KM && nearest.s.land === c.land ? TOO_CLOSE : 0;
-          return { c, points: worth(route, c) - nearest.km / KM_A_POINT - tooClose };
+          return { c, km: nearest.km, points: worth(route, c) - nearest.km / KM_A_POINT - tooClose };
         })
+        // The distance rule.
+        .filter(({ km }) => km <= MAX_STOP_KM)
         // One that meets nothing only makes up the fewest stops for the pace.
         .filter(({ c }) => suits(c) || route.length < stops.min)
         .sort((a, b) => Number(suits(b.c)) - Number(suits(a.c)) || b.points - a.points);
@@ -172,7 +149,7 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
   const [best] = candidates.map(grow).filter(({ route }) => route.length >= 2).sort((a, b) => b.points - a.points);
   if (!best) return null;
   const biggest = candidates.reduce((a, b) => (b.hotelCount > a.hotelCount ? b : a)).place;
-  const ordered = inOrder(best.route, biggest).stops;
+  const ordered = inShortestOrder(best.route, biggest);
   // A little longer where more of the interests are met.
   const split = splitNightsByWeight(nights, ordered.map((s) => 4 + s.met.length));
   if (!split.ok) return null;

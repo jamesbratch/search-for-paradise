@@ -499,7 +499,8 @@ dropped, nights are rescaled to the trip length, and any text mentioning prices 
 travel times is removed. Answers are cached for 24 hours per country, month, length,
 interests and pace.
 
-The AI is gpt-oss-120b on Cloudflare Workers AI (`src/lib/ai/workers-ai.ts`), through the
+The AI is on Cloudflare Workers AI (`src/lib/ai/workers-ai.ts`): gpt-oss-20b for routes, which
+gpt-oss-120b took too long over, and gpt-oss-120b for trips in words. It is asked through the
 Worker's `AI` binding, so it needs no key. A request may take 12 seconds, a second try
 included (10 for the words on trip ideas); after 3 the page says "Finding ideas for you…".
 
@@ -508,7 +509,13 @@ against all travel, or all but essential travel, to, with GOV.UK's wording and t
 checked. They are never sent to the AI, are dropped from its reply (as stops and in its text), and
 have no tags, so our own routes and ideas can't use them either. When the advice changes, edit the
 file and its `checked` date: AI answers kept from before then are no longer used. Nothing checks
-GOV.UK by itself. People can still search for these places and add them.
+GOV.UK by itself. Nor are they among the chips or the map's places to add. People can still search
+for them and add them: they then carry a warning with a link to the country's GOV.UK page, in the
+search, the list of places, the trip card, the hotels page and a shared trip.
+
+**Order.** Every route's stops, the AI's and ours, are put in the shortest order in a straight line,
+finishing an island before leaving it (`src/lib/suggest/route-order.ts`). The distance rule: a route
+is dropped if any stop is more than 700 km from every other stop on it.
 
 When the AI fails, takes longer, is resting or a limit is reached, the visitor gets one route
 from our own list instead (`src/lib/suggest/fallback.ts`), labelled as ours, with "Try AI ideas
@@ -527,8 +534,8 @@ don't count. All ideas requests, AI or not, are limited to 60 a minute.
 
 Cloudflare gives an account 10,000 Neurons a day, for everything in it, starting again at
 00:00 UTC ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)). In
-the trial of 28 Dec 2026 a country request used about 155 and a trip in words about 73 (two
-calls): some 65 or 137 a day. Each reply's log line, "Workers AI reply", has its Neurons and
+the trials of 28 and 29 Dec 2026 a country request used about 73 (gpt-oss-20b) and a trip in words
+about 73 (two calls): some 137 a day of either. Each reply's log line, "Workers AI reply", has its Neurons and
 the day's total so far. Once fewer than 200 are left by our own count, or Cloudflare says they
 are used up (error 3036), nothing more is asked until the reset and visitors get a route from our
 list, or "Ideas are resting until tomorrow"; answers already kept are still given. Our count leaves out anything

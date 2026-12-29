@@ -214,6 +214,23 @@ describe("validateSuggestions", () => {
     expect(corrections.map((c) => c.change)).toContain("dropped option: same places as another");
   });
 
+  describe("the order of the stops", () => {
+    const backwards = (raw: unknown, nights = 10) =>
+      validateSuggestions(raw, { candidates, nights, arrange: (ids) => (ids.includes("d") ? null : ids.toReversed()) });
+
+    it("is changed with each stop's own nights, and text that told the old order goes", () => {
+      const { options, corrections } = backwards({ options: [option([["a", 7], ["b", 3]], { title: "From A to B", summary: "Start in A, then rest in B.", seasonNote: "Dry from November to April." })] });
+      expect(options[0]).toMatchObject({ title: "Route option 1", summary: "", seasonNote: "Dry from November to April.", stops: [{ placeId: "b", nights: 3 }, { placeId: "a", nights: 7 }] });
+      expect(corrections.map((c) => c.change)).toContain("stops put in the shortest order");
+    });
+
+    it("drops only the option with a stop too far from the rest", () => {
+      const { options, corrections } = backwards({ options: [option([["a", 5], ["d", 5]]), option([["b", 5], ["c", 5]])] });
+      expect(options.map((o) => o.stops.map((s) => s.placeId))).toEqual([["c", "b"]]);
+      expect(corrections).toContainEqual({ option: 1, change: "dropped option: a stop is too far from the rest" });
+    });
+  });
+
   it("drops an option the traveller has already seen (Show different ideas)", () => {
     const { options, corrections } = validateSuggestions(
       { options: [option([["b", 5], ["a", 5]]), option([["c", 5], ["d", 5]])] },

@@ -3,6 +3,7 @@
 
 import travellerPlaces from "../data/traveller-places.json";
 import { distanceKm } from "./geo";
+import { isHeldBack } from "./held-back";
 import type { SearchEntry } from "./place-search";
 import { isPickerOnly, REGIONS } from "./regions";
 import type { Place } from "./types";
@@ -40,13 +41,13 @@ const byDistance = (a: Candidate, b: Candidate) => a.km - b.km || b.hotelCount -
 
 /**
  * Every place we would offer beside the chosen ones, with its distance to the nearest of
- * them in the same country.
+ * them in the same country. None held back for travel advice.
  */
 function nearestPlaces(entries: SearchEntry[], chosen: Place[], travellerIds: ReadonlySet<string>): Candidate[] {
   const chosenIds = new Set(chosen.map((p) => p.id));
   const covered = coveredRegions(chosenIds);
   return entries.flatMap(({ place, hotelCount }) => {
-    if (chosenIds.has(place.id) || isPickerOnly(place.id) || covered.has(place.id)) return [];
+    if (chosenIds.has(place.id) || isHeldBack(place.id) || isPickerOnly(place.id) || covered.has(place.id)) return [];
     const traveller = travellerIds.has(place.id);
     if (!traveller && hotelCount < MIN_HOTELS_OTHER) return [];
     const [km] = chosen
@@ -93,7 +94,7 @@ export function nearbyPlaces(
 
 /**
  * For an empty trip: the hand-picked list in traveller-places.json ("featured"), in
- * its order. An id we don't know is skipped, never replaced by another place.
+ * its order. An id we don't know, or one held back for travel advice, is skipped, never replaced by another place.
  */
 export function popularPlaces(
   entries: SearchEntry[],
@@ -102,7 +103,7 @@ export function popularPlaces(
   const byId = new Map(entries.map((entry) => [entry.place.id, entry.place]));
   return featuredIds.flatMap((id) => {
     const place = byId.get(id);
-    return place ? [{ place, km: null }] : [];
+    return place && !isHeldBack(id) ? [{ place, km: null }] : [];
   });
 }
 

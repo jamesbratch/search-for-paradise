@@ -26,6 +26,7 @@ import { stopDates } from "@/lib/trip-logic";
 import { hotelsPath, serializeTrip } from "@/lib/trip-url";
 import type { Hotel, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
+import { AdviceWarning } from "./AdviceWarning";
 import { HotelCard } from "./HotelCard";
 import { HotelFilterChips } from "./HotelFilterChips";
 import { PrivacyLink } from "./PrivacyLink";
@@ -193,6 +194,7 @@ export function HotelsScreen({
             : `Prices for ${formatOccupancy(adults)}`}
           {place.kind === "area" && " · approximate area"}
         </p>
+        <AdviceWarning place={place} className="mt-1" />
         {today !== null && !bookable && (
           <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
             These dates have started or passed, so there are no live prices.

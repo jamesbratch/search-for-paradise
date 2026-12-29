@@ -8,6 +8,8 @@ export type AiRequest = {
   responseSchema: object;
   /** For the whole request, a second try included, where the provider's own limit is too long to wait. */
   timeoutMs?: number;
+  /** For long answers: the provider's faster model, where it has one. */
+  fast?: true;
 };
 
 export interface AiProvider {

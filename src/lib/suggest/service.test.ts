@@ -113,6 +113,40 @@ describe("suggestion service", () => {
     });
   });
 
+  describe("the order of the AI's stops", () => {
+    const VN: SuggestRequest = { ...REQUEST, countryCode: "VN", startDate: "2027-01-03", endDate: "2027-01-24", interests: ["culture", "food", "nature"], pace: "packed" };
+    const route = (title: string, stops: [string, string, number][]) => ({
+      title, chips: [], summary: "Hills and towns.", seasonNote: null, stops: stops.map(([placeId, placeName, nights]) => ({ placeId, placeName, nights })),
+    });
+    /** As gpt-oss-20b gave it on 29 December 2026: Bình Dương is by Ho Chi Minh City. */
+    const TREK = route("High-Altitude Trek", [
+      ["agoda-17160", "Sapa", 5], ["agoda-204060", "Ha Giang", 4], ["agoda-221883", "Dong Van", 4], ["agoda-115678", "Bình Dương", 3], ["agoda-16161", "Haiphong", 5],
+    ]);
+    const CIRCUIT = route("Cultural Circuit", [
+      ["agoda-2758", "Hanoi", 4], ["agoda-17245", "Ninh Bình", 3], ["agoda-3738", "Hue", 3], ["agoda-17182", "Hạ Long", 4], ["agoda-13170", "Ho Chi Minh City", 5], ["agoda-17190", "Vung Tau", 2],
+    ]);
+
+    it("drops a route round the north of Vietnam with Bình Dương in it, and puts the other in order", async () => {
+      askForJson.mockResolvedValue({ options: [TREK, CIRCUIT] });
+      const result = await service()(VN, "ip");
+      if (!result.ok || result.generatedBy === null) throw new Error("expected the AI's routes");
+      expect(result.options.map((o) => o.title)).toEqual(["Cultural Circuit"]);
+      expect(result.options[0].stops.map((s) => [s.place.name, s.nights])).toEqual([
+        ["Hạ Long", 4], ["Hanoi", 4], ["Ninh Bình", 3], ["Hue", 3], ["Ho Chi Minh City", 5], ["Vung Tau", 2],
+      ]);
+    });
+
+    it("gives a route of our own when that was the only one", async () => {
+      askForJson.mockResolvedValue({ options: [TREK] });
+      expect(await service()(VN, "ip")).toEqual(ours("no-options"));
+    });
+  });
+
+  it("asks the faster model", async () => {
+    await service()(REQUEST, "ip");
+    expect(askForJson.mock.calls[0][0].fast).toBe(true);
+  });
+
   it("shows a region the model named (Palawan) as its picker, not as a stop", async () => {
     askForJson.mockResolvedValue({
       options: [

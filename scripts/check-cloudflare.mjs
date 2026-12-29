@@ -102,7 +102,8 @@ const aiServer = createServer(async (request, response) => {
   const answer = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   if (allocationUsed) return answer(429, { name: "AccountLimited", internalCode: 3036, description: "You have used up your daily free allocation of 10,000 neurons." });
   if (aiDown) return answer(500, { name: "InferenceUpstreamError", internalCode: 3043, description: "Internal server error." });
-  assert.equal(request.headers["mf-header-cf-consn-model-id"], "@cf/openai/gpt-oss-120b");
+  const forWords = asked.includes("mentions") || asked.includes("knownFor");
+  assert.equal(request.headers["mf-header-cf-consn-model-id"], forWords ? "@cf/openai/gpt-oss-120b" : "@cf/openai/gpt-oss-20b");
   const reply = (content) => answer(200, { choices: [{ message: { content: JSON.stringify(content) }, finish_reason: "stop" }], usage: { prompt_tokens: 900, completion_tokens: 300, neurons: 49.1 } });
   if (asked.includes("mentions")) {
     return reply({ mentions: [{ written: "Siargao Island", name: "Siargao" }], country: "PH", days: null, month: null, interests: [] });

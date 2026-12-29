@@ -7,6 +7,7 @@ import { pickerQuestion } from "@/lib/regions";
 import { looksLikeSentence, MAX_TEXT, offersIdeas } from "@/lib/suggest/describe";
 import type { CountryEntry } from "@/lib/suggest/countries";
 import type { Place } from "@/lib/types";
+import { adviceText } from "./AdviceWarning";
 import { CoverageLabel, placeSubtitle } from "./CoverageLabel";
 import { RegionChoices } from "./RegionChoices";
 
@@ -239,6 +240,13 @@ export function PlaceSearch({
                     ? `${place.country} · ${picker.kind}: choose where to stay`
                     : placeSubtitle(place)}
                 </span>
+                {/* The link to GOV.UK is on the place once it is added: a result is one button. */}
+                {place.advice && (
+                  <span className="block text-sm font-medium text-red-800">
+                    <span aria-hidden="true">⚠ </span>
+                    {adviceText(place.advice)}
+                  </span>
+                )}
               </span>
               {picker ? (
                 <span aria-hidden="true" className="shrink-0 text-lg text-teal-800">›</span>

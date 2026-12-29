@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdviceWarning } from "@/components/AdviceWarning";
 import { SiteFooter } from "@/components/PrivacyLink";
 import { RoutePreview } from "@/components/RoutePreview";
 import { SaveTrip } from "@/components/SaveTrip";
@@ -43,13 +44,16 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
       </Link>
       <ol className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
         {trip.stops.map((stop, index) => (
-          <li key={stop.destinationId} className="flex items-baseline justify-between gap-3 py-3">
-            <span className="font-medium">
-              {index + 1}. {getPlace(stop.destinationId)!.name}
-            </span>
-            <span className="shrink-0 text-sm text-slate-700">
-              {formatNights(stop.nights)} · {formatDates(dates[index].checkIn, dates[index].checkOut)}
-            </span>
+          <li key={stop.destinationId} className="py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-medium">
+                {index + 1}. {getPlace(stop.destinationId)!.name}
+              </span>
+              <span className="shrink-0 text-sm text-slate-700">
+                {formatNights(stop.nights)} · {formatDates(dates[index].checkIn, dates[index].checkOut)}
+              </span>
+            </div>
+            <AdviceWarning place={getPlace(stop.destinationId)!} className="mt-2" />
           </li>
         ))}
       </ol>

@@ -89,6 +89,7 @@ export function buildPrompt(
     `- title: a short theme name for the option, at most ${TEXT_LIMITS.title} characters, e.g. "Island hopper", "Beaches & diving", "Slow and easy".`,
     `- chips: ${MIN_CHIPS} or ${MAX_CHIPS} short theme tags, at most ${TEXT_LIMITS.chip} characters each, e.g. "Snorkelling", "Quiet beaches".`,
     `- summary: one sentence, at most ${TEXT_LIMITS.summary} characters, saying why this route fits the traveller's interests and pace.`,
+    "- title and summary: never say where the route starts or ends, or which place comes next. The app may change the order.",
     `- seasonNote: at most ${TEXT_LIMITS.seasonNote} characters of general weather guidance for those places in that month, or null if unsure.`,
   ].join("\n");
 

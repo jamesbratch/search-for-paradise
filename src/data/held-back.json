@@ -1,10 +1,11 @@
 {
-  "about": "Places never suggested, by the AI or by us, because the FCDO advises against all travel, or all but essential travel, to where they are. The only list of them (src/lib/held-back.ts). `wording` is GOV.UK's own. Every place in the app was checked against it by position; check again when the advice changes, and change `checked`: kept AI answers from before then are not used.",
+  "about": "Places never suggested, by the AI or by us, because the FCDO advises against all travel, or all but essential travel, to where they are. The only list of them (src/lib/held-back.ts). `wording` is GOV.UK's own, and `level` is what it advises against, which the warning on the place says; `partly` where that is only part of the place. Every place in the app was checked against it by position; check again when the advice changes, and change `checked`: kept AI answers from before then are not used.",
   "checked": "2026-12-29",
   "areas": [
     {
       "countryCode": "MM",
       "source": "https://www.gov.uk/foreign-travel-advice/myanmar",
+      "level": "all",
       "wording": "FCDO advises against all travel to: […] Rakhine State",
       "places": {
         "agoda-18042": "Ngapali"
@@ -13,6 +14,7 @@
     {
       "countryCode": "MM",
       "source": "https://www.gov.uk/foreign-travel-advice/myanmar",
+      "level": "all-but-essential",
       "wording": "FCDO advises against all but essential travel to: Shan State South and East",
       "places": {
         "agoda-16931": "Inle Lake",
@@ -22,6 +24,7 @@
     {
       "countryCode": "MM",
       "source": "https://www.gov.uk/foreign-travel-advice/myanmar",
+      "level": "all-but-essential",
       "wording": "FCDO advises against all but essential travel to: […] Mandalay Region",
       "places": {
         "agoda-9299": "Mandalay",
@@ -32,26 +35,17 @@
     {
       "countryCode": "PH",
       "source": "https://www.gov.uk/foreign-travel-advice/philippines",
-      "wording": "FCDO advises against all travel to western and central Mindanao and the Sulu archipelago. FCDO also advises against all but essential travel to the remainder of Mindanao, except for: Camiguin Island, Dinagat Island, Siargao Island",
+      "level": "all",
+      "wording": "FCDO advises against all travel to western and central Mindanao and the Sulu archipelago.",
+      "note": "GOV.UK doesn't list the provinces: which places are in which part is from the map on its page (FCDO (TA) 033 Edition 2).",
       "places": {
-        "agoda-9360": "Davao City",
-        "agoda-18869": "Cagayan De Oro",
         "agoda-172137": "General Santos City",
-        "agoda-19944": "Butuan",
-        "agoda-702181": "Tagum",
         "agoda-19958": "Dipolog",
-        "agoda-176157": "Malaybalay",
-        "agoda-702236": "Manolo Fortich",
-        "agoda-702026": "Surigao City",
         "agoda-513178": "Koronadal City",
-        "agoda-702136": "Mati",
         "agoda-5781": "Zamboanga City",
         "agoda-512930": "Pagadian",
-        "agoda-170340": "Digos",
         "agoda-174011": "Iligan City",
         "agoda-705975": "Cotabato City",
-        "agoda-702234": "Valencia (Bukidnon)",
-        "agoda-178313": "Panabo",
         "agoda-512939": "Ozamiz City",
         "agoda-671675": "Polomolok",
         "agoda-728063": "Dapitan City",
@@ -59,8 +53,29 @@
       }
     },
     {
+      "countryCode": "PH",
+      "source": "https://www.gov.uk/foreign-travel-advice/philippines",
+      "level": "all-but-essential",
+      "wording": "FCDO also advises against all but essential travel to the remainder of Mindanao, except for: Camiguin Island, Dinagat Island, Siargao Island",
+      "note": "GOV.UK doesn't list the provinces: which places are in which part is from the map on its page (FCDO (TA) 033 Edition 2).",
+      "places": {
+        "agoda-9360": "Davao City",
+        "agoda-18869": "Cagayan De Oro",
+        "agoda-19944": "Butuan",
+        "agoda-702181": "Tagum",
+        "agoda-176157": "Malaybalay",
+        "agoda-702236": "Manolo Fortich",
+        "agoda-702026": "Surigao City",
+        "agoda-702136": "Mati",
+        "agoda-170340": "Digos",
+        "agoda-702234": "Valencia (Bukidnon)",
+        "agoda-178313": "Panabo"
+      }
+    },
+    {
       "countryCode": "TH",
       "source": "https://www.gov.uk/foreign-travel-advice/thailand",
+      "level": "all-but-essential",
       "wording": "FCDO advises against all but essential travel to parts of the south, near the Thailand-Malaysia border: Pattani Province, Yala Province, Narathiwat Province, The districts of Chana, Thepa, Na Thawi and Saba Yoi in southern Songkhla Province",
       "places": {
         "agoda-17792": "Pattani",
@@ -73,6 +88,8 @@
     {
       "countryCode": "TH",
       "source": "https://www.gov.uk/foreign-travel-advice/thailand",
+      "level": "all-but-essential",
+      "partly": true,
       "wording": "FCDO advises against all but essential travel to areas within 20km of the land border with Cambodia.",
       "note": "By the border in Natural Earth's map: Trat is 19.8 km from it, with 14 of its 49 hotels nearer than 20 km. Sa Kaeo is 21 km, but 12 of its 25 hotels are nearer than 20.",
       "places": {
@@ -83,6 +100,7 @@
     {
       "countryCode": "KH",
       "source": "https://www.gov.uk/foreign-travel-advice/cambodia",
+      "level": "all-but-essential",
       "wording": "FCDO advises against all but essential travel to within 20km from the land border with Thailand.",
       "places": {
         "agoda-716359": "Ou Chrov",
@@ -92,6 +110,8 @@
     {
       "countryCode": "MY",
       "source": "https://www.gov.uk/foreign-travel-advice/malaysia",
+      "level": "all-but-essential",
+      "partly": true,
       "wording": "FCDO advises against all but essential travel to all islands and dive sites off the coast of eastern Sabah from Sandakan to Tawau, including Lankayan Island, due to the threat of kidnapping. This does not apply to the mainland of Sabah.",
       "note": "Semporna itself is on the mainland, but people go there for those islands and dive sites, and some of its hotels are on them.",
       "places": {

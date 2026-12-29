@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { RegionPicker } from "@/lib/place-index";
 import { splitNote } from "@/lib/regions";
 import type { Place } from "@/lib/types";
+import { AdviceWarning } from "./AdviceWarning";
 import { CoverageLabel, placeSubtitle } from "./CoverageLabel";
 import { RegionChoices } from "./RegionChoices";
 import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
@@ -104,6 +105,7 @@ function ChosenPlace({
           <span aria-hidden="true">×</span>
         </button>
       </div>
+      <AdviceWarning place={place} className={`mt-1 mb-1 mr-2 ${canMove ? "ml-2.5" : ""}`} />
       {split && <div className={`mt-1 mb-1 mr-1 ${canMove ? "ml-1.5" : "-ml-1"}`}>{split}</div>}
     </li>
   );

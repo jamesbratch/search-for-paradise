@@ -6,6 +6,7 @@ import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
 import type { RegionPicker } from "@/lib/place-index";
 import { regionTownNote, splitNote } from "@/lib/regions";
 import type { Place } from "@/lib/types";
+import { AdviceWarning } from "./AdviceWarning";
 import { AffiliateTag } from "./Affiliate";
 import { CoverageLabel } from "./CoverageLabel";
 import { RegionChoices } from "./RegionChoices";
@@ -80,6 +81,7 @@ export function StopCard({
         </div>
         {dragHandle && <div className="-mt-2 -mr-2">{dragHandle}</div>}
       </div>
+      <AdviceWarning place={place} className="mt-2 ml-10" />
       {townInside && (
         <div className="mt-2 ml-10 flex items-center gap-2 rounded-lg bg-amber-50 py-1 pr-1 pl-3 text-sm text-amber-950">
           <p className="min-w-0 flex-1">{regionTownNote(townInside, name)}</p>

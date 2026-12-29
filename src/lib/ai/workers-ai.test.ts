@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryStore, type Store } from "../store";
-import { CAPACITY_WAIT_MS, createWorkersAiProvider, DAILY_NEURONS, nextReset, NEURONS_A_REQUEST, TIMEOUT_MS, WORKERS_AI_MODEL, type WorkersAi } from "./workers-ai";
+import { CAPACITY_WAIT_MS, createWorkersAiProvider, DAILY_NEURONS, FAST_WORKERS_AI_MODEL, nextReset, NEURONS_A_REQUEST, TIMEOUT_MS, WORKERS_AI_MODEL, type WorkersAi } from "./workers-ai";
 
 const NOON = Date.parse("2027-01-10T12:00:00Z");
 const MIDNIGHT = Date.parse("2027-01-11T00:00:00Z");
@@ -43,12 +43,20 @@ describe("Workers AI provider", () => {
     run.mockResolvedValue(reply('{"options":[]}'));
     expect(await provider().askForJson(INPUT)).toEqual({ options: [] });
     const [model, input, options] = run.mock.calls[0];
-    expect(model).toBe(WORKERS_AI_MODEL);
+    expect(model).toBe(WORKERS_AI_MODEL.id);
+    expect(model).toBe("@cf/openai/gpt-oss-120b");
     expect(input).toMatchObject({
       messages: [{ role: "system", content: "rules" }, { role: "user", content: "secret words" }],
       response_format: { type: "json_schema", json_schema: { schema: { type: "object" } } },
     });
     expect(options?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("asks gpt-oss-20b when a fast answer is wanted, and counts its own Neurons", async () => {
+    run.mockResolvedValue(reply("{}", { prompt_tokens: 1000, completion_tokens: 1000 }));
+    await provider().askForJson({ ...INPUT, fast: true });
+    expect(run.mock.calls[0][0]).toBe("@cf/openai/gpt-oss-20b");
+    expect(info.mock.calls.at(-1)?.[1]).toMatchObject({ model: FAST_WORKERS_AI_MODEL.id, neurons: 45.5 });
   });
 
   it("gives up after 12 seconds, even if the binding doesn't", async () => {

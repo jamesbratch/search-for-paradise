@@ -14,6 +14,7 @@ import type { SuggestError } from "./errors";
 import { fallbackRoute } from "./fallback";
 import { stopRange, type SuggestRequest } from "./options";
 import { buildPrompt, responseSchema } from "./prompt";
+import { inShortestOrder, tooFar } from "./route-order";
 import { validateSuggestions } from "./validate";
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +42,13 @@ const PICKER_REGIONS = REGIONS.filter((r) => !r.addable && !isHeldBack(r.id)).ma
   name: getPlace(r.id)!.name,
   optionIds: r.optionIds,
 }));
+
+/** The AI's stops in the shortest order, from the end it started nearer to; null where one is too far from the rest. */
+function arrange(placeIds: string[]): string[] | null {
+  const stops = placeIds.map((id) => ({ place: getPlace(id)! }));
+  if (tooFar(stops.map((s) => s.place))) return null;
+  return inShortestOrder(stops, stops[0].place).map((s) => s.place.id);
+}
 
 export type SuggestResult =
   | { ok: true; generatedBy: string; options: SuggestedRoute[] }
@@ -149,7 +157,7 @@ export function createSuggestionService({
       .map((route) => route.filter((id) => known.has(id)))
       .filter((route) => route.length > 0);
     const answer = await askAi(
-      { ...buildPrompt(request, nights, candidates, stops, avoid), responseSchema: responseSchema(stops), timeoutMs: ROUTES_TIMEOUT_MS },
+      { ...buildPrompt(request, nights, candidates, stops, avoid), responseSchema: responseSchema(stops), timeoutMs: ROUTES_TIMEOUT_MS, fast: true },
       visitor,
       now,
     );
@@ -168,6 +176,7 @@ export function createSuggestionService({
       nights,
       avoid,
       heldBack: heldBackIn(request.countryCode),
+      arrange,
       pickers: PICKER_REGIONS.filter((r) => getPlace(r.id)?.countryCode === request.countryCode),
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);
@@ -194,7 +203,8 @@ export function createSuggestionService({
 
     const key = cacheKey(request, range.nights);
     // An answer from before the held-back list last changed may have a place that is on it now.
-    const kept = `idea:${HELD_BACK_CHECKED}:${key}`;
+    // "2": routes have been put in the shortest order since then.
+    const kept = `idea:2:${HELD_BACK_CHECKED}:${key}`;
     const cached = store.get<SuggestResult>(kept, now);
     if (cached) return cached;
     // The same request at the same time makes one AI call.

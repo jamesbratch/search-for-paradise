@@ -42,6 +42,9 @@ const DURATION = new RegExp(
   "i",
 );
 
+/** Text that says which stop comes first or next. */
+const TELLS_ORDER = /\b(?:start|begin|finish|end|first|then|next|last|before|after|from .+ to)(?:s|ing|ning|ed|ly)?\b/i;
+
 /** True if the text mentions a price or a travel time, which the app never shows. */
 export const hasPriceOrDuration = (text: string) =>
   CURRENCY.test(text) || DURATION.test(text);
@@ -77,7 +80,8 @@ const nameKey = (name: string) => normalizeWords(name).join(" ");
 /**
  * Turns whatever the model returned into routes we can show, never trusting it:
  * only known places, each once, never an area together with its own city, nights
- * adding up to the trip, no prices or travel times in any text, and nowhere held back.
+ * adding up to the trip, no prices or travel times in any text, nowhere held back, and
+ * in the order `arrange` gives, without any with a stop too far from the rest.
  */
 export function validateSuggestions(
   raw: unknown,
@@ -87,6 +91,7 @@ export function validateSuggestions(
     pickers = [],
     avoid = [],
     heldBack = [],
+    arrange = (placeIds) => placeIds,
   }: {
     candidates: Pick<Candidate, "id" | "name" | "parentId">[];
     nights: number;
@@ -96,6 +101,8 @@ export function validateSuggestions(
     avoid?: string[][];
     /** Places held back for travel advice: never a stop, nor named in any text. */
     heldBack?: { id: string; name: string }[];
+    /** Puts a route's stops in order; null where one of them is too far from the rest. */
+    arrange?: (placeIds: string[]) => string[] | null;
   },
 ): { options: ValidOption[]; corrections: Correction[] } {
   const placeIds = new Set(candidates.map((c) => c.id));
@@ -191,6 +198,15 @@ export function validateSuggestions(
       return note(`dropped option: ${stops.length} valid stops`);
     }
 
+    const asGiven = stops.map((s) => s.placeId);
+    const order = arrange(asGiven);
+    if (!order) return note("dropped option: a stop is too far from the rest");
+    const reordered = order.some((id, i) => id !== asGiven[i]);
+    if (reordered) {
+      note("stops put in the shortest order");
+      stops = order.map((id) => stops.find((s) => s.placeId === id)!);
+    }
+
     const given = stops.map((s) => s.nights);
     const valid = given.every((n) => Number.isInteger(n) && n >= 1);
     let finalNights = given;
@@ -206,7 +222,7 @@ export function validateSuggestions(
     if (avoided.has(routeKey)) return note("dropped option: same places as one already shown");
     seenRoutes.add(routeKey);
 
-    /** Clipped text, or the fallback if it mentions a price, a travel time or a held-back place. */
+    /** Clipped text, or the fallback if it mentions a price, a travel time, a held-back place or an order that has changed. */
     function safe<T>(text: string, max: number, field: string, fallback: T): string | T {
       if (hasPriceOrDuration(text)) {
         note(`${field} removed: price or travel time`);
@@ -214,6 +230,10 @@ export function validateSuggestions(
       }
       if (namesHeldBack(text)) {
         note(`${field} removed: names a place held back for travel advice`);
+        return fallback;
+      }
+      if (reordered && (field === "title" || field === "summary") && TELLS_ORDER.test(text)) {
+        note(`${field} removed: tells the old order`);
         return fallback;
       }
       const clipped = clip(text, max);

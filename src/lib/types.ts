@@ -29,6 +29,15 @@ export type CountryCode =
 /** How much the app knows about a place. */
 export type Coverage = "full-guide" | "map-hotels";
 
+/** What the FCDO advises against for a place, from src/data/held-back.json. */
+export type TravelAdvice = {
+  level: "all" | "all-but-essential";
+  /** Only part of the place is in the area advised against. */
+  partly?: true;
+  /** The country's page on GOV.UK. */
+  url: string;
+};
+
 type PlaceBase = {
   /** "koh-lipe", "agoda-17193" or "area-ubud". Used as the stop id in trip URLs. */
   id: string;
@@ -39,8 +48,8 @@ type PlaceBase = {
   lng: number;
 };
 
-/** Anywhere that can be a stop in a trip. */
-export type Place = PlaceBase &
+/** Anywhere that can be a stop in a trip. `advice`: UK travel advice is against going there. */
+export type Place = PlaceBase & { advice?: TravelAdvice } &
   (
     | { kind: "curated"; coverage: "full-guide"; agodaCityId: number }
     | { kind: "agoda"; coverage: "map-hotels"; agodaCityId: number }

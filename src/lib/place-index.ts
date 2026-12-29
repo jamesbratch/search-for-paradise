@@ -5,6 +5,7 @@ import rawAreas from "../data/areas.json";
 import rawPlaces from "../data/places.json";
 import rawRetiredAreas from "../data/retired-areas.json";
 import { destinations, fullGuidePlaces } from "./destinations";
+import { adviceFor } from "./held-back";
 import type { SearchEntry } from "./place-search";
 import { isPickerOnly, MERGED_NAMES, MOVED_PLACES, type RegionKind, REGIONS, regionOf } from "./regions";
 import { agodaPlacesSchema, areasSchema } from "./schemas";
@@ -33,7 +34,7 @@ export const displayName = (name: string, countryCode: CountryCode) =>
   countryCode === "TH" ? name.replace(/^Ko /, "Koh ") : name;
 
 /** Every place once: an Agoda city with a full guide appears only as the guide. */
-export const placeEntries: SearchEntry[] = [
+const entries: SearchEntry[] = [
   ...destinations.map(({ agodaCityId }, index) => ({
     place: fullGuidePlaces[index],
     searchName: fullGuidePlaces[index].name,
@@ -53,6 +54,11 @@ export const placeEntries: SearchEntry[] = [
     })),
   ...[...areas, ...retiredAreas].map(areaEntry),
 ];
+/** With the UK travel advice against a place on it, wherever it is shown. */
+export const placeEntries: SearchEntry[] = entries.map((entry) => {
+  const advice = adviceFor(entry.place.id);
+  return advice ? { ...entry, place: { ...entry.place, advice } } : entry;
+});
 
 function areaEntry(area: AreaRecord): SearchEntry {
   return {
