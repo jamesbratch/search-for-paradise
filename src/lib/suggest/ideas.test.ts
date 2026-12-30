@@ -241,7 +241,10 @@ describe("choosing places by their tags", () => {
     expect(new Set(some.map((c) => c.place.countryCode))).toEqual(new Set(["MY"]));
     const samosir = near("agoda-512968", ["surf"]);
     expect(samosir.length).toBe(MIN_IDEAS);
-    expect(samosir.every((c) => c.from!.km > REACH_KM && c.place.countryCode === "ID")).toBe(true);
+    // The only surf place in reach of it.
+    expect(names(samosir)[0]).toBe("Mentawai Island");
+    expect(samosir[0].from!.km).toBeLessThanOrEqual(REACH_KM);
+    expect(samosir.slice(1).every((c) => c.from!.km > REACH_KM && c.place.countryCode === "ID")).toBe(true);
   });
 
   it("never offers an untagged place: whole islands, Myanmar, or one not on the list", () => {

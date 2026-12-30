@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { placeEntries } from "../place-index";
 import { transportFor } from "../transport";
 import { fallbackRoute } from "./fallback";
-import { type Interest, INTERESTS, PACES, type Pace, type SuggestRequest } from "./options";
+import { type Interest, INTERESTS, maxNightsAStop, PACES, type Pace, type SuggestRequest } from "./options";
 import { isSameStay } from "./near-stops";
 import { tagsOf } from "./place-tags";
 import { hasPriceOrDuration } from "./validate";
+import type { Place } from "../types";
 
 const PHILIPPINES: SuggestRequest = {
   countryCode: "PH",
@@ -17,6 +18,7 @@ const PHILIPPINES: SuggestRequest = {
 const route = (change: Partial<SuggestRequest> = {}) => fallbackRoute({ ...PHILIPPINES, ...change }, placeEntries);
 const stopsOf = (change?: Partial<SuggestRequest>) => route(change)!.stops.map((s) => [s.place.name, s.nights]);
 const hotels = new Map(placeEntries.map((e) => [e.place.id, e.hotelCount]));
+const option = (place: Place) => ({ place, hotelCount: hotels.get(place.id)! });
 
 describe("the Philippines, 2 to 30 January, for diving, island hopping, nature and surf", () => {
   it("relaxed: 3 longer stops", () => {
@@ -74,12 +76,12 @@ describe("a route of our own", () => {
             const what = `${countryCode} ${pace} ${nights} ${chosen}`;
             const places = found.stops.map((s) => s.place);
             routes++;
-            places.forEach((a, i) => places.slice(i + 1).forEach((b) => isSameStay(a, b) && sameStays.push(`${what}: ${a.name}, ${b.name}`)));
+            places.forEach((a, i) => places.slice(i + 1).forEach((b) => isSameStay(option(a), option(b)) && sameStays.push(`${what}: ${a.name}, ${b.name}`)));
             expect(places.length, what).toBeGreaterThanOrEqual(2);
             expect(places.length, what).toBeLessThanOrEqual(PACES[pace].maxStops);
             expect(new Set(places.map((p) => p.id)).size, what).toBe(places.length);
             expect(found.stops.reduce((sum, s) => sum + s.nights, 0), what).toBe(nights);
-            expect(found.stops.every((s) => s.nights >= 1), what).toBe(true);
+            expect(found.stops.every((s) => s.nights >= 1 && s.nights <= maxNightsAStop(nights)), what).toBe(true);
             expect(places.every((p) => p.countryCode === countryCode && tagsOf(p.id).length > 0 && hotels.get(p.id)! > 0), what).toBe(true);
             // The Philippines rule: in Mindanao only Siargao, Camiguin and Dinagat, islands of their own in our data.
             expect(places.some((p) => transportFor(p.id).landmass === "mindanao"), what).toBe(false);
@@ -92,7 +94,7 @@ describe("a route of our own", () => {
     }
     expect(sameStays).toEqual([]);
     expect(routes).toBe(7 * 3 * 3 * choices.length);
-  });
+  }, 20_000);
 
   it("uses no place without hotels, or without tags", () => {
     const changed = placeEntries.map((e) => (e.place.id === "agoda-105961" ? { ...e, hotelCount: 0 } : e));

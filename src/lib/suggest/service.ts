@@ -176,6 +176,7 @@ export function createSuggestionService({
     const { options, corrections } = validateSuggestions(answer.raw, {
       candidates,
       nights,
+      minStops: stops.min,
       avoid,
       heldBack: heldBackIn(request.countryCode),
       tidy: (stops) => {
@@ -216,7 +217,7 @@ export function createSuggestionService({
     const key = cacheKey(request, range.nights);
     // An answer from before the held-back list last changed may have a place that is on it now.
     // The number goes up whenever what we check or ask changes: older answers don't meet it.
-    const kept = `idea:3:${HELD_BACK_CHECKED}:${key}`;
+    const kept = `idea:4:${HELD_BACK_CHECKED}:${key}`;
     const cached = store.get<SuggestResult>(kept, now);
     if (cached) return cached;
     // The same request at the same time makes one AI call.

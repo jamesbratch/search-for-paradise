@@ -114,7 +114,7 @@ const aiServer = createServer(async (request, response) => {
   const options = ["Andaman", "Gulf", "Slow", "Mixed"].map((title, i) => ({
     title,
     summary: "Beaches.",
-    stops: [["phuket", "krabi-ao-nang"], ["koh-lanta", "koh-lipe"], ["phuket", "koh-lanta"], ["koh-phi-phi", "koh-lipe"]][i].map((placeId, n) => ({ placeId, nights: 10 + n })),
+    stops: [["phuket", "krabi-ao-nang", "koh-lipe"], ["koh-lanta", "koh-lipe", "koh-phi-phi"], ["phuket", "koh-lanta", "koh-lipe"], ["koh-phi-phi", "koh-lipe", "phuket"]][i].map((placeId, n) => ({ placeId, nights: 7 + n })),
   }));
   return reply({ options });
 }).listen(0, "127.0.0.1");

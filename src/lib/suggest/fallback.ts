@@ -19,6 +19,9 @@ const NIGHTS_A_STOP: Record<Pace, number> = { relaxed: 5, balanced: 4, packed: 3
 /** What makes a route better, in points. */
 const NEW_INTEREST = 3;
 const KM_A_POINT = 150;
+/** Two full areas side by side (near-stops.ts) are allowed, but somewhere new is better. */
+const TOO_CLOSE_KM = 15;
+const TOO_CLOSE = 2;
 /** For a stop that meets none of the interests. */
 const FILLER = 3;
 
@@ -83,10 +86,12 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
     let points = worth([], first);
     while (route.length < wantedStops) {
       const options = candidates
-        .filter((c) => !route.some((s) => isSameStay(s.place, c.place)))
+        .filter((c) => !route.some((s) => isSameStay(s, c)))
         .map((c) => {
-          const km = Math.min(...route.map((s) => distanceKm(s.place, c.place)));
-          return { c, km, points: worth(route, c) - km / KM_A_POINT };
+          const [nearest] = route.map((s) => ({ s, km: distanceKm(s.place, c.place) })).sort((a, b) => a.km - b.km);
+          const sameLand = transportFor(nearest.s.place.id).landmass === transportFor(c.place.id).landmass;
+          const tooClose = nearest.km < TOO_CLOSE_KM && sameLand ? TOO_CLOSE : 0;
+          return { c, km: nearest.km, points: worth(route, c) - nearest.km / KM_A_POINT - tooClose };
         })
         // The distance rule.
         .filter(({ km }) => km <= MAX_STOP_KM)
@@ -104,8 +109,8 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
   if (!best) return null;
   const biggest = candidates.reduce((a, b) => (b.hotelCount > a.hotelCount ? b : a)).place;
   const ordered = inShortestOrder(best.route, biggest);
-  // A little longer where more of the interests are met.
-  const split = splitNightsByWeight(nights, ordered.map((s) => 4 + s.met.length));
+  // A little longer where more of the interests are met; two stops share the nights evenly, so neither has over half.
+  const split = splitNightsByWeight(nights, ordered.map((s) => (ordered.length === 2 ? 1 : 4 + s.met.length)));
   if (!split.ok) return null;
 
   const places = ordered.map((s) => s.place);

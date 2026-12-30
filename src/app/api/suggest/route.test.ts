@@ -21,7 +21,7 @@ const GOOD = {
   options: [{
     title: "Andaman",
     summary: "",
-    stops: [{ placeId: "phuket", nights: 10 }, { placeId: "krabi-ao-nang", nights: 11 }],
+    stops: [{ placeId: "phuket", nights: 6 }, { placeId: "krabi-ao-nang", nights: 7 }, { placeId: "koh-lipe", nights: 8 }],
   }],
 };
 
@@ -61,7 +61,7 @@ describe("POST /api/suggest", () => {
     expect(status).toBe(200);
     expect(json.generatedBy).toBe("Test AI");
     expect(json.options[0].stops.map((s: { place: { id: string }; nights: number }) => [s.place.id, s.nights])).toEqual([
-      ["phuket", 10], ["krabi-ao-nang", 11],
+      ["phuket", 6], ["krabi-ao-nang", 7], ["koh-lipe", 8],
     ]);
   });
 

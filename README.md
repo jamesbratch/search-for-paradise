@@ -519,10 +519,16 @@ is dropped if any stop is more than 700 km from every other stop on it.
 
 **Near stops.** Two stops within 20 km of each other in a straight line, on the same land and with
 no boat between them, are one stay, as are a city and an area in it (`src/lib/suggest/near-stops.ts`).
+Two full areas, each with 50 hotels or more and tags of its own, stay two stops however near they
+are: Seminyak and Uluwatu, Cebu City and Mactan.
 The one with more hotels is kept, with the nights of both, except that a beach place goes before a
 city, unless the city meets more of the chosen interests. A stay of 4 nights or more in a city moves
-to the beach place with most hotels within 20 km of it, if the list has one, by the same exception.
+to the beach place with most hotels within 20 km of it, if the list has one, by the same exception;
+where one is a stop already, it takes the longer of the two stays instead.
 The Gili Islands stay separate: a boat runs between them.
+
+After that an AI route is dropped if it has fewer stops than the pace needs, or a stop with more than
+half the nights (rounded up, so that two stops can share an odd number). If none is left, ours is shown.
 
 **What a card may say** (`src/lib/suggest/interest-tags.ts`). A chip must name an interest that one
 of the stops is tagged for; island hopping needs stops on two islands. A title or summary naming an

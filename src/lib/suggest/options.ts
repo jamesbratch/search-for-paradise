@@ -37,6 +37,9 @@ export function stopRange(pace: Pace, nights: number, placeCount: number) {
   return { min: Math.min(minStops, cap), max: Math.min(maxStops, cap) };
 }
 
+/** The most nights one stop may have: half the trip, rounded up so that two stops can share an odd number. */
+export const maxNightsAStop = (nights: number) => Math.ceil(nights / 2);
+
 const COUNTRY_CODES = [
   "TH", "VN", "KH", "LA", "MM", "MY", "SG", "ID", "PH", "BN", "TL",
 ] as const satisfies readonly CountryCode[];

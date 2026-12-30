@@ -16,10 +16,16 @@ export const TAG_COLUMNS = [
 ];
 
 /**
- * Approved outside the CSV (28 Dec 2026).
+ * Approved outside the CSV: Munduk (28 Dec 2026), and three surf places that aren't on the
+ * traveller list (30 Dec 2026). Only the tags given here were checked.
  * @type {Record<string, string[]>}
  */
-export const ALSO = { "area-munduk": ["hiking", "nature-waterfalls"] };
+export const ALSO = {
+  "area-munduk": ["hiking", "nature-waterfalls"],
+  "agoda-671651": ["surf"], // Baler
+  "agoda-688629": ["surf"], // Catanduanes: Puraran Beach
+  "agoda-512984": ["surf"], // Mentawai Island
+};
 
 /** Tags by place id, and what is wrong with the list, if anything. */
 export function readTags(csvText, knownIds, also = ALSO) {
@@ -36,7 +42,6 @@ export function readTags(csvText, knownIds, also = ALSO) {
     tags[row.id] = TAG_COLUMNS.filter((c) => row[c] === "TRUE");
   }
   for (const [id, list] of Object.entries(also)) {
-    if (!knownIds.has(id)) problems.push(`${id}: not one of our traveller places`);
     tags[id] ??= list;
   }
   for (const id of knownIds) if (!Object.hasOwn(tags, id)) problems.push(`${id}: not in the list`);

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { normalizeWords } from "../place-search";
 import { splitNightsByWeight } from "../trip-logic";
 import type { Candidate } from "./candidates";
-import { MAX_SUGGEST_STOPS } from "./options";
+import { maxNightsAStop, MAX_SUGGEST_STOPS } from "./options";
 import { MAX_CHIPS, MAX_OPTIONS, TEXT_LIMITS } from "./prompt";
 
 export type ValidStop = {
@@ -84,13 +84,15 @@ const nameKey = (name: string) => normalizeWords(name).join(" ");
  * only known places, each once, never two for the same stay, nights adding up to the trip,
  * no prices, travel times or weather in any text, nor interests the stops don't have,
  * nowhere held back, and
- * in the order `arrange` gives, without any with a stop too far from the rest.
+ * in the order `arrange` gives. Dropped: any with a stop too far from the rest, with too few
+ * stops left for the pace, or with over half the nights in one stop.
  */
 export function validateSuggestions(
   raw: unknown,
   {
     candidates,
     nights,
+    minStops = MIN_STOPS,
     pickers = [],
     avoid = [],
     heldBack = [],
@@ -101,6 +103,8 @@ export function validateSuggestions(
   }: {
     candidates: Pick<Candidate, "id" | "name">[];
     nights: number;
+    /** The fewest stops for the pace, after stops are joined. */
+    minStops?: number;
     /** Regions that become "where will you stay?" instead of a stop. */
     pickers?: PickerRegion[];
     /** Routes already shown (place ids): an option repeating one is dropped. */
@@ -198,7 +202,7 @@ export function validateSuggestions(
       note(`dropped ${stops.length - cap} stops over the limit of ${cap}`);
       stops = stops.slice(0, cap);
     }
-    if (stops.length < MIN_STOPS) {
+    if (stops.length < Math.max(minStops, MIN_STOPS)) {
       return note(`dropped option: ${stops.length} valid stops`);
     }
 
@@ -220,6 +224,9 @@ export function validateSuggestions(
       finalNights = split.nights;
       note(`nights rescaled from [${given.join(",")}] to [${finalNights.join(",")}]`);
     }
+
+    const longest = Math.max(...finalNights);
+    if (longest > maxNightsAStop(nights)) return note(`dropped option: ${longest} of ${nights} nights in one stop`);
 
     const routeKey = placesKey(stops.map((s) => s.placeId));
     if (seenRoutes.has(routeKey)) return note("dropped option: same places as another");

@@ -1,6 +1,6 @@
 import { countryName } from "./countries";
 import type { Candidate } from "./candidates";
-import { INTERESTS, PACES, type SuggestRequest } from "./options";
+import { INTERESTS, maxNightsAStop, PACES, type SuggestRequest } from "./options";
 
 /** title is the option's theme ("Island hopper"); summary is one "why this fits" line. */
 export const TEXT_LIMITS = { title: 30, summary: 120, chip: 20 };
@@ -87,7 +87,8 @@ export function buildPrompt(
     `- summary: one sentence, at most ${TEXT_LIMITS.summary} characters, saying why this route fits the traveller's interests and pace.`,
     "- title and summary: never say where the route starts or ends, or which place comes next. The app may change the order.",
     "- Never mention the weather, seasons, temperatures or sea conditions.",
-    "- Never use two places within about 20 km of each other in one option, unless a boat is needed between them.",
+    `- No stop has more than ${maxNightsAStop(nights)} nights.`,
+    "- Never use a place with fewer than 50 hotels in one option with another place within about 20 km of it, unless a boat is needed between them.",
   ].join("\n");
 
   const prompt = JSON.stringify({

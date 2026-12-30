@@ -70,7 +70,7 @@ describe("suggestion service", () => {
   });
 
   describe("places held back for travel advice", () => {
-    const PH: SuggestRequest = { ...REQUEST, countryCode: "PH" };
+    const PH: SuggestRequest = { ...REQUEST, countryCode: "PH", pace: "relaxed" };
     const stop = (placeId: string, placeName: string, nights = 7) => ({ placeId, placeName, nights });
     const option = (title: string, stops: object[], text: object = {}) => ({ title, chips: [], summary: "Beaches.", stops, ...text });
 
@@ -158,22 +158,62 @@ describe("suggestion service", () => {
       return result.options;
     };
 
-    it("have one stay where two stops were next to each other, with the nights of both", async () => {
+    it("join a small place to the bigger one, not two full areas; Palawan, with two stops left, is dropped", async () => {
       expect((await routes()).map((o) => o.stops.map((s) => [s.place.name, s.nights]))).toEqual([
-        [["El Nido", 16], ["Coron", 12]],
-        [["Mactan (Lapu-Lapu)", 10], ["Moalboal", 8], ["Panglao", 10]],
+        [["Mactan (Lapu-Lapu)", 5], ["Cebu City", 5], ["Moalboal", 8], ["Panglao", 10]],
       ]);
     });
 
+    it("give a route of our own when joining leaves none", async () => {
+      askForJson.mockResolvedValue({ options: [PALAWAN] });
+      expect(await service()(PH, "ip")).toEqual(ours("no-options"));
+    });
+
     it("don't say Surf, as a chip or in words, where no stop is tagged for it", async () => {
-      const [, visayas] = await routes();
+      const [visayas] = await routes();
       expect(visayas.chips).toEqual(["Diving", "Island hopping"]);
       expect(visayas.title).toBe("Mactan (Lapu-Lapu) to Panglao");
-      expect(visayas.summary).toBe("Diving & snorkelling: every stop. Island hopping: stops on 2 islands. Nature & hiking: Moalboal. Not matched: Surf.");
+      expect(visayas.summary).toBe("Diving & snorkelling: Mactan (Lapu-Lapu), Moalboal and Panglao. Island hopping: stops on 2 islands. Nature & hiking: Moalboal. Not matched: Surf.");
     });
 
     it("say nothing of the weather", async () => {
       expect(JSON.stringify(await routes())).not.toMatch(/season|January|sunny/i);
+    });
+  });
+
+  describe("a route after its stops are joined", () => {
+    const ask = async (request: Partial<SuggestRequest>, stops: [string, number][]) => {
+      const list = stops.map(([name, nights]) => {
+        const { place } = placeEntries.filter((e) => e.place.name === name).toSorted((a, b) => b.hotelCount - a.hotelCount)[0];
+        return { placeId: place.id, placeName: name, nights };
+      });
+      askForJson.mockResolvedValue({ options: [{ title: "Coast", chips: [], summary: "Beaches.", stops: list }] });
+      const result = await service()({ ...REQUEST, startDate: "2027-01-02", endDate: "2027-01-30", ...request }, "ip");
+      return result.ok && result.generatedBy !== null ? result.options[0].stops.map((s) => [s.place.name, s.nights]) : result;
+    };
+
+    it("keeps the full areas of South Bali", async () => {
+      const stops: [string, number][] = [["Seminyak", 9], ["Jimbaran", 9], ["Uluwatu", 10]];
+      expect(await ask({ countryCode: "ID", interests: ["beaches", "surf"] }, stops)).toEqual(expect.arrayContaining(stops));
+    });
+
+    it("never gives Mactan 15 of 28 nights: Cebu City and Mactan stay two stops", async () => {
+      expect(await ask({ countryCode: "PH" }, [["Cebu City", 9], ["Mactan (Lapu-Lapu)", 6], ["Moalboal", 7], ["Panglao", 6]])).toEqual([
+        ["Mactan (Lapu-Lapu)", 9], ["Cebu City", 6], ["Moalboal", 7], ["Panglao", 6],
+      ]);
+    });
+
+    it("is dropped with over half the nights in one stop, joined or not", async () => {
+      const PH = { countryCode: "PH", pace: "relaxed" } as const;
+      expect(await ask(PH, [["Mactan (Lapu-Lapu)", 15], ["Moalboal", 13]])).toEqual(ours("no-options"));
+      expect(await ask(PH, [["El Nido", 10], ["Nacpan Beach", 5], ["Coron", 13]])).toEqual(ours("no-options"));
+      expect(await ask(PH, [["El Nido", 10], ["Nacpan Beach", 4], ["Coron", 14]])).toEqual([["El Nido", 14], ["Coron", 14]]);
+    });
+
+    it("may have the odd night over in one of two stops", async () => {
+      const odd = { countryCode: "PH", pace: "relaxed", endDate: "2027-01-29" } as const;
+      expect(await ask(odd, [["El Nido", 14], ["Coron", 13]])).toEqual([["El Nido", 14], ["Coron", 13]]);
+      expect(await ask(odd, [["El Nido", 15], ["Coron", 12]])).toEqual(ours("no-options"));
     });
   });
 
@@ -195,7 +235,7 @@ describe("suggestion service", () => {
         },
       ],
     });
-    const result = await service()({ ...REQUEST, countryCode: "PH" }, "ip-ph");
+    const result = await service()({ ...REQUEST, countryCode: "PH", pace: "relaxed" }, "ip-ph");
     if (!result.ok) throw new Error("expected routes");
     const [panglao, palawan] = result.options[0].stops;
     expect(panglao.picker).toBeUndefined();
@@ -348,8 +388,8 @@ describe("suggestion service", () => {
     const suggest = service(2);
     const now = Date.parse("2027-01-01T00:00:00Z");
     expect((await suggest(REQUEST, "a", now)).ok).toBe(true);
-    expect((await suggest({ ...REQUEST, pace: "packed" }, "b", now)).ok).toBe(true);
-    expect(await suggest({ ...REQUEST, pace: "relaxed" }, "c", now)).toEqual(ours("busy"));
+    expect(byAi(await suggest({ ...REQUEST, pace: "relaxed" }, "b", now))).toBe(true);
+    expect(await suggest({ ...REQUEST, pace: "packed" }, "c", now)).toEqual(ours("busy"));
     // Cached answers cost nothing, so they are still given.
     expect((await suggest(REQUEST, "d", now)).ok).toBe(true);
     expect(askForJson).toHaveBeenCalledTimes(2);
@@ -381,7 +421,7 @@ describe("suggestion service", () => {
     const REFRESH: SuggestRequest = { ...REQUEST, refresh: 1, avoid: SHOWN };
     const NEW = {
       options: [
-        { ...GOOD.options[0], title: "Slow and easy", stops: [{ placeId: "koh-lanta", nights: 11 }, { placeId: "koh-lipe", nights: 10 }] },
+        { ...GOOD.options[0], title: "Slow and easy", stops: [{ placeId: "koh-lanta", nights: 7 }, { placeId: "koh-lipe", nights: 7 }, { placeId: "phuket", nights: 7 }] },
       ],
     };
 

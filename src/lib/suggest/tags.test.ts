@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TAG_COLUMNS } from "../../../scripts/build-place-tags.mjs";
-import { placeEntries } from "../place-index";
+import { ALSO, TAG_COLUMNS } from "../../../scripts/build-place-tags.mjs";
+import { getPlace, placeEntries } from "../place-index";
 import { TRAVELLER_PLACE_IDS } from "../suggest-places";
 import { taggedPlaceIds, tagsOf } from "./place-tags";
 import { interestsIn, phrasesIn, TAG_IDS, tagsAmong, withoutTag } from "./tags";
@@ -70,10 +70,16 @@ describe("an interest", () => {
 
 describe("the approved tags", () => {
   it("cover each traveller place once, in our own tags", () => {
-    expect(taggedPlaceIds.toSorted()).toEqual([...TRAVELLER_PLACE_IDS].toSorted());
+    expect(taggedPlaceIds.toSorted()).toEqual([...new Set([...TRAVELLER_PLACE_IDS, ...Object.keys(ALSO)])].toSorted());
     expect(TAG_COLUMNS).toEqual(TAG_IDS);
     expect(tagsOf("area-munduk")).toEqual(["hiking", "nature-waterfalls"]);
     expect(tagsOf("agoda-15903")).toEqual(["beaches", "nightlife", "family"]);
     expect(tagsOf("nowhere")).toEqual([]);
+  });
+
+  it("have the surf places", () => {
+    const surf = ["Baler", "La Union", "Siargao Island", "Catanduanes", "Kuta (Lombok)", "Uluwatu", "Canggu", "Mentawai Island"];
+    const tagged = taggedPlaceIds.filter((id) => tagsOf(id).includes("surf")).map((id) => getPlace(id)!.name);
+    expect(surf.filter((name) => !tagged.includes(name))).toEqual([]);
   });
 });

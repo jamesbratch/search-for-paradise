@@ -34,7 +34,7 @@ describe("validateSuggestions", () => {
     });
 
     it("drops the region when the route already has one of its towns", () => {
-      const { options, corrections } = withPickers({ options: [option([["a", 5], ["palawan", 3], ["c", 2]])] });
+      const { options, corrections } = withPickers({ options: [option([["a", 4], ["palawan", 2], ["c", 4]])] });
       expect(options[0].stops.map((s) => s.placeId)).toEqual(["a", "c"]);
       expect(corrections.map((c) => c.change)).toContain("dropped stop: palawan is the region of another stop");
     });
@@ -46,8 +46,8 @@ describe("validateSuggestions", () => {
   });
 
   it("keeps a good option as it is", () => {
-    const { options, corrections } = check({ options: [option([["a", 4], ["b", 6]])] });
-    const { stops, ...rest } = option([["a", 4], ["b", 6]]);
+    const { options, corrections } = check({ options: [option([["a", 4], ["b", 5], ["c", 1]])] });
+    const { stops, ...rest } = option([["a", 4], ["b", 5], ["c", 1]]);
     // The name is only for recovery; routes carry the id.
     expect(options).toEqual([{ ...rest, stops: stops.map(({ placeId, nights }) => ({ placeId, nights })) }]);
     expect(corrections).toEqual([]);
@@ -78,20 +78,20 @@ describe("validateSuggestions", () => {
         title: "T", summary: "",
         stops: [
           stop("khao-lak", "KHAO  lak", 4),
-          stop("lanta", "Ko Lanta", 3),
+          stop("lanta", "Ko Lanta", 4),
           stop("san-jose", "San Jose", 2),
           stop("krabi", "Krabi", 1),
         ],
       }],
     };
     const { options, corrections } = check(raw, 10, list);
-    expect(options[0].stops.map((s) => [s.placeId, s.nights])).toEqual([["agoda-17191", 6], ["koh-lanta", 4]]);
+    expect(options[0].stops.map((s) => [s.placeId, s.nights])).toEqual([["agoda-17191", 5], ["koh-lanta", 5]]);
     expect(corrections.map((c) => c.change)).toEqual([
       'recovered stop: unknown placeId "khao-lak" matched by name to agoda-17191',
       'recovered stop: unknown placeId "lanta" matched by name to koh-lanta',
       'dropped stop: unknown placeId "san-jose", name matches 2 places',
       'dropped stop: unknown placeId "krabi"',
-      "nights rescaled from [4,3] to [6,4]",
+      "nights rescaled from [4,4] to [5,5]",
     ]);
   });
 
@@ -105,7 +105,7 @@ describe("validateSuggestions", () => {
     const stops = (raw: [string, number][], nights: number) =>
       check({ options: [option(raw)] }, nights).options[0].stops.map((s) => s.nights);
     expect(stops([["a", 2], ["b", 4], ["c", 6]], 6)).toEqual([1, 2, 3]);
-    expect(stops([["a", 1], ["b", 20]], 4)).toEqual([1, 3]);
+    expect(stops([["a", 1], ["b", 20], ["c", 20]], 5)).toEqual([1, 2, 2]);
     expect(stops([["a", 0], ["b", 2.5], ["c", -1]], 9)).toEqual([2, 5, 2]);
   });
 
@@ -118,6 +118,24 @@ describe("validateSuggestions", () => {
       ],
     });
     expect(options.map((o) => o.stops.map((s) => s.placeId))).toEqual([["c", "d"]]);
+  });
+
+  it("drops options with fewer stops than the pace needs, counted after joining", () => {
+    const { options, corrections } = validateSuggestions(
+      { options: [option([["a", 4], ["b", 3], ["c", 3]]), option([["b", 4], ["c", 3], ["d", 3]])] },
+      // "a" and "b" are one stay.
+      { candidates, nights: 10, minStops: 3, tidy: (stops) => (stops.some((s) => s.placeId === "a") ? stops.filter((s) => s.placeId !== "b") : stops) },
+    );
+    expect(options.map((o) => o.stops.map((s) => s.placeId))).toEqual([["b", "c", "d"]]);
+    expect(corrections).toContainEqual({ option: 1, change: "dropped option: 2 valid stops" });
+  });
+
+  it("drops options with over half the nights in one stop; half itself, or an odd night over, is fine", () => {
+    const { options, corrections } = check({ options: [option([["a", 6], ["b", 2], ["c", 2]]), option([["b", 5], ["c", 3], ["d", 2]])] });
+    expect(options.map((o) => o.stops.map((s) => s.nights))).toEqual([[5, 3, 2]]);
+    expect(corrections).toEqual([{ option: 1, change: "dropped option: 6 of 10 nights in one stop" }]);
+    expect(check({ options: [option([["a", 6], ["b", 5]])] }, 11).options).toHaveLength(1);
+    expect(check({ options: [option([["a", 7], ["b", 4]])] }, 11).options).toEqual([]);
   });
 
   it("drops stops beyond the number of nights or six", () => {
@@ -186,7 +204,7 @@ describe("validateSuggestions", () => {
   });
 
   it("drops an option with the same places as another, in any order", () => {
-    const { options, corrections } = check({ options: [option([["a", 5], ["b", 5]]), option([["b", 4], ["a", 6]])] });
+    const { options, corrections } = check({ options: [option([["a", 5], ["b", 5]]), option([["b", 5], ["a", 5]])] });
     expect(options).toHaveLength(1);
     expect(corrections.map((c) => c.change)).toContain("dropped option: same places as another");
   });
@@ -196,8 +214,8 @@ describe("validateSuggestions", () => {
       validateSuggestions(raw, { candidates, nights, arrange: (ids) => (ids.includes("d") ? null : ids.toReversed()) });
 
     it("is changed with each stop's own nights, and text that told the old order goes", () => {
-      const { options, corrections } = backwards({ options: [option([["a", 7], ["b", 3]], { title: "From A to B", summary: "Start in A, then rest in B." })] });
-      expect(options[0]).toMatchObject({ title: "B to A", summary: "", stops: [{ placeId: "b", nights: 3 }, { placeId: "a", nights: 7 }] });
+      const { options, corrections } = backwards({ options: [option([["a", 5], ["b", 4]], { title: "From A to B", summary: "Start in A, then rest in B." })] }, 9);
+      expect(options[0]).toMatchObject({ title: "B to A", summary: "", stops: [{ placeId: "b", nights: 4 }, { placeId: "a", nights: 5 }] });
       expect(corrections.map((c) => c.change)).toContain("stops put in the shortest order");
     });
 
