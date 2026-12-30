@@ -115,8 +115,8 @@ upgrading, redeploy: versions deployed before the upgrade can keep the old limit
 | Data today | Where it goes | Why |
 | --- | --- | --- |
 | `data/hotels` (1,177 files, 21.7 MB) | Private R2 bucket, one file per place | See below |
-| Places, areas, airports, Klook, `12go-names.json` | Stay in the bundle | About 240 KB in total, and needed by most requests |
-| `12go-names-learned.json` | Durable Object | Written while running; must be shared |
+| Places, areas, airports, Klook | Stay in the bundle | About 240 KB in total, and needed by most requests |
+| 12Go place names | Nowhere | Removed 30 Dec 2026: we store none of 12Go's data |
 | Block gate | Durable Object | One block must stop every server at once |
 | Timetable cache (24 h), 12Go request limits, lookup queue | Same Durable Object | Keeps "ask once a day per leg" true everywhere |
 | Suggestion cache (24 h), flight prices (12 h), partner links (24 h) | Second instance of the Durable Object | Protects paid or capped APIs |
