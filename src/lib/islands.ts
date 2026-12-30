@@ -73,22 +73,3 @@ const isCutOff = (place: Pick<Place, "id">) => place.id in BOAT_ONLY && !ALSO_BY
 /** Whether a trip by land between them, however long, must include a boat. */
 export const crossesWater = (a: Pick<Place, "id">, b: Pick<Place, "id">) =>
   needsBoat(a, b) && (isCutOff(a) || isCutOff(b));
-
-/** With an airport of their own: a trip there may be all by air. */
-const OWN_AIRPORT = new Set(["agoda-17198", "agoda-18041", "area-pacifico", "agoda-16928", "agoda-17188", "agoda-105652"]);
-
-/**
- * Said under a timetable that lists no boat, though the trip needs one. No time or price:
- * 12Go gives none for that part. `byAir`: the trip may be a flight, so an island with its
- * own airport says nothing. Null when there is nothing to say.
- */
-export function boatNote(from: Pick<Place, "id" | "name">, to: Pick<Place, "id" | "name">, byAir = false): string | null {
-  if (!crossesWater(from, to)) return null;
-  const says = (place: Pick<Place, "id">) => isCutOff(place) && !(byAir && OWN_AIRPORT.has(place.id));
-  const is = (place: Pick<Place, "id" | "name">) =>
-    place.id === "area-railay" ? `${place.name} is reached only by boat` : `${place.name} is an island`;
-  if (says(from) && says(to)) return `${is(from)} and ${is(to)}: this trip starts and ends with a boat.`;
-  if (says(from)) return `${is(from)}: this trip starts with a boat to the mainland.`;
-  if (says(to)) return `${is(to)}: this trip ends with a boat from the mainland.`;
-  return null;
-}

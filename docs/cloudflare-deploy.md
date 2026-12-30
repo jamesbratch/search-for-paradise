@@ -56,12 +56,8 @@ dashboard edit, even a new secret).
 | `TRAVELPAYOUTS_MARKER`, `TRAVELPAYOUTS_TRS` | No "See live flights" button |
 | `ORS_API_KEY` | No road distances or drive times |
 
-Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200), and `TWELVE_GO_PREFETCH`
-and `TWELVE_GO_RESOLVER`, which turn on the two background 12Go jobs when set to `on` ("12Go names",
-below). Add them as a **Secret** like the others, so that deploys keep them; they take effect at once.
-Delete one to turn its job off again. `TWELVE_GO_FORM`, added the same way and set to `on`, brings back
-12Go's search form in a frame on leg cards, and its line in the privacy notice. Without it they link to 12Go, and `/embed/12go-form` is a 404.
-Wait for 12Go's yes (`docs/cloudflare-plan.md`, section 10).
+Optional: `SUGGEST_DAILY_CAP` (AI calls a day for everyone, default 200). Add it as a **Secret** like
+the others, so that deploys keep it; it takes effect at once.
 
 AI ideas need no key: they use Workers AI through the `AI` binding in `cloudflare.config.ts`.
 `GEMINI_API_KEY` is still set on the Worker but nothing reads it, unless `AI_PROVIDER` is set to
@@ -84,41 +80,7 @@ the right one. Don't put the password in the address (`https://me:password@…`)
 the page's own requests. Every answer also tells search engines to keep out.
 
 To change it, edit the secret. When the site opens to the public, remove the lock from
-`worker/index.ts` (`/api/admin/` checks the password itself; add a limit on wrong guesses there) and put back the static-file rule noted in `cloudflare.config.ts`.
-
-## 12Go names
-
-**Paused:** both background jobs below are off until 12Go replies (`docs/cloudflare-plan.md`,
-section 10). Visitors' own timetable requests go on, and so does the name lookup that starts when
-a visitor opens a leg whose place has no 12Go name yet.
-
-With `TWELVE_GO_RESOLVER` set to `on`, the site looks up one more place's 12Go name every 15 minutes
-(a Cron Trigger, set up by the deploy). To see how far it is, open this in the browser, with the
-usual password:
-
-`https://searchforparadise.com/api/admin/12go-names?view=progress`
-
-Each lookup is also one line in the Worker's **Logs**: search for `12go-resolver`.
-
-With `TWELVE_GO_PREFETCH` set to `on`, the same run asks 12Go for one timetable at most between
-traveller places under 250 km apart, so that visitors find them stored: 12Go takes 20 to 25 seconds
-to answer for a route nobody has asked about lately. Whether or not it is on, timetables are kept for
-a week; one over a day old is shown at once, and replaced in the background when a visitor opens it.
-
-To review the names and keep them in the repository, from the project folder (`curl` asks for the
-password; `-f` leaves the file alone if anything is wrong):
-
-```sh
-SITE=https://searchforparadise.com
-curl -f -u preview "$SITE/api/admin/12go-names" -o data/12go-names-learned.json
-curl -f -u preview "$SITE/api/admin/12go-names?view=lookups" -o data/12go-lookups.json
-git diff data/          # review
-npm test && npm run audit:12go
-```
-
-Then commit both files. This replaces the first file, so commit names learned by `npm run dev` first.
-A wrong name: add the place to `data/12go-names.json` with `"source": "reviewed"` (and `"slug": null`
-for none). That always wins, on the site too, from the next deploy.
+`worker/index.ts` and put back the static-file rule noted in `cloudflare.config.ts`.
 
 ## Undoing a deploy
 

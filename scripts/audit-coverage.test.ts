@@ -13,11 +13,11 @@ const spot = (id: string, countryCode: string, lng: number, hotels = 10) => ({
   hotels,
   traveller: true,
 });
-// 1° of longitude here is 111 km. "iata/slug", either may be empty.
-const TRANSPORT: Record<string, string> = { a: "AAA/a", b: "BBB/b", c: "CCC/", d: "/d", e: "AAA/", v: "VVV/v", far: "FFF/far" };
+// 1° of longitude here is 111 km.
+const AIRPORT: Record<string, string> = { a: "AAA", b: "BBB", c: "CCC", e: "AAA", v: "VVV", far: "FFF" };
 const transportFor = (id: string) => {
-  const [iata, slug] = TRANSPORT[id].split("/");
-  return { airport: iata ? { iata, name: iata, distanceKm: 1 } : null, twelveGoSlug: slug || null };
+  const iata = AIRPORT[id];
+  return { airport: iata ? { iata, name: iata, distanceKm: 1 } : null };
 };
 const flightEndsFor = (id: string) => {
   const { airport } = transportFor(id);
@@ -43,9 +43,6 @@ describe("legs", () => {
     expect(leg("b-d")).toBeUndefined(); // 444 km, one airport only
     expect(leg("a-v")).toBeDefined(); // 667 km, two countries
     expect(leg("a-far")).toBeUndefined(); // 1,557 km
-    expect(leg("a-b").twelveGo).toBe("timetable possible");
-    expect(leg("a-c").twelveGo).toBe("one end");
-    expect(leg("c-e").twelveGo).toBe("neither");
   });
 
   it("searches flights only for legs the card shows as flights, once per airport pair", () => {
@@ -77,16 +74,8 @@ describe("legs", () => {
     expect(quietEnds(some, new Set(), new Map([["BBB-CCC", []], ["CCC-VVV+VV2", ticket]]))).toEqual([]);
   });
 
-  it("marks a leg under 25 km as a local trip, good without flights or names", () => {
-    const near = [spot("a", "TH", 0), spot("d", "TH", 0.1)];
-    const [local] = legsOf(near, { buildLeg, legTransport, transportFor, flightEndsFor, distanceKm } as never);
-    expect(local).toMatchObject({ twelveGo: "local trip", ends: null });
-  });
-
-  it("gives the card's tier without a timetable, and whether 12Go could have one", () => {
-    expect(leg("a-b")).toMatchObject({ tier: "flight", timetable: "names known", klook: false });
-    expect(leg("a-c")).toMatchObject({ timetable: "name missing" });
-    expect(leg("a-v")).toMatchObject({ tier: "flight", timetable: "never" }); // two countries
+  it("gives the card's tier", () => {
+    expect(leg("a-b")).toMatchObject({ tier: "flight", klook: false });
     expect(leg("a-d")).toMatchObject({ tier: "boat" }); // no land known
   });
 });
@@ -126,21 +115,17 @@ describe("tickets", () => {
 
 describe("results", () => {
   const flight = (status: string, month: string | null = null) => ({ status, month, via: null, price: null });
-  const judge = (twelveGo: string, isFlight: boolean, f: ReturnType<typeof flight>, hotels = [5, 5]) =>
-    overall({ twelveGo, isFlight, flight: f as never, month: "2027-02", hotels });
+  const judge = (isFlight: boolean, f: ReturnType<typeof flight>, hotels = [5, 5]) =>
+    overall({ isFlight, flight: f as never, month: "2027-02", hotels });
 
   it("calls a leg good, partial or empty", () => {
     const ground = flight("not a flight leg");
-    expect(judge("timetable possible", false, ground)).toBe("good");
-    expect(judge("timetable possible", false, ground, [5, 0])).toBe("partial");
-    expect(judge("one end", false, ground)).toBe("empty");
-    expect(judge("local trip", false, ground)).toBe("good");
-    expect(judge("local trip", false, ground, [5, 0])).toBe("partial");
-    expect(judge("neither", true, flight("direct", "2027-02"))).toBe("good");
-    expect(judge("neither", true, flight("connecting", "2027-03"))).toBe("partial");
-    expect(judge("timetable possible", true, flight("none"))).toBe("partial");
-    expect(judge("one end", true, flight("none"))).toBe("empty");
-    expect(judge("neither", true, flight("not asked yet"))).toBe("unknown");
+    expect(judge(false, ground)).toBe("good");
+    expect(judge(false, ground, [5, 0])).toBe("partial");
+    expect(judge(true, flight("direct", "2027-02"))).toBe("good");
+    expect(judge(true, flight("connecting", "2027-03"))).toBe("partial");
+    expect(judge(true, flight("none"))).toBe("empty");
+    expect(judge(true, flight("not asked yet"))).toBe("unknown");
   });
 
   it("sums up by country, ranks empty legs by both ends, and lists what has nothing", () => {
@@ -149,12 +134,12 @@ describe("results", () => {
     const rows = audit({ legs, answers, month: "2027-02", today: TODAY, nearbyMonths, hotelsOf: (id: string) => (id === "d" ? 0 : 3) });
     const text = summary({ rows, month: "2027-02", today: TODAY, pairs, answers, places: PLACES, noHotels: [PLACES[3]], allNoHotels: [PLACES[3]], allPlaces: 7 });
     expect(text).toContain("| Between two countries |");
-    expect(text).toContain("| 1 | B (TH) – C (TH) | 278 | one end | BBB-CCC | 30 / 20 |"); // the most popular at both ends
+    expect(text).toContain("| 1 | B (TH) – C (TH) | 278 | BBB-CCC | 30 / 20 |"); // the most popular at both ends
     expect(text).toMatch(/\d+ of \d+ pairs asked/);
     expect(text).toContain("Traveller places: D (TH).");
     const [head, first] = csvRows(rows, "2027-02", (iata: string) => iata);
     expect(first).toHaveLength(head.length);
-    expect(first.slice(12, 17)).toEqual(["nearby month", "direct", "2027-03", undefined, 50]);
+    expect(first.slice(10, 15)).toEqual(["nearby month", "direct", "2027-03", undefined, 50]);
   });
 });
 

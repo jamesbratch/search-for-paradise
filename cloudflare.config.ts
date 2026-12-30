@@ -27,9 +27,6 @@ export const OPTIONAL_SETTINGS = [
   "GEMINI_API_KEY",
   "GEMINI_MODEL",
   "SUGGEST_DAILY_CAP",
-  "TWELVE_GO_FORM",
-  "TWELVE_GO_PREFETCH",
-  "TWELVE_GO_RESOLVER",
   // Accounts (docs/accounts.md): off unless all but MAGIC_LINKS_TO_CONSOLE, which is local only, are there.
   "BETTER_AUTH_SECRET",
   "MAGIC_LINKS_TO_CONSOLE",
@@ -87,8 +84,7 @@ export default defineConfig(({ mode }) => ({
       // Once it goes: ["/*", "!/_next/static/*", "!/*/_next/static/*"].
       runWorkerFirst: true,
     },
-    // One place's 12Go name (src/lib/timetable/resolver.ts), one timetable (service.ts) and up to five road legs
-    // (src/lib/roads/service.ts) at a time.
+    // Up to five road legs (src/lib/roads/service.ts) at a time, and old records deleted.
     triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
     exports: {
       SharedState: exports.durableObject({ storage: "sqlite" }),
@@ -104,7 +100,6 @@ export default defineConfig(({ mode }) => ({
       SHARED: bindings.durableObject({ worker: name, exportName: "SharedState" }),
       LIMIT_PRICES: perMinute("1001", REQUESTS_PER_MINUTE.prices),
       LIMIT_FLIGHTS: perMinute("1002", REQUESTS_PER_MINUTE.flights),
-      LIMIT_TIMETABLE: perMinute("1003", REQUESTS_PER_MINUTE.timetable),
       LIMIT_HOTELS: perMinute("1004", REQUESTS_PER_MINUTE.hotels),
       LIMIT_IDEAS: perMinute("1011", REQUESTS_PER_MINUTE.ideas),
       LIMIT_SIGNIN: perMinute("1008", REQUESTS_PER_MINUTE.signin),

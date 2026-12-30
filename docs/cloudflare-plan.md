@@ -21,6 +21,11 @@ Workers runtime, with no API keys. Nothing was tested on Cloudflare itself, or i
 | Private access | Cloudflare Access on every Worker, switched on before the first deploy |
 | Biggest unknown | Whether 12Go answers requests from Cloudflare's addresses |
 
+> **12Go, 30 December 2026:** 12Go answered that we may use only their dashboard tools, make no
+> automated or background requests to their Timetable Service, and store none of their data. All of
+> that code and data is gone. What this plan says about 12Go timetables, name lookups, blocks,
+> the form page and `TWELVE_GO_*` settings is history, not something to turn back on.
+
 ## 1. Adapter: vinext or OpenNext
 
 Cloudflare recommends vinext for Next.js on Workers and describes the OpenNext guide as being for
@@ -290,20 +295,7 @@ Steps 2 to 4 are "Phase A": local work on the `cloudflare` branch, with nothing 
   blocks it? Your traffic rules prohibit iframes: may we show your search form widget inside a frame
   of our own page?
 
-  **Both background jobs are paused pending 12Go's reply (28 Dec 2026):** the timetable pre-fetch and
-  the 15-minute place-name lookup are off in code. If 12Go agrees, add `TWELVE_GO_PREFETCH` and
-  `TWELVE_GO_RESOLVER` to the Worker as Secrets, each set to `on`. Not paused: timetable requests a
-  visitor starts, the name lookup that opening a leg can start, the one-week storage, and the
-  openrouteservice road warm-up.
-
-  **The search form is off too (29 Dec 2026):** leg cards link to 12Go instead, and nothing on the site
-  frames it. If 12Go agrees to the frame, set `TWELVE_GO_FORM` to `on` in the same way.
-
-  Why it matters (read 28 Dec 2026): the [Terms of Use](https://12go.asia/en/terms), 9.3, forbid
-  without "express written consent" to "Use bots, scrapers, or similar automated tools to access,
-  extract, or index any part of our Site or Services", and [robots.txt](https://12go.asia/robots.txt)
-  has `Disallow: /*/timetable/*`. Neither mentions the affiliate Timetable Service. The affiliate
-  agreement (in the affiliate dashboard) hasn't been checked.
+  **Answered 30 December 2026: no.** See the note at the top.
 
 ## 11. Monthly cost
 

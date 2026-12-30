@@ -65,7 +65,7 @@ describe("reordering stops with the keyboard", () => {
   }
 
   beforeEach(async () => {
-    // No requests leave the test: legs fall back to having no timetable.
+    // No requests leave the test: legs show only the rough guide.
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
     fakeLayout();
     stops = parseTripParams(new URLSearchParams(QUERY), isKnownPlace)!.stops;

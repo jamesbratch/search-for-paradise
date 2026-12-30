@@ -126,33 +126,27 @@ Before going live:
 ## Getting between stops
 
 Each pair of stops on `/trip` gets a leg card on the travel day. What it shows is one
-object, `LegTransport` (`src/lib/leg-transport.ts`: tier, modes, duration, road distance,
-drive time, source, one 12Go button, and at most one of Aviasales' or Klook's), made from
-the facts in `src/lib/legs.ts`. The first tier that fits:
+object, `LegTransport` (`src/lib/leg-transport.ts`: tier, modes, road distance, drive time,
+one 12Go link, and at most one of Aviasales' or Klook's), made from the facts in
+`src/lib/legs.ts`. The first tier that fits:
 
-1. **timetable**: 12Go has typical times, whatever the distance, short boat hops and local
-   rides too. Each mode with its typical price and time (a price range over three times its lowest
-   shows as "from US$12"; the open timetable has it whole), and the route's page on 12Go when
-   both slugs are known, else "Search this leg on 12Go".
-2. Without a timetable, always with "Search this leg on 12Go":
-   - **flight**: usually flown (250 km or more with an airport at both ends, or a far
-     airport, below). Aviasales leads; 12Go is one quieter line.
-   - **road**: by the road's length, under 30 km "Local trip · usually tricycle, taxi or
-     van", else "Usually bus or van", with "120 km by road · about 2 h 40 min without
-     traffic" from openrouteservice (below), which
-     knows no traffic. Until the length is known, a leg of 30 km or more in a straight
-     line is a bus or van, as the road is longer still. A distance or time is never
-     estimated.
-   - **boat**: no road goes all the way. "Usually by boat · check locally or
-     search 12Go", never a drive time.
-   - Road and boat legs get one Klook link, a search for private transfers, when an end is
-     an airport town (its airport within 15 km) or one of `MAJOR_HUBS` (`coverage.ts`).
+- **flight**: usually flown (250 km or more with an airport at both ends, or a far airport,
+  below). Aviasales leads; 12Go is one quieter line, "Ferry or bus instead? Search on 12Go".
+- **road**: by the road's length, under 30 km "Local trip · usually tricycle, taxi or van",
+  else "Usually bus or van", with "120 km by road · about 2 h 40 min without traffic" from
+  openrouteservice (below), which knows no traffic. Until the length is known, a leg of 30 km
+  or more in a straight line is a bus or van, as the road is longer still. A distance or time
+  is never estimated.
+- **boat**: no road goes all the way. "Usually by boat · check locally or search 12Go", never a
+  drive time.
+
+Road and boat legs have "Search this leg on 12Go". Road legs also get one Klook link, a search
+for private transfers, when an end is an airport town (its airport within 15 km) or one of
+`MAJOR_HUBS` (`src/lib/traveller-places.ts`).
 
 "(rough guide)" ends the last of a card's rough lines, once. On a road leg under 30 km the
-12Go link is quiet, plain text, with or without a timetable: few book a local ride ahead.
-
-A card never has two 12Go links. A flight leg with a timetable keeps Aviasales' prices and
-button beside the one 12Go link. The app never states times, prices or schedules of its own.
+12Go link is quiet, plain text: few book a local ride ahead. The app never states ground or
+sea times, prices or schedules.
 
 A road goes all the way when both places are on one piece of land
 (`src/data/landmasses.json`, from Natural Earth's public-domain coastlines, with bridges
@@ -180,187 +174,13 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
   first and by the same rule, when the first has no flight data. An override with
   `"fallbackOnly": true` adds one there and leaves the nearest alone (Port Barton: San
   Vicente first, then Puerto Princesa, 87 km away).
-- **12Go names** (`data/12go-names.json`, `npm run build:12go-names`): for each place,
-  the name 12Go's Timetable Service knows it by and 12Go's own URL slug, found only
-  through the official Timetable Service. The script asks for all routes from a
-  place under up to three names (ours, known spellings such as Krabi (Ao Nang) → Ao
-  Nang, the other Ko/Koh spelling, the name without "Island"/"City"/"Province"; never
-  an area's city). "Province … not found" moves on to the next name; a page of routes
-  gives the name and, from its links (`/en/travel/{slug}/…`), the slug. **A slug is
-  only ever the place itself or a spelling of it**, never a parent island, region,
-  province or another place (`isOwnSlug`); the only exceptions, approved by hand, are
-  Cameron Highlands → `tanah-rata` and Phan Thiet → `mui-ne`. One request at a time,
-  30 s apart; it stops at any 403, 429 or bot check and after 3 errors or timeouts in
-  a row, logs the HTTP status of every error, saves after every place, carries on
-  where it left off, and checks entries over 30 days old again. 12Go can take over
-  90 s to answer for a place with many routes, so a full run takes hours.
-  `npm run build:12go-names -- --traveller` asks only about the traveller places
-  (full guides, areas and every id in `src/data/traveller-places.json`), those never
-  tried first, biggest first, with the same pauses and stops; slugs the app already
-  learned while running count as checked. It uses **pair lookups**: 12Go's pages of
-  all routes from a big place time out (504) after minutes, so it asks instead for a
-  single route to the place from its nearest 1–3 places with a confirmed slug in the
-  same country, within 300 km (Bangkok → Hua Hin, Dumaguete → Cebu City), trying the
-  place's name candidates. The slug is stored only when the route link from that
-  neighbour confirms it and it passes the name rule; a 404 naming the place moves on
-  to its next name. A place with no such neighbour falls back to its page of all
-  routes. `--all-routes` forces the old method; `--pair` uses pairs for a full run.
-  Entries marked `"source": "reviewed"` were checked by hand and are never looked up
-  or changed again: Jakarta, Tagaytay, Shah Alam, Canggu, Uluwatu, Palawan,
-  Bohol and the Gili Islands have no slug, because 12Go's page for them pointed at
-  another place (Tangerang, Manila, Selangor, Bali, Puerto Princesa,
-  Tagbilaran, Gili Trawangan).
-  `--first=150` does the full guides, areas and 150 biggest Agoda places;
-  `--seeds-only` writes the 12 seeds known from earlier tasks.
-  `npm run build:12go-names -- --harvest` reads, once each, the page of all routes
-  from every place with a confirmed slug (hubs: Bangkok, Phuket, Krabi/Ao Nang,
-  Koh Samui, Surat Thani, Chiang Mai, Hanoi, Ho Chi Minh City, Da Nang, Bali, Lombok,
-  Manila, Cebu City, Puerto Princesa, El Nido, Coron, Kuala Lumpur, Penang,
-  Singapore, Phnom Penh, Siem Reap; a hub with no confirmed slug yet is skipped) and
-  matches each route's destination against our places: a place learns the slug (and
-  12Go's name for it, as `"source": "timetable"`) only when the route link's slug is
-  the place itself or a spelling of it, ignoring hyphens, spaces, Ko/Koh, "Island" and
-  accents. A slug that fits two places of the same name is skipped; a place named
-  exactly so wins over one that matches only without its bracket. It never replaces a
-  reviewed entry or a fresh confirmed slug. Same gentle rules: 30 s between requests
-  (240 s timeout per page), stops at a block and after 3 errors in a row, saves after
-  every page. Smaller places go first and the hubs last, smallest first. A page that
-  times out or answers 504 is too big: it is skipped for 7 days
-  (`data/12go-harvest-skips.json`), the script waits 60 s and carries on; this does
-  not count as an error, but 5 such pages in a row stop the run. `--harvest --dry-run --cache=DIR` does the same from pages saved in DIR
-  only, with no requests and nothing saved (`--cache=DIR` on a real harvest saves
-  each page there for later dry runs).
-  The server also looks up places missing from the file, in the background (at most
-  30 a minute, 2 at a time), and learns slugs from the route links in leg timetables.
-  After a timeout it waits 24 hours before asking again (after other errors, 10
-  minutes; "not found" stands for 30 days). Spellings to try that 12Go has not yet
-  confirmed (Koh Phangan, Hua Hin, Hai Phong) are only names to ask for: a place gets
-  a slug, and so a route link, only from a lookup or route link that confirmed it.
-  Names whose bracket only says which one is meant, Kuta (Lombok), Long Beach (San
-  Vicente) and Krabi (Ao Nang), are tried and accepted only in full (or as Ao Nang):
-  never Bali's Kuta, the San Vicente municipality or Krabi town. A bracket alone is
-  never a spelling of the place: in our names it is usually the province (Khao Sok
-  (Suratthani), Koh Jum / Koh Pu (Krabi)).
-- **Route links teach names**: a leg's timetable route counts as the leg's when its
-  slugs are the names asked for, the known slugs, or spellings of the places' names
-  (hyphens, spaces, Ko/Koh, "Island", accents and brackets ignored: `koh-phangan` for
-  Koh Pha-ngan), and the slug is then learned for the place. 12Go words its 404 its
-  own way ("Destination 'koh pha ngan' not found" for Koh-Pha-ngan), so names are
-  compared by letters and digits only and the next spelling is tried; before this, a
-  leg to Koh Pha-ngan stopped at the first 404 and never asked for Koh-Phangan.
-- **Learned names** (`data/12go-names-learned.json`): a slug the server confirms while
-  running (from a leg's route link or a lookup, with the same checks) is written there
-  with `"source": "runtime"` and its date, read back at start and merged over
-  `data/12go-names.json` (a hand-reviewed entry always wins). Entries that fail the
-  checks are dropped when read. On Cloudflare the `12go` Durable Object keeps them
-  instead.
-- **Background resolver** (`src/lib/timetable/resolver.ts`, Cloudflare only): paused until
-  12Go agrees (`docs/cloudflare-plan.md`, section 10). With `TWELVE_GO_RESOLVER=on`, a cron run
-  every 15 minutes looks up one place at most, inside the `12go` Durable Object, so it
-  shares the block gate and the live app uses a new name at once. Pair lookups from the 5
-  nearest places in the country with a confirmed slug, plus the nearest major hub
-  (`MAJOR_HUBS`), 30 s apart, at most 8 requests. Order: traveller places never tried, no
-  route from neighbours, timed out, other places by hotel count, entries over 30 days
-  old. "Not found" and "no route" stand for 30 days; a failure waits a day, doubling; 3
-  failures in a row rest it for an hour, doubling up to a day. Before all of these go
-  the reviewed places in `RECHECK` (`coverage.ts`: Canggu, Uluwatu, Jakarta): a
-  slug of their own, by the usual rule, is used, and anything else leaves the review as
-  it is; and the places in `PRIORITY` (Sagada, asked from Quezon City, and Bataan). It never asks about other reviewed entries, places sharing a name (`sameNamePlaces`: match those by hand), or
-  countries without a confirmed place (Myanmar, Brunei, Timor-Leste). Checking and
-  committing its results: `docs/cloudflare-deploy.md`.
-- **Coverage audit** (`npm run audit:12go`, no requests): every place's status, every pair
-  of traveller places within 300 km and the biggest places missing, in `reports/` (not
-  committed). Lookups that gave no slug are in `data/12go-lookups.json`.
-- **Blocks**: a 403, 429 or WAF/bot check from 12Go stops every request to 12Go,
-  timetables and name lookups alike, for 6 hours, doubling on each block in a row up to
-  48 hours, and back to 6 once 12Go answers normally. Each block is logged with its
-  reason and the time requests start again (`[12go] blocked (HTTP 403): …`).
-- **Route links**: when both places' slugs are known, "See times & book on 12Go" goes
-  to `https://12go.asia/en/travel/{from}/{to}?date=…&z=17995494&sub_id=sfp-deeplink`.
-  (`sfp-deeplink` shows these bookings by source in 12Go's stats); otherwise the card has
-  "Search this leg on 12Go" (below). While 12Go is still being asked, a ground leg offers the route
-  page if both slugs are known, and nothing if not. A slug is never
-  guessed: 12Go answers a wrong one with a 404 page. 12Go's `/en/travel/` pages sit
-  behind an AWS WAF bot check (HTTP 202, `x-amzn-waf-action: challenge`), so the app
-  never requests them. The transport lines from a timetable sit under the label
-  "Typical prices from 12Go · not live".
-- **Typical timetables** (`src/lib/timetable/`, `GET /api/timetable?from=&to=`): a leg
-  card asks for 12Go's official Timetable Service once it scrolls into view. This is
-  the only 12Go address the app requests. The server tries our place name (Koh/Ko
-  spellings, then known spellings; never an area's city; or just the name in
-  `data/12go-names.json` when it has one),
-  at most 4 requests per leg, 30 s timeout with one more try after a timeout, and keeps
-  each result, "no routes" too, for 24 hours (failures are never kept; at most 30 requests a minute to 12Go per server; 60
-  requests a minute per visitor). The HTML is turned into plain rows: no 12Go markup
-  reaches our pages, and only https links on 12go.asia / 12go.com are kept. A page
-  whose routes are not the leg asked for (12Go answered Hue → Hoi An with Hue → Da
-  Nang) counts as no timetable. When a route has both boats and road transport, the
-  card lists boats first. 12Go files a trip with a boat in it under its land part, and
-  only the class names say so ("Van + Ferry" for Koh Rong to Kep), so `rowMode` shows
-  "Boat + van" when a class names a boat and no road goes there (`crossesWater`), or when
-  every class names one. When a timetable to or from such an island names no boat at all,
-  the card says "Koh Rong is an island: this trip starts with a boat to the mainland.",
-  with no time or price for it, as 12Go gives none. Under every typical timetable it says "Seasonal boats may not
-  appear here: check your date on 12Go.", as 12Go's service takes no travel date, so
-  high-season boats may be missing. While it loads, the card says "Checking 12Go…",
-  then "Still checking 12Go…" after 5 s. If 12Go can't be had, it says "Typical times
-  unavailable right now: check 12Go for live times."
-  Without a timetable the card falls to the next tier (above). When
-  there is one, the card shows one summary line per kind of transport, each with its
-  own price (US$) and duration ranges, and a "Typical timetable" expander, whose
-  routes have no links of their own: the card's one 12Go button is above. Each
-  lookup logs one line, e.g. `[timetable] phuket → koh-phi-phi: ok as
-  Phuket/Koh-Phi-Phi, route link`.
-- **"Search this leg on 12Go"**: a leg card with no typical timetable, or with one but
-  without both slugs, has this plain link in a new tab (on flight legs "Ferry or bus
-  instead? Search on 12Go"). It goes to the route's page with the travel date where both
-  slugs are known, as above, else to 12Go's front page
-  (`https://12go.asia/?z=17995494&sub_id=sfp-deeplink`), as a slug is never guessed.
-- **12Go search form, off unless `TWELVE_GO_FORM=on`**: 12Go's affiliate rules restrict
-  iframes, so nothing on the site frames 12Go until they agree. Off, `/embed/12go-form` is
-  a 404. The rest of this and the next point describe it when on.
-  (`src/components/TwelveGoSearch.tsx`, `src/lib/twelve-go-form.ts`,
-  `src/app/embed/12go-form/route.ts`): a leg card with no typical timetable, or
-  with one but without both slugs, shows "Search this leg on 12Go".
-  Tapping it shows "Set the date to Thu 4 Feb, your travel day." (the day the
-  traveller leaves the earlier stop; the form takes no date of ours) and 12Go's own
-  search form (from the affiliate dashboard's Search form constructor), prefilled with
-  both place names in plain form ("Kuta (Lombok)" → "Kuta Lombok", "Hua Hin / Cha-am"
-  → "Hua Hin"), `data-sub_id="sfp-leg"` so leg-card bookings show by source in 12Go's
-  stats, and `data-adaptive="1"` (the form script's full-width mode, fields stacked
-  under 400px).
-  - **Isolated**: the form never runs on the trip page. It sits in an iframe of our
-    own tiny page, `/embed/12go-form?from=&to=&sub_id=`, which holds only the
-    builder's embed and the mandatory "Powered by 12Go system" link
-    (`https://12go.asia/?z=17995494&sub_id=sfp-leg`). The iframe has
-    `sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"`
-    (no `allow-same-origin`, so 12Go's script cannot reach our page, cookies or
-    storage), `referrerpolicy="no-referrer"` and `loading="lazy"`, and is as tall as
-    the form says it is (the embed page posts its height; the card accepts it only
-    from its own frame, 120–1200px).
-  - **Checked parameters**: from/to may hold only letters, digits, spaces and hyphens
-    (at most 60), sub_id only one of ours (`sfp-leg`); anything else gets a 400 with
-    nothing of 12Go's. The page may be framed only by our own pages
-    (`frame-ancestors 'self'`) and is `noindex`.
-  - **Find Tickets** opens 12Go in a new tab (the form's own `target="_blank"`, out of
-    the sandbox), e.g. `/en/travel/kuta-lombok/gili-trawangan?date=…&z=17995494&sub_id=sfp-leg`.
-  - **Sandbox fix**: the form script calls jQuery 1.11's `show()` on its own script
-    tag, which in a sandbox without same-origin throws and leaves "Find Tickets"
-    unwired; the embed page styles `script[data-one2go]` as displayed (empty) so it
-    does not.
-  - Searching and booking happen
-    on 12Go, not in the app; our server never contacts 12Go for the form.
-- **Third-party script, for the privacy/cookie notice (Task 8)**: nothing from 12Go
-  loads until the traveller taps the button. After the tap, their browser loads, in
-  the sandboxed frame, from `cdn0.trainbusferry.com` (the form script, its CSS, logo
-  and an icon font), `ajax.googleapis.com` (jQuery 1.11.0, which the form script loads
-  itself) and a counter request to `agent.12go.asia/tools/form/cnt.php` carrying our
-  affiliate id and sub_id. The frame has an opaque origin, so these requests carry no
-  cookies of ours and 12Go cannot set first-party cookies on our site; third-party
-  cookies of 12Go's or Google's may still apply as the browser allows. The notice
-  should name 12Go (and Google's CDN) as third parties that load only on request.
-  Each open form is its own frame and loads the form script again (12Go sends no
-  cache headers).
+- **12Go** (their answer of 30 December 2026): only the tools of their affiliate dashboard, as
+  provided: the Timetable widget, the search form and deep links. **No automated or background
+  request to 12Go from our server or scripts, and none of their data stored**: no timetables,
+  prices, times or place names (`src/lib/twelve-go.test.ts` checks). Until the dashboard's own
+  link format and widgets are added (`docs/12go-official-widgets.md`), every 12Go link is
+  `https://12go.asia/?z=17995494&sub_id=sfp-deeplink`, without places or dates: we never guess
+  12Go's name for a place.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and have the "Affiliate" tag, as Aviasales' and
   Klook's do; the route list ends with one sentence saying what it means
@@ -369,7 +189,7 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
 ## Road distances (openrouteservice)
 
 `src/lib/roads/service.ts`, `GET /api/road?from=&to=`: the `driving-car` distance and drive
-time of a road leg, asked for once 12Go has answered without a timetable. Never for island
+time of a road leg, asked for once its card is on screen. Never for island
 or flight legs: the route refuses them (`isRoadLeg`).
 
 - One lookup per leg, both directions together, kept for good in the `roads` Durable Object
@@ -438,10 +258,7 @@ searches found for the two airports in the leg's month:
   `sub_id=sfp-flight`, in a new tab (`rel="sponsored noopener noreferrer"`), with the
   "Affiliate" tag. If the link can't be converted the button is hidden: never
   a plain Aviasales link.
-- Flights lead on these legs: 12Go's "Checking 12Go…" and "Typical times unavailable"
-  lines are hidden, and the 12Go search button gives way to one quieter line, "Ferry or bus instead? Search on
-  12Go", which opens the same sandboxed form. When 12Go has a typical timetable for
-  the leg it still shows, with its route link instead of that line.
+- Flights lead on these legs: 12Go is one quieter line, "Ferry or bus instead? Search on 12Go".
 - A flight found by both answers (same departure, airline and flight number) counts
   once.
 

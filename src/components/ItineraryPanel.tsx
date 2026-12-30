@@ -54,12 +54,11 @@ export function ItineraryPanel({
   undoStops,
   onSuggestOrder,
   onCoveredHeightChange,
-  twelveGoForm = false,
 }: {
   trip: PlannedTrip;
   /** The place for each stop, in the same order as trip.stops. */
   places: Place[];
-  /** Airport and 12Go slug by place id; places without either are missing. */
+  /** Airport and land by place id; places without either are missing. */
   transport: Record<string, PlaceTransport>;
   /** Klook destinations by place id; places without one get Klook's search. */
   klook?: Record<string, KlookDestination>;
@@ -80,7 +79,6 @@ export function ItineraryPanel({
   undoStops: TripStop[] | null;
   onSuggestOrder: (suggested: TripStop[]) => void;
   onCoveredHeightChange: (height: number) => void;
-  twelveGoForm?: boolean;
 }) {
   const { panel, header, ...sheet } = useSheet({ snap, onSnap, onCoveredHeightChange });
 
@@ -193,9 +191,7 @@ export function ItineraryPanel({
                       }
                       toTransport={transport[places[index].id] ?? NO_TRANSPORT}
                       date={dates[index - 1].checkOut}
-                      today={today}
                       adults={trip.adults}
-                      twelveGoForm={twelveGoForm}
                     />
                   )
                 }

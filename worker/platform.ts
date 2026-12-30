@@ -7,13 +7,11 @@ import { type Accounts, createAccounts } from "../src/lib/accounts/service";
 import { createCounts } from "../src/lib/counts/service";
 import { createFeedback, type FeedbackBox } from "../src/lib/feedback/service";
 import type { LimitedRoute, Platform } from "../src/lib/platform/types";
-import type { LegTimetable } from "../src/lib/timetable/twelve-go";
 import type { SharedState, SharedStateName } from "./shared-state";
 
 const limiters: Record<LimitedRoute, RateLimit> = {
   prices: env.LIMIT_PRICES,
   flights: env.LIMIT_FLIGHTS,
-  timetable: env.LIMIT_TIMETABLE,
   roads: env.LIMIT_ROADS,
   hotels: env.LIMIT_HOTELS,
   ideas: env.LIMIT_IDEAS,
@@ -78,19 +76,6 @@ export const platform: Platform = {
   // scripts/build-place-hotels.mjs writes one ready-made answer per place, so nothing is
   // parsed here. It writes one for places without hotels too: a missing file is a fault.
   hotels: async (place) => (await env.HOTELS.get(`places/${place.id}.json`))?.body ?? null,
-
-  async timetable(from, to) {
-    try {
-      // The remote call's type forgets that names and slugs are pairs.
-      return (await shared("12go").timetable(from.id, to.id)) as LegTimetable;
-    } catch (error) {
-      failed("12go", error);
-      return { outcome: { status: "error", reason: "network" }, slugs: { from: null, to: null } };
-    }
-  },
-
-  // Left to fail: an export that looked empty could be saved over the real file.
-  twelveGoExport: async (view) => shared("12go").twelveGoExport(view),
 
   async road(from, to) {
     try {

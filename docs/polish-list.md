@@ -3,8 +3,7 @@
 Small jobs agreed on. Tick one when it is done.
 
 - [ ] **Merge the two Phu Tho places** (`agoda-215124` and `agoda-669666`, "Phu Tho (Phu Tho)"), about
-  30 km apart. Neither has a 12Go name: decide which one 12Go's `phu-tho` (links to Hanoi and
-  Gia Lam) is when merging.
+  30 km apart.
 - [ ] **Split Puerto Galera** (`agoda-18874`) into White Beach and Sabang areas, with the "where to
   stay" work. Its hotels are in two groups, about 5 km west and 3 km east of the pin, which stays
   between them until then.

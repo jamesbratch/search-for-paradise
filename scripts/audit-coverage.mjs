@@ -1,5 +1,4 @@
-// What a traveller would find on every likely leg: 12Go names, recent flight prices and
-// hotels. A report only: the app doesn't use it.
+// What a traveller would find on every likely leg: recent flight prices and hotels. A report only: the app doesn't use it.
 //
 //   npm run audit:coverage                     # asks Travelpayouts for what isn't cached
 //   npm run audit:coverage -- --plan           # counts the requests, sends none
@@ -14,7 +13,6 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
-import { csv } from "./audit-12go.mjs";
 
 export const NEAR_KM = 300;
 export const FLIGHT_KM = 1500;
@@ -27,7 +25,20 @@ const PRICES_URL = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 const CACHE_FILE = "reports/coverage-flights.jsonl";
 const DAY_MS = 86_400_000;
 
-/** The card's tiers without a 12Go timetable (leg-transport.ts). */
+/** Quoted where needed; a cell that a spreadsheet would run as a formula starts with an apostrophe. */
+const csv = (rows) =>
+  rows
+    .map((row) =>
+      row
+        .map((cell) => {
+          const text = String(cell ?? "").replace(/^(?=[=+@-]\D)/, "'");
+          return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+        })
+        .join(","),
+    )
+    .join("\n") + "\n";
+
+/** The card's tiers (leg-transport.ts). */
 export const TIERS = ["flight", "road", "boat"];
 
 /**
@@ -45,19 +56,14 @@ export function legsOf(places, { buildLeg, legTransport, transportFor, flightEnd
       const flown = fromTransport.airport && toTransport.airport && km <= FLIGHT_KM;
       if (!near && !flown) continue;
       const leg = buildLeg({ from: a.place, to: b.place, fromTransport, toTransport, date: "2027-01-01" });
-      const { flight, guide } = leg;
+      const { flight } = leg;
       const { tier, secondaryCta } = legTransport({ leg });
-      const names = Number(fromTransport.twelveGoSlug !== null) + Number(toTransport.twelveGoSlug !== null);
       legs.push({
         a,
         b,
         km,
-        twelveGo: guide === "local" ? "local trip" : ["neither", "one end", "timetable possible"][names],
-        // What the card shows unless 12Go has a timetable, which only asking it can tell.
         tier,
         klook: secondaryCta?.provider === "klook",
-        // 12Go's timetables take one country per route; a missing name is still tried by its spellings.
-        timetable: a.place.countryCode !== b.place.countryCode ? "never" : names === 2 ? "names known" : "name missing",
         ends: flight && [flightEndsFor(a.place.id), flightEndsFor(b.place.id)],
       });
     }
@@ -169,17 +175,13 @@ export function flightStatus(tickets, month, nearbyMonths, today) {
 }
 
 /**
- * good: hotels at both ends, and flight prices for the month (a leg shown as a flight) or
- * both 12Go names (any other but a local trip, which needs neither). empty: no flight prices and not both names, so the card has
- * no times and no prices. partial: the rest.
+ * good: hotels at both ends and, on a leg shown as a flight, prices for the month. empty: a
+ * flight without prices. partial: the rest.
  */
-export function overall({ twelveGo, isFlight, flight, month, hotels }) {
+export function overall({ isFlight, flight, month, hotels }) {
   if (flight.status === "not asked yet") return "unknown";
-  const names = twelveGo === "timetable possible" || twelveGo === "local trip";
-  const prices = flight.month !== null;
-  if (!names && !prices) return "empty";
-  const travel = isFlight ? flight.month === month : names;
-  return travel && hotels.every((n) => n > 0) ? "good" : "partial";
+  if (isFlight && flight.month === null) return "empty";
+  return (!isFlight || flight.month === month) && hotels.every((n) => n > 0) ? "good" : "partial";
 }
 
 /** Popular at both ends: by the less popular end's hotels, then the other's. */
@@ -194,7 +196,7 @@ export function audit({ legs, silent = new Set(), answers, month, today, nearbyM
       ? flightStatus(search ? answers.get(search.key) : [], month, nearbyMonths, today)
       : { status: "not a flight leg", month: null, via: null, price: null };
     const hotels = [hotelsOf(leg.a.place.id), hotelsOf(leg.b.place.id)];
-    return { ...leg, search, prices: flight, hotels, overall: overall({ twelveGo: leg.twelveGo, isFlight: leg.ends !== null, flight, month, hotels }) };
+    return { ...leg, search, prices: flight, hotels, overall: overall({ isFlight: leg.ends !== null, flight, month, hotels }) };
   });
 }
 
@@ -203,10 +205,10 @@ const flightLabel = (row, month) =>
 
 export function csvRows(rows, month, cityOf) {
   return [
-    ["from_id", "from", "from_country", "to_id", "to", "to_country", "km", "twelve_go", "timetable", "tier_without", "airports", "instead_of_nearest", "flight", "flight_type", "flight_month", "change_at", "from_usd", "from_hotels", "to_hotels", "overall"],
+    ["from_id", "from", "from_country", "to_id", "to", "to_country", "km", "tier", "airports", "instead_of_nearest", "flight", "flight_type", "flight_month", "change_at", "from_usd", "from_hotels", "to_hotels", "overall"],
     ...rows.map((r) => [
       r.a.place.id, r.a.place.name, r.a.place.countryCode, r.b.place.id, r.b.place.name, r.b.place.countryCode, Math.round(r.km),
-      r.twelveGo, r.timetable, r.tier, r.search?.key ?? "", r.search?.replaced.join(" "), flightLabel(r, month),
+      r.tier, r.search?.key ?? "", r.search?.replaced.join(" "), flightLabel(r, month),
       r.prices.month ? r.prices.status : "", r.prices.month, r.prices.via?.map(cityOf).join(" + "), r.prices.price,
       ...r.hotels, r.overall,
     ]),
@@ -244,28 +246,21 @@ export function summary({ rows, month, today, pairs, answers, silent = new Set()
 
 ${places.length} traveller places, ${rows.length} legs: same country within ${NEAR_KM} km, or any countries within ${FLIGHT_KM} km with an airport at both ends.
 
-- **good**: hotels at both ends, and flight prices for ${month} (legs shown as flights) or both 12Go names (the others). A local trip under 25 km needs neither.
-- **partial**: prices from a nearby month only, both 12Go names but no flight prices on a flight leg, or an end without hotels.
-- **empty**: no flight prices and not both 12Go names: the card has no times and no prices.
+- **good**: hotels at both ends and, on legs shown as flights, prices for ${month}.
+- **partial**: prices from a nearby month only, or an end without hotels.
+- **empty**: a flight leg without flight prices.
 
-"Timetable possible" means both 12Go names are known, not that 12Go runs the route. Each airport pair was searched one way only, so the other way may differ.
+Each airport pair was searched one way only, so the other way may differ.
 
 ## Overall
 
 ${byGroup(rows, ["good", "partial", "empty", ...unrated], (r) => r.overall, "Country")}
 
-## 12Go names
-
-${byGroup(rows, ["timetable possible", "one end", "neither", "local trip"], (r) => r.twelveGo, "Country")}
-
 ## Card tiers
 
-A card shows 12Go's timetable when there is one, else the tier it falls in. Which legs have one is known only when 12Go is asked: likeliest with both names known, possible with one missing (the app tries its spellings), never between two countries.
-
-${table(["Without a timetable", "Legs", "Names known", "Name missing", "Two countries", "Klook link"], TIERS.map((tier) => {
+${table(["Tier", "Legs", "Klook link"], TIERS.map((tier) => {
     const list = rows.filter((r) => r.tier === tier);
-    const count = (timetable) => list.filter((r) => r.timetable === timetable).length;
-    return [tier, list.length, count("names known"), count("name missing"), count("never"), list.filter((r) => r.klook).length];
+    return [tier, list.length, list.filter((r) => r.klook).length];
   }))}
 
 ## Flight prices, on the legs the app shows as flights
@@ -276,7 +271,7 @@ ${outside} of the legs with none have tickets in months further away.
 
 ## Top ${TOP_EMPTY} empty legs, by the hotels at the less popular end
 
-${table(["", "Leg", "km", "12Go names", "Airports", "Hotels"], empty.slice(0, TOP_EMPTY).map((r, i) => [i + 1, `${name(r.a)} – ${name(r.b)}`, Math.round(r.km), r.twelveGo, r.ends ? (r.search?.key ?? "none left") : "not a flight leg", `${r.a.hotels} / ${r.b.hotels}`]))}
+${table(["", "Leg", "km", "Airports", "Hotels"], empty.slice(0, TOP_EMPTY).map((r, i) => [i + 1, `${name(r.a)} – ${name(r.b)}`, Math.round(r.km), r.search?.key ?? "none left", `${r.a.hotels} / ${r.b.hotels}`]))}
 
 ${empty.length} empty legs in all.
 
@@ -390,7 +385,7 @@ async function main() {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("--month must look like 2027-04");
 
   const load = async (file) => (await runnerImport(path.resolve(file), { configFile: false })).module;
-  const { coveragePlaces } = await load("src/lib/timetable/coverage.ts");
+  const { coveragePlaces } = await load("src/lib/traveller-places.ts");
   const { buildLeg } = await load("src/lib/legs.ts");
   const { legTransport } = await load("src/lib/leg-transport.ts");
   const { flightEndsFor, transportFor } = await load("src/lib/transport.ts");

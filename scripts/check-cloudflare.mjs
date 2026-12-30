@@ -19,11 +19,9 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { text } from "node:stream/consumers";
 import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as MfResponse } from "miniflare";
-import { runnerImport } from "vite";
 
 const OUTPUT = path.resolve(".cloudflare/output/v1/workers/default");
 const config = JSON.parse(await readFile(path.join(OUTPUT, "worker.config.json"), "utf8"));
-const { timetablePage } = (await runnerImport(path.resolve("src/lib/timetable/fixtures/page.ts"), { configFile: false })).module;
 
 // ---- Mocks for every outside service ----
 
@@ -39,22 +37,12 @@ const SECRETS = {
   TRAVELPAYOUTS_TRS: "22222",
   ORS_API_KEY: "fake-ors-key",
 };
-const sent = { "12go": 0, agoda: 0, prices: 0, links: 0, ai: 0, roads: 0, unexpected: [] };
+const sent = { agoda: 0, prices: 0, links: 0, ai: 0, roads: 0, unexpected: [] };
 const sentMail = [];
-let twelveGoBlocks = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const slug = (name) => name.toLowerCase();
 
 async function outside(request) {
   const url = new URL(request.url);
-  if (url.hostname === "12go.asia") {
-    sent["12go"]++;
-    await wait(50);
-    if (twelveGoBlocks) return new MfResponse("blocked", { status: 403 });
-    const [, , , , from, to] = url.pathname.split("/");
-    // 900 KB, like 12Go's largest pages: the leg's route, then many others.
-    return new MfResponse(timetablePage(slug(from), slug(to ?? "nowhere")) + timetablePage("a", "b").repeat(780));
-  }
   if (url.hostname === "affiliateapi7643.agoda.com") {
     sent.agoda++;
     assert.equal(request.headers.get("authorization"), `${SECRETS.AGODA_SITE_ID}:${SECRETS.AGODA_API_KEY}`);
@@ -140,7 +128,7 @@ const start = (extra = {}) =>
       modules: files.map((file) => ({ type: "ESModule", path: file })),
       compatibilityDate: config.compatibilityDate,
       compatibilityFlags: config.compatibilityFlags,
-      bindings: { ...SECRETS, TWELVE_GO_PREFETCH: "on", TWELVE_GO_RESOLVER: "on", ...(!process.argv.includes("--serve") && { TWELVE_GO_FORM: "on" }) },
+      bindings: SECRETS,
       ai: { binding: "AI", remoteProxyConnectionString: new URL(`http://127.0.0.1:${aiServer.address().port}`) },
       d1Databases: { DB: "accounts" },
       r2Buckets: { HOTELS: config.env.HOTELS.name },
@@ -197,7 +185,6 @@ const post = (url, body, init) => get(url, { ...init, method: "POST", body: JSON
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const TRIP = `start=${day(40)}&end=${day(54)}&stops=agoda-9395:5,koh-lanta:5,koh-lipe:4&adults=2&currency=USD`;
 const FLIGHT = `/api/flights?from=agoda-1622&to=agoda-4001&date=${day(40)}&adults=2`;
-const LEG = "/api/timetable?from=phuket&to=koh-phi-phi";
 const ROAD = "/api/road?from=area-loboc&to=area-panglao";
 const IDEAS = { countryCode: "TH", startDate: day(40), endDate: day(61), interests: ["beaches"], pace: "balanced" };
 const PRICES = { hotelIds: Array.from({ length: 20 }, (_, i) => i + 1), checkIn: day(40), checkOut: day(43), adults: 2, currency: "USD" };
@@ -205,8 +192,8 @@ const PRICES = { hotelIds: Array.from({ length: 20 }, (_, i) => i + 1), checkIn:
 const checks = [];
 const check = (name, run) => checks.push([name, run]);
 
-const EVERY_KIND = ["/", `/trip?${TRIP}`, "/suggest?country=TH", "/api/places?q=ubud", LEG, "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg", "/favicon.ico", "/nowhere", "/api/admin/12go-names"];
-check("no password, no answer: pages, API, form, scripts, styles", async () => {
+const EVERY_KIND = ["/", `/trip?${TRIP}`, "/suggest?country=TH", "/api/places?q=ubud", ROAD, "/favicon.ico", "/nowhere"];
+check("no password, no answer: pages, API, scripts, styles", async () => {
   const html = await (await get("/")).text();
   const files = html.match(/\/_next\/static\/[\w./-]+\.(?:css|js)/g);
   for (const url of [...EVERY_KIND, files[0], files.at(-1), "/vinext-client-entry-manifest.json"]) {
@@ -217,7 +204,7 @@ check("no password, no answer: pages, API, form, scripts, styles", async () => {
     assert.equal(await r.text(), "Password needed", url);
   }
   assert.equal((await post("/api/suggest", IDEAS, { headers: { authorization: "" } })).status, 401);
-  assert.deepEqual([sent["12go"], sent.ai], [0, 0]);
+  assert.deepEqual([sent.roads, sent.ai], [0, 0]);
 });
 check("www, workers.dev and plain HTTP go to the site, before any password; the site itself is locked", async () => {
   const at = (url, init) => mf.dispatchFetch(url, { redirect: "manual", ...init });
@@ -317,14 +304,13 @@ check("hotel files have no address of their own", async () => {
     assert.equal((await get(url)).status, 404, url);
   }
 });
-const FORM = "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg";
-const FORM_NOTICE = /when you open its search form on a route/;
-check("12Go form: with TWELVE_GO_FORM on, and named in the privacy notice", async () => {
-  const r = await get(FORM);
-  assert.equal(r.status, 200);
-  assert.equal(r.headers.get("content-security-policy"), "frame-ancestors 'self'");
-  assert.equal((await get("/embed/12go-form?from=<script>")).status, 400);
-  assert.match(await (await get("/privacy")).text(), FORM_NOTICE);
+check("nothing asks 12Go: the timetable, name and form addresses are gone, and the privacy notice says none of its data is kept", async () => {
+  // A request to 12Go from anywhere here has no mock, and fails the whole run ("sent.unexpected").
+  for (const url of ["/api/timetable?from=phuket&to=koh-phi-phi", "/api/admin/12go-names", "/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg"]) {
+    assert.equal((await get(url)).status, 404, url);
+  }
+  assert.match(await (await get("/privacy")).text(), /don’t store any 12Go data/);
+  assert.ok(!Object.keys(config.env).some((name) => /TIMETABLE|TWELVE/.test(name)));
 });
 check("live prices (Agoda)", async () => {
   const { prices } = await (await post("/api/prices", PRICES)).json();
@@ -408,65 +394,22 @@ check("the AI's free allocation used up: a calm answer, and it isn't asked again
     await runtime.dispose();
   }
 });
-check("timetable: 5 visitors at once share one request", async () => {
-  const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(LEG)).json()));
-  for (const a of answers) assert.deepEqual([a.status, a.slugs], ["ok", { from: "phuket", to: "koh-phi-phi" }]);
-  assert.equal(sent["12go"], 1);
-});
 check("roads: 5 visitors at once share one lookup, and island legs have none", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, async () => (await get(ROAD)).json()));
   for (const a of answers) assert.deepEqual(a, { road: { distanceKm: 41, driveTimeMin: 65 } });
   assert.equal((await get("/api/road?from=area-gili-trawangan&to=area-gili-air")).status, 404);
   assert.equal(sent.roads, 1);
 });
-check("with both 12Go jobs on, the cron run looks up one 12Go name, one timetable and five road legs, and the export has the name, behind the password", async () => {
+check("the cron run looks up five road legs, and nothing else", async () => {
   assert.deepEqual(config.triggers, [{ type: "scheduled", schedule: "*/15 * * * *" }]);
-  const read = async (view) => (await get(`/api/admin/12go-names${view}`)).json();
-  const before = await read("");
-  const asked = sent["12go"];
-  const roads = sent.roads;
+  const before = { ...sent };
   assert.equal((await (await mf.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
-  assert.equal(sent["12go"], asked + 2);
-  // A visit finds the timetable stored.
-  const [, from, to] = logs.map((line) => /\[timetable\] (\S+) → (\S+): ok/.exec(line)).findLast(Boolean);
-  assert.equal((await (await get(`/api/timetable?from=${from}&to=${to}`)).json()).status, "ok");
-  assert.equal(sent["12go"], asked + 2);
-  assert.equal(sent.roads, roads + 5);
+  assert.deepEqual({ ...sent }, { ...before, roads: before.roads + 5 });
   const stored = logs.flatMap((line) => /\[roads\] warm-up: (\S+)>(\S+) stored, 41 km, 65 min/.exec(line)?.slice(1) ?? []);
   assert.equal(stored.length, 10);
   // A visit finds it stored.
   assert.equal((await (await get(`/api/road?from=${stored[0]}&to=${stored[1]}`)).json()).road.distanceKm, 41);
-  assert.equal(sent.roads, roads + 5);
-  const after = await read("");
-  assert.equal(after.length, before.length + 1);
-  const added = after.find((e) => !before.some((b) => b.placeId === e.placeId));
-  assert.deepEqual([added.status, added.source], ["ok", "runtime"]);
-  const { recent, allPlaces } = await read("?view=progress");
-  assert.equal(recent.length, 1);
-  assert.ok(recent[0].includes(added.placeId) && allPlaces.confirmed > 100, recent[0]);
-  assert.ok((await read("?view=lookups")).every((l) => l.outcome && l.date));
-  assert.equal(logs.filter((line) => line.includes("[12go-resolver]")).length, 1);
-  assert.equal((await get("/api/admin/12go-names?view=x")).status, 400);
-});
-check("by default the cron run asks 12Go nothing, still looks up five roads, a visitor's timetable works, and there is no 12Go form, nor a word of it in the privacy notice", async () => {
-  const runtime = start({ bindings: SECRETS, resourcePersistencePath: undefined });
-  try {
-    const url = await runtime.ready;
-    await makeTables(runtime);
-    const asked = sent["12go"];
-    const roads = sent.roads;
-    assert.equal((await (await runtime.getWorker()).scheduled({ cron: "*/15 * * * *" })).outcome, "ok");
-    assert.equal(sent["12go"], asked);
-    assert.equal(sent.roads, roads + 5);
-    assert.equal((await (await get(new URL(LEG, url))).json()).status, "ok");
-    assert.ok(sent["12go"] > asked);
-    assert.equal((await get(new URL(FORM, url))).status, 404);
-    const notice = await (await get(new URL("/privacy", url))).text();
-    assert.match(notice, /when you follow a link to them/);
-    assert.doesNotMatch(notice, FORM_NOTICE);
-  } finally {
-    await runtime.dispose();
-  }
+  assert.equal(sent.roads, before.roads + 5);
 });
 check("accounts are off without their secrets", async () => {
   for (const url of ["/sign-in", "/sign-in/confirm?token=x", "/trips", "/totals", "/shared/x", "/api/auth/callback/google"]) {
@@ -509,17 +452,11 @@ check("limits: per visitor, by CF-Connecting-IP; X-Forwarded-For changes nothing
   assert.equal(await ask(IDEAS), "ai");
   assert.equal(await ask({ ...IDEAS, endDate: day(53), pace: "relaxed" }, 0, "203.0.113.10"), "ai");
 });
-check("a 12Go block stops every request, and outlives a restart, like the caches", async () => {
-  twelveGoBlocks = true;
-  const other = "/api/timetable?from=koh-lanta&to=koh-lipe";
-  assert.equal((await (await get(other)).json()).status, "unavailable");
-  twelveGoBlocks = false;
+check("the caches outlive a restart", async () => {
   const before = { ...sent };
   await mf.dispose();
   mf = start();
   base = await mf.ready;
-  assert.equal((await (await get(other)).json()).status, "unavailable");
-  assert.equal((await (await get(LEG)).json()).status, "ok");
   assert.equal((await (await get(FLIGHT)).json()).status, "ok");
   assert.equal((await (await get(ROAD)).json()).road.distanceKm, 41);
   assert.equal((await post("/api/suggest", IDEAS)).status, 200);
@@ -745,27 +682,23 @@ const runtimePid = () => {
 async function measure() {
   const REQUESTS = 300;
   let n = 0;
-  const legs = ["koh-phi-phi", "koh-lanta", "krabi-ao-nang", "koh-lipe"].flatMap((a, _, all) => all.filter((b) => b !== a).map((b) => `/api/timetable?from=${a}&to=${b}`));
   const months = Array.from({ length: 10 }, (_, i) => day(40 + i * 31));
   const routes = {
     "GET /": () => get("/"),
     "GET /suggest": () => get("/suggest?country=TH"),
     "GET /trip": () => get(`/trip?${TRIP}`),
     "GET /trip/hotels": () => get(`/trip/hotels?${TRIP}&stop=1`),
-    "GET /embed/12go-form": () => get("/embed/12go-form?from=Kuta%20Lombok&to=Gili%20Trawangan&sub_id=sfp-leg"),
     "GET /api/places": () => get("/api/places?q=ubud"),
     "GET /api/places/nearby": () => get("/api/places/nearby?near=area-ubud"),
     "GET /api/hotels (Bali)": () => get("/api/hotels?place=agoda-17193"),
     "GET /api/hotels (small)": () => get("/api/hotels?place=agoda-725478"),
     "POST /api/prices (20 new hotels)": () => post("/api/prices", { ...PRICES, hotelIds: PRICES.hotelIds.map((id) => id + 100 * ++n) }),
     "GET /api/flights (remembered)": () => get(FLIGHT),
-    "GET /api/timetable (remembered)": () => get(LEG),
     "POST /api/suggest (remembered)": () => post("/api/suggest", IDEAS),
   };
   // Asked once each: these are remembered afterwards.
   const once = {
     "GET /api/flights (new)": months.map((date) => () => get(`/api/flights?from=agoda-1622&to=agoda-4001&date=${date}&adults=3`)),
-    "GET /api/timetable (new, 900 KB page)": legs.map((url) => () => get(url)),
     "POST /api/suggest (new)": Array.from({ length: 10 }, (_, i) => () => post("/api/suggest", { ...IDEAS, endDate: day(55 + i), pace: "packed" })),
   };
 
@@ -895,12 +828,12 @@ try {
   }
   if (failed || process.argv.includes("--logs")) console.log(`\nWorker log:\n${[...new Set(logs)].slice(-40).join("\n")}`);
   if (!failed && !process.argv.includes("--no-cpu")) {
-    // A fresh start without the block, for the timetable lookups.
+    // A fresh start.
     await mf.dispose();
     await rm(path.join(state, "do"), { recursive: true, force: true });
     mf = start();
     base = await mf.ready;
-    await Promise.all([get(FLIGHT), get(LEG), post("/api/suggest", IDEAS)]);
+    await Promise.all([get(FLIGHT), post("/api/suggest", IDEAS)]);
     await measure();
     await measureStart();
   }

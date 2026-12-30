@@ -8,14 +8,12 @@ import type { SuggestRequest } from "../suggest/options";
 import type { IdeasRequest } from "../suggest/describe";
 import type { IdeasResult, UnderstandResult } from "../suggest/ideas";
 import type { SuggestResult } from "../suggest/service";
-import type { AdminView, LegTimetable } from "../timetable/twelve-go";
 import type { Place } from "../types";
 
 /** Requests a minute from one visitor, per API route. cloudflare.config.ts reads this too. */
 export const REQUESTS_PER_MINUTE = {
   prices: 30,
   flights: 60,
-  timetable: 60,
   roads: 60,
   hotels: 60,
   /** Route and trip ideas, AI or not. What asks the AI has its own limits: createAiGate. */
@@ -36,9 +34,6 @@ export interface Platform {
   allow(route: LimitedRoute, visitor: string): Promise<boolean>;
   /** The JSON answer of /api/hotels for a place; null when its data can't be found. */
   hotels(place: Place): Promise<BodyInit | null>;
-  timetable(from: Place, to: Place): Promise<LegTimetable>;
-  /** JSON text for /api/admin/12go-names. */
-  twelveGoExport(view: AdminView): Promise<string>;
   /** Null without a key, or when it can't be had. Only for legs isRoadLeg accepts. */
   road(from: Place, to: Place): Promise<RoadInfo | null>;
   flightPreview(query: FlightQuery): Promise<FlightPreview>;

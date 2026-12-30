@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPlace } from "./place-index";
 import { ARC_BEND, arc, arcMiddle, LEG_MODE_ICON, legMode, miniMapPadding, tripArcs } from "./route-arcs";
-import type { Timetable, TransportType } from "./timetable/types";
 
 /** How far each point is from the straight line a→b, as a share of its length. */
 function bows(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -56,68 +55,25 @@ describe("route arcs", () => {
 });
 
 describe("legMode (the icon at a leg's middle)", () => {
-  const timetable = (...types: TransportType[]): Timetable => ({
-    routes: [
-      {
-        name: "A - B",
-        link: null,
-        rows: types.map((type) => ({ type, priceUsd: null, durationMinutes: null, classes: [] })),
-      },
-    ],
-  });
   const noAirports = { from: null, to: null };
 
   it("is a flight only for legs the cards call flights, between two different airports", () => {
     const airports = { from: "ENI", to: "TAG" };
-    expect(legMode({ guide: "flight", airports, timetable: null })).toBe("flight");
-    expect(legMode({ guide: "flight", airports, timetable: timetable("ferry") })).toBe("flight");
-    expect(legMode({ guide: "flight", airports: { from: "MPH", to: "MPH" }, timetable: null })).toBe("unknown");
-    expect(legMode({ guide: "short", airports, timetable: timetable("flight") })).toBe("unknown");
+    expect(legMode({ guide: "flight", airports })).toBe("flight");
+    expect(legMode({ guide: "flight", airports: { from: "MPH", to: "MPH" } })).toBe("unknown");
+    expect(legMode({ guide: "short", airports })).toBe("unknown");
     expect(LEG_MODE_ICON.flight.icon).toBe("✈");
   });
 
   it("is a taxi on a local trip, whatever else is known", () => {
-    expect(legMode({ guide: "local", airports: { from: "A", to: "B" }, timetable: timetable("ferry") })).toBe("local");
+    expect(legMode({ guide: "local", airports: { from: "A", to: "B" } })).toBe("local");
     expect(LEG_MODE_ICON.local).toEqual({ icon: "🚕", label: "Short local trip" });
-  });
-
-  it("is a ferry only when 12Go's timetable for the leg lists ferries and nothing else", () => {
-    expect(legMode({ guide: "short", airports: noAirports, timetable: timetable("ferry", "ferry") })).toBe("ferry");
-    expect(legMode({ guide: "long", airports: noAirports, timetable: timetable("ferry") })).toBe("ferry");
-    expect(legMode({ guide: "short", airports: noAirports, timetable: timetable("ferry", "van") })).toBe("unknown");
-    expect(LEG_MODE_ICON.ferry.icon).toBe("⛴");
-  });
-
-  it("is road only when the timetable lists buses, vans or taxis and nothing else", () => {
-    expect(legMode({ guide: "short", airports: noAirports, timetable: timetable("van", "bus") })).toBe("road");
-    expect(legMode({ guide: "long", airports: noAirports, timetable: timetable("taxi") })).toBe("road");
-    expect(legMode({ guide: "short", airports: noAirports, timetable: timetable("bus", "train") })).toBe("unknown");
-    expect(LEG_MODE_ICON.road.icon).toBe("🚐");
-  });
-
-  it("is a boat and road trip when no road goes all the way", () => {
-    const mode = (crossesWater: boolean, ...types: TransportType[]) =>
-      legMode({ guide: "short", airports: noAirports, timetable: timetable(...types), crossesWater });
-    expect(mode(true, "van")).toBe("boat-road");
-    expect(mode(true, "ferry", "bus")).toBe("boat-road");
-    expect(mode(true, "ferry")).toBe("ferry");
-    expect(mode(true, "van", "flight")).toBe("unknown");
-    expect(mode(false, "van")).toBe("road");
   });
 
   it("is the neutral dot otherwise, whatever the distance: never guessed", () => {
     for (const guide of ["short", "long"] as const) {
-      expect(legMode({ guide, airports: noAirports, timetable: null })).toBe("unknown");
-      expect(legMode({ guide, airports: noAirports, timetable: { routes: [] } })).toBe("unknown");
-      expect(legMode({ guide, airports: noAirports, timetable: timetable() })).toBe("unknown");
+      expect(legMode({ guide, airports: noAirports })).toBe("unknown");
     }
     expect(LEG_MODE_ICON.unknown.icon).toBe("");
-  });
-
-  it("reads only the leg's own route, not nearby departure points", () => {
-    const withNearby: Timetable = {
-      routes: [...timetable("ferry").routes, { name: "C - B", link: null, rows: timetable("bus").routes[0].rows }],
-    };
-    expect(legMode({ guide: "short", airports: noAirports, timetable: withNearby })).toBe("ferry");
   });
 });

@@ -1,15 +1,13 @@
 import { distanceKm } from "./geo";
 import { crossesWater, needsBoat } from "./islands";
-import { TWELVE_GO_AFFILIATE_ID } from "./timetable/names.mjs";
 import type { Place } from "./types";
 
 // Transport between stops. Nothing here states times, prices or schedules: the leg
 // card gives a rough guide from distance and airports, and links to 12Go for the rest.
 
-export { TWELVE_GO_AFFILIATE_ID };
-const TWELVE_GO = "https://12go.asia/en";
+export const TWELVE_GO_AFFILIATE_ID = "17995494";
 
-/** Bookings through the leg card's route and search links show under this sub_id in 12Go's stats. */
+/** Bookings through the leg card's links show under this sub_id in 12Go's stats. */
 export const DEEPLINK_SUB_ID = "sfp-deeplink";
 
 export type Airport = { iata: string; name: string; distanceKm: number };
@@ -18,8 +16,6 @@ export type Airport = { iata: string; name: string; distanceKm: number };
 export type PlaceTransport = {
   /** The nearest airport with scheduled flights within 80 km, in the same country. */
   airport: Airport | null;
-  /** 12Go's slug for the place, only when resolved through the Timetable Service. */
-  twelveGoSlug: string | null;
   /** The piece of land it is on (src/data/landmasses.json); two places on one have a road between them. */
   landmass?: string;
   /** No airport within 80 km, but one within 300 km: used on legs over FAR_AIRPORT_LEG_KM. */
@@ -28,7 +24,7 @@ export type PlaceTransport = {
   transferHub?: boolean;
 };
 
-export const NO_TRANSPORT: PlaceTransport = { airport: null, twelveGoSlug: null };
+export const NO_TRANSPORT: PlaceTransport = { airport: null };
 
 /** Below this, a leg is usually by ferry, boat, bus or van. */
 export const SHORT_LEG_KM = 250;
@@ -101,48 +97,7 @@ export function legHint(leg: Leg): string {
   return leg.guide === "flight" ? LEG_GUIDE_TEXT.long : LEG_GUIDE_TEXT[leg.guide];
 }
 
-export type TwelveGoLink = { href: string; label: string };
-
-/** Adds the travel date to a 12Go link unless it has passed (or `today` is unknown: keep it). */
-export function withTravelDate(href: string, date: string, today: string | null): string {
-  const url = new URL(href);
-  url.searchParams.delete("date");
-  if (!today || date >= today) url.searchParams.set("date", date);
-  url.searchParams.set("z", TWELVE_GO_AFFILIATE_ID);
-  const subId = url.searchParams.get("sub_id");
-  if (subId) {
-    // After z, as 12Go writes it.
-    url.searchParams.delete("sub_id");
-    url.searchParams.set("sub_id", subId);
-  }
-  return url.toString();
-}
-
-/**
- * 12Go's page for the route, when its slugs for both places are known (resolved through
- * the Timetable Service, never guessed: a wrong slug gives a 404 on 12Go); else null. A
- * slug is only ever the place itself, never a parent region, so there is nothing to
- * explain about where the ticket goes. The date is left out when it has passed.
- */
-export function twelveGoLink({
-  fromSlug,
-  toSlug,
-  date,
-  today,
-}: {
-  fromSlug: string | null;
-  toSlug: string | null;
-  date: string;
-  today: string | null;
-}): TwelveGoLink | null {
-  if (!fromSlug || !toSlug || fromSlug === toSlug) return null;
-  return {
-    href: withTravelDate(`${TWELVE_GO}/travel/${fromSlug}/${toSlug}?sub_id=${DEEPLINK_SUB_ID}`, date, today),
-    label: "See times & book on 12Go",
-  };
-}
-
-/** 12Go's own front page, for a leg without a route page we know of. */
+/** 12Go, as our affiliate link. No place names or dates in it: we keep none of 12Go's. */
 export const TWELVE_GO_HOME = `https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}`;
 
 export type Leg = {
@@ -161,8 +116,6 @@ export type Leg = {
   farFlight: boolean;
   /** Whether a road goes all the way. */
   byLand: boolean;
-  /** 12Go's confirmed slugs, where known. */
-  slugs: { from: string | null; to: string | null };
   /** Which ends are an airport town or a major hub. */
   hubs: { from: boolean; to: boolean };
 };
@@ -200,7 +153,6 @@ export function buildLeg({
       guide === "long" && km > FAR_AIRPORT_LEG_KM && [fromTransport, toTransport].every((t) => t.airport !== null || t.hasFarAirport === true),
     byLand: isByLand(from, to, fromTransport.landmass, toTransport.landmass, km),
     flight: guide === "flight" && a && b && a.iata !== b.iata ? { from: a, to: b } : null,
-    slugs: { from: fromTransport.twelveGoSlug, to: toTransport.twelveGoSlug },
     hubs: { from: fromTransport.transferHub === true, to: toTransport.transferHub === true },
   };
 }

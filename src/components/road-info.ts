@@ -1,8 +1,9 @@
 // Road distances and drive times, from /api/road, shared by the cards and the credit under
-// the route. Only the card of a leg with a road and no 12Go timetable asks.
+// the route. Only the card of a leg with a road asks.
 
 import type { RoadInfo } from "@/lib/leg-transport";
-import { legKey } from "./leg-info";
+
+export const legKey = (fromId: string, toId: string) => `${fromId}>${toId}`;
 
 const requests = new Map<string, Promise<void>>();
 /** Answers that have arrived. Replaced (never changed) so React sees each update. */

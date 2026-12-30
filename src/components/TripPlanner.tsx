@@ -40,7 +40,6 @@ export function TripPlanner({
   transport,
   klook = {},
   save = null,
-  twelveGoForm = false,
 }: {
   tripPlaces: Place[];
   /** Places near them that the map offers to add. */
@@ -52,8 +51,6 @@ export function TripPlanner({
   klook?: Record<string, KlookDestination>;
   /** What can be saved; null without accounts. */
   save?: SaveState | null;
-  /** TWELVE_GO_FORM: 12Go's own search form in a frame, in place of links to 12Go. */
-  twelveGoForm?: boolean;
 }) {
   const query = useSearchParams().toString();
   const placeById = useMemo(
@@ -130,7 +127,7 @@ export function TripPlanner({
 
   return (
     // overflow-clip, not -hidden: a hidden box can still be scrolled by focus or
-    // scrollIntoView (a field in the 12Go form did), lifting the map off the top and
+    // scrollIntoView, lifting the map off the top and
     // leaving a blank strip under the sheet.
     <main className="flex h-dvh flex-col overflow-clip">
       <div inert={fullScreen.isOpen} className="shrink-0 border-b border-slate-200 px-4 md:hidden">
@@ -153,7 +150,6 @@ export function TripPlanner({
           undoStops={undo?.query === query ? undo.stops : null}
           onSuggestOrder={handleSuggestOrder}
           onCoveredHeightChange={setCoveredHeight}
-          twelveGoForm={twelveGoForm}
         />
         {/* The same map either way, so only one is ever open. */}
         <div

@@ -5,16 +5,14 @@ import {
   type Map as MapLibreMap,
   Marker,
 } from "maplibre-gl";
-import { type CSSProperties, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef } from "react";
 import { createMap } from "@/lib/create-map";
 import { distanceKm } from "@/lib/geo";
-import { crossesWater } from "@/lib/islands";
 import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
 import { type Box, fitStops, namesThatFit, placeExtraPins, spread } from "@/lib/pin-layout";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { Place } from "@/lib/types";
-import { legKey, loadedLegInfo, noLegInfoOnServer, subscribeLegInfo } from "./leg-info";
 import { createAddPin, createModeIcon, createStopPin, createTether } from "./map-pins";
 import { addRouteArcs, setRouteArcs } from "./route-layers";
 import type { FullScreen } from "./use-full-screen";
@@ -65,7 +63,7 @@ export default function RouteMap({
   /** On phones, "Expand map" opens it. Then the map shows only the route. */
   fullScreen: FullScreen;
   /**
-   * Airports and 12Go slugs by place id. With it, each leg's middle shows how it is
+   * Airports by place id. With it, each leg's middle shows how it is
    * usually travelled, as far as we know (see legMode).
    */
   transport?: Record<string, PlaceTransport>;
@@ -84,8 +82,6 @@ export default function RouteMap({
   const { isOpen, open, close } = fullScreen;
   const withNames = showNames || isOpen;
   const withNamesRef = useRef(withNames);
-  // Timetables the leg cards have loaded; the map never asks 12Go itself.
-  const legInfo = useSyncExternalStore(subscribeLegInfo, loadedLegInfo, noLegInfoOnServer);
 
   /** Sets apart pins that would hide each other at this zoom, and shows the names there is room for. */
   const layOut = useCallback(() => {
@@ -191,8 +187,6 @@ export default function RouteMap({
       const mode = legMode({
         guide: legGuide(km, !!airports.from && !!airports.to, isLocalTrip(from, to, km)),
         airports,
-        timetable: legInfo.get(legKey(from.id, to.id))?.timetable ?? null,
-        crossesWater: crossesWater(from, to),
       });
       return new Marker({ element: createModeIcon(mode) })
         .setLngLat(arcMiddle(from, to))
@@ -204,7 +198,7 @@ export default function RouteMap({
       iconsRef.current = [];
       markers.forEach((marker) => marker.remove());
     };
-  }, [stops, transport, legInfo, layOut]);
+  }, [stops, transport, layOut]);
 
   // Changes only when a stop is added or removed, so that changing nights or the
   // order never moves the map.

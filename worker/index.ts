@@ -64,9 +64,6 @@ export default {
   /** Every 15 minutes (cloudflare.config.ts). Waits, as the lookups would stop with this run. */
   async scheduled(_controller, env) {
     const runs = [
-      // Both do nothing unless TWELVE_GO_RESOLVER and TWELVE_GO_PREFETCH say "on".
-      sharedState(env, "12go").resolveNext(),
-      sharedState(env, "12go").warmTimetables(),
       sharedState(env, "roads").warmRoads(),
       deleteExpired(env.DB as unknown as Database),
       deleteOldFeedback(env.DB as unknown as Database),

@@ -1,6 +1,5 @@
 // DEV ONLY (used by /dev/map-styles). The trip's legs as the real map draws them:
-// gentle arcs and an icon at each middle (route-arcs.ts). The preview never asks 12Go
-// for timetables, so legs that aren't flights show the plain dot.
+// gentle arcs and an icon at each middle (route-arcs.ts).
 
 import { distanceKm } from "@/lib/geo";
 import { legGuide } from "@/lib/legs";
@@ -28,7 +27,6 @@ export function previewLegs(stops: PreviewStop[]): PreviewLeg[] {
       mode: legMode({
         guide: legGuide(km, from.airport !== null && to.airport !== null),
         airports: { from: from.airport, to: to.airport },
-        timetable: null,
       }),
       middle: arcMiddle(from, to),
     };

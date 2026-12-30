@@ -2,8 +2,8 @@
 
 import { distanceKm } from "../geo";
 import { buildLeg, isRoadLeg } from "../legs";
-import { coveragePlaces, LATEST_PLACES, NEW_PLACES } from "../timetable/coverage";
 import { transportFor } from "../transport";
+import { coveragePlaces, LATEST_PLACES, NEW_PLACES } from "../traveller-places";
 import type { Place } from "../types";
 
 export type RoadLeg = { from: Place; to: Place };

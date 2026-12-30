@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import landmasses from "../data/landmasses.json";
 import { buildLeg, BY_LAND_TEXT, guideText, LEG_GUIDE_TEXT, NO_TRANSPORT } from "./legs";
 import { getPlace } from "./place-index";
-import { coveragePlaces } from "./timetable/coverage";
 import { flightEndsFor, transportFor } from "./transport";
+import { coveragePlaces } from "./traveller-places";
 
 const id = (name: string) => coveragePlaces.find((p) => p.place.name === name)!.place.id;
 const leg = (from: string, to: string) =>

@@ -1,4 +1,4 @@
-// SERVER ONLY: this loads the airport and 12Go data for every place. Pages look up
+// SERVER ONLY: this loads the airport data for every place. Pages look up
 // the places they need and pass the result to client components.
 
 import { z } from "zod";
@@ -10,10 +10,7 @@ import rawAirports from "../data/place-airports.json";
 import { type Far, type FlightAirport, type FlightEnd, flightEnds } from "./flights/airports";
 import { crossesWater } from "./islands";
 import { AIRPORT_TOWN_KM, NO_TRANSPORT, type PlaceTransport } from "./legs";
-import { getPlace } from "./place-index";
-import { MAJOR_HUBS } from "./timetable/coverage";
-import { mergeLearnedNames, readLearnedNames } from "./timetable/learned-names";
-import { fileNames } from "./timetable/name-store";
+import { MAJOR_HUBS } from "./traveller-places";
 
 /** Places whose airport was chosen by hand (src/data/airport-overrides.json). */
 const overridden = new Set(rawOverrides.map((o) => o.placeId));
@@ -75,18 +72,12 @@ export function airportsWithin(placeId: string, maxKm: number): AirportNear[] {
 
 const majorHubs = new Set(MAJOR_HUBS);
 
-/** data/12go-names.json with the slugs learned while running, as at server start. */
-const knownNames = mergeLearnedNames(fileNames, readLearnedNames((id) => getPlace(id)?.name));
-
 export function transportFor(placeId: string): PlaceTransport {
   const airport = airports[placeId] ?? null;
-  const names = knownNames.get(placeId);
-  const slug = names?.status === "ok" ? names.slug : null;
   const landmass = land.places[placeId];
-  if (!airport && !slug && !landmass) return NO_TRANSPORT;
+  if (!airport && !landmass) return NO_TRANSPORT;
   return {
     airport,
-    twelveGoSlug: slug,
     landmass,
     hasFarAirport: !airport && placeId in farAirports,
     transferHub: majorHubs.has(placeId) || (airport !== null && airport.distanceKm <= AIRPORT_TOWN_KM),

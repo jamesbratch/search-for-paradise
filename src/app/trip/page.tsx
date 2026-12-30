@@ -5,7 +5,6 @@ import { TripPlanner } from "@/components/TripPlanner";
 import { saveStateFor } from "@/lib/accounts/save-state";
 import { klookDestinationsFor } from "@/lib/klook-data";
 import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
-import { isTurnedOn } from "@/lib/timetable/service";
 import { nearbyPlaces } from "@/lib/suggest-places";
 import { transportForPlaces } from "@/lib/transport";
 import {
@@ -53,7 +52,6 @@ async function Trip({ searchParams }: { searchParams: SearchParams }) {
       transport={transportForPlaces(placeIds)}
       klook={klookDestinationsFor(placeIds)}
       save={await saveStateFor(params)}
-      twelveGoForm={isTurnedOn(process.env.TWELVE_GO_FORM)}
     />
   );
 }

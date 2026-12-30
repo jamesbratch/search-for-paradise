@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildLeg, isRoadLeg } from "../legs";
-import { coveragePlaces, LATEST_PLACES, NEW_PLACES } from "../timetable/coverage";
 import { transportFor } from "../transport";
+import { coveragePlaces, LATEST_PLACES, NEW_PLACES } from "../traveller-places";
 import { roadLegs } from "./legs";
 
 const legs = roadLegs();

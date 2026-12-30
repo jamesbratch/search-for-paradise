@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { CONTACT_EMAIL } from "@/lib/accounts/email";
 import { LINK_MINUTES, SESSION_DAYS } from "@/lib/accounts/limits";
-import { isTurnedOn } from "@/lib/timetable/service";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -13,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 /** The day this text went live: change it with the text. */
-const UPDATED = "29 December 2026";
+const UPDATED = "30 December 2026";
 
 const Section = ({ title, id, children }: { title: string; id?: string; children: ReactNode }) => (
   <section id={id} className="mt-8 space-y-3">
@@ -45,10 +43,7 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
   </a>
 );
 
-export default async function PrivacyPage() {
-  // At each visit, not once at build time: the setting is the running site's.
-  await connection();
-  const twelveGoForm = isTurnedOn(process.env.TWELVE_GO_FORM);
+export default function PrivacyPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-4 pt-2 pb-12 leading-7">
       <SiteHeader />
@@ -114,7 +109,7 @@ export default async function PrivacyPage() {
           items={[
             [
               "To give you what you ask for (contract)",
-              "your account, sign-in emails, saved trips, share links, prices, timetables and trip ideas. An account needs an email address; without one you can still plan trips.",
+              "your account, sign-in emails, saved trips, share links, prices and trip ideas. An account needs an email address; without one you can still plan trips.",
             ],
             ["To keep the site safe, working and improving (legitimate interests)", "server logs, limits on use and feedback you send."],
             ["To see how the site is used (legitimate interests)", "cookie-free measurement of visits by Cloudflare Web Analytics, and daily totals of a few actions."],
@@ -143,7 +138,6 @@ export default async function PrivacyPage() {
             ["Google", "if you choose “Continue with Google”. It then knows you use this site."],
             ["OpenFreeMap", "when you see a map, it sends the map pictures."],
             ["Agoda", "when you see hotels, it sends their photos."],
-            ...(twelveGoForm ? [["12Go", "when you open its search form on a route."] as [string, string]] : []),
             ["Agoda, 12Go, Aviasales (through Travelpayouts) and Klook", "when you follow a link to them. The link can hold your dates, places and number of travellers, and a code that says you came from us, so we may earn a commission. It never holds your email address."],
           ]}
         />
@@ -151,6 +145,7 @@ export default async function PrivacyPage() {
           For prices, our server also asks Agoda and Travelpayouts about hotels or airports, dates and, for hotels, the number of
           adults. It doesn’t tell them who is asking.
         </p>
+        <p>Our server doesn’t ask 12Go for anything, and we don’t store any 12Go data.</p>
       </Section>
 
       <Section title="Data that goes abroad">
