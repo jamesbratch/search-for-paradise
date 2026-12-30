@@ -170,6 +170,5 @@
   {"id": "area-ambulong-island", "name": "Ambulong Island", "countryCode": "PH", "pin": [12.2149, 121.0167], "noHotels": {"baseId": "agoda-702158"}},
   {"id": "area-alibijaban-island", "name": "Alibijaban Island", "countryCode": "PH", "pin": [13.3447, 122.7189], "noHotels": {"baseId": "agoda-177217", "camping": true}},
   {"id": "area-camiguin-de-babuyanes", "name": "Camiguin de Babuyanes", "countryCode": "PH", "pin": [18.9267, 121.91], "noHotels": {"baseId": "agoda-702299", "camping": true}},
-  {"id": "area-fuga-island", "name": "Fuga Island", "countryCode": "PH", "pin": [18.8687, 121.3624], "noHotels": {"baseId": "area-pagudpud", "camping": true}},
   {"id": "area-sombrero-island-masbate", "name": "Sombrero Island (Masbate)", "countryCode": "PH", "pin": [13.1422, 122.8453], "noHotels": {"baseId": "agoda-177217", "camping": true}}
 ]

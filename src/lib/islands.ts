@@ -97,7 +97,6 @@ const BOAT_ONLY: Record<string, string> = {
   "area-jomalig-island": "jomalig-island",
   "area-alibijaban-island": "alibijaban-island",
   "area-camiguin-de-babuyanes": "camiguin-de-babuyanes",
-  "area-fuga-island": "fuga-island",
   "area-sombrero-island-masbate": "sombrero-island-masbate",
   "area-limasawa-island": "limasawa-island",
   "area-calayan-island": "calayan-island",

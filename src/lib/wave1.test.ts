@@ -107,7 +107,7 @@ describe("stops without hotels", () => {
 
   it("are marked for camping and homestays where people do stay: the approved ones", () => {
     expect(without.filter((a) => a.noHotels!.camping).map((a) => a.name).toSorted()).toEqual([
-      "Alibijaban Island", "Apo Island", "Banton Island", "Calayan Island", "Camiguin de Babuyanes", "Fuga Island", "Hundred Islands",
+      "Alibijaban Island", "Apo Island", "Banton Island", "Calayan Island", "Camiguin de Babuyanes", "Hundred Islands",
       "Jomalig Island", "Kalanggaman Island", "Limasawa Island", "Lubang Island", "Sombrero Island (Masbate)",
     ]);
   });
