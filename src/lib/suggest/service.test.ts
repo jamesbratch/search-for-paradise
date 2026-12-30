@@ -173,7 +173,7 @@ describe("suggestion service", () => {
       const [visayas] = await routes();
       expect(visayas.chips).toEqual(["Diving", "Island hopping"]);
       expect(visayas.title).toBe("Mactan (Lapu-Lapu) to Panglao");
-      expect(visayas.summary).toBe("Diving & snorkelling: Mactan (Lapu-Lapu), Moalboal and Panglao. Island hopping: stops on 2 islands. Nature & hiking: Moalboal. Not matched: Surf.");
+      expect(visayas.summary).toBe("Diving & snorkelling: Mactan (Lapu-Lapu), Moalboal and Panglao. Island hopping: stops on 2 islands. Nature & hiking: Moalboal and Panglao. Not matched: Surf.");
     });
 
     it("say nothing of the weather", async () => {

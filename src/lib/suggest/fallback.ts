@@ -35,8 +35,8 @@ export const BEST_KNOWN: Partial<Record<CountryCode, Partial<Record<Interest, re
     beaches: ["agoda-15903", "area-el-nido"], // Boracay
     diving: ["area-moalboal", "area-coron", "area-malapascua"],
     surf: ["agoda-18041"], // Siargao
-    // Banaue, and Loboc for Bohol, which is a region and never a stop itself.
-    nature: ["agoda-19476", "area-loboc"],
+    // Banaue, and Panglao for Bohol: the base for the Chocolate Hills, Loboc river and tarsier sanctuary as day trips.
+    nature: ["agoda-19476", "area-panglao"],
   },
   TH: {
     beaches: ["koh-phi-phi", "krabi-ao-nang", "area-railay", "agoda-17198"], // Koh Samui

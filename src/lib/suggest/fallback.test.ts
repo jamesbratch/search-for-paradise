@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isHeldBack } from "../held-back";
 import { placeEntries } from "../place-index";
+import { searchPlaces } from "../place-search";
 import { transportFor } from "../transport";
 import { BEST_KNOWN, fallbackRoute } from "./fallback";
 import { meets } from "./interest-tags";
@@ -24,27 +25,27 @@ const option = (place: Place) => ({ place, hotelCount: hotels.get(place.id)! });
 
 describe("the Philippines, 2 to 30 January, for diving, island hopping, nature and surf", () => {
   it("relaxed: 3 longer stops", () => {
-    expect(stopsOf({ pace: "relaxed" })).toEqual([["Moalboal", 10], ["Loboc", 8], ["Siargao Island", 10]]);
+    expect(stopsOf({ pace: "relaxed" })).toEqual([["Moalboal", 10], ["Panglao", 9], ["Siargao Island", 9]]);
   });
 
   it("balanced: 4 stops on 4 islands, each next to the one before", () => {
-    expect(stopsOf()).toEqual([["Moalboal", 8], ["Siquijor Island", 7], ["Loboc", 6], ["Siargao Island", 7]]);
+    expect(stopsOf()).toEqual([["Moalboal", 7], ["Siquijor Island", 7], ["Panglao", 7], ["Siargao Island", 7]]);
     expect(route()).toMatchObject({
       title: "Moalboal to Siargao Island",
       chips: ["Diving & snorkelling", "Island hopping", "Nature & hiking", "Surf"],
       summary:
-        "Diving & snorkelling: Moalboal and Siquijor Island. Island hopping: stops on 4 islands. Nature & hiking: every stop. Surf: Siargao Island.",
+        "Diving & snorkelling: Moalboal, Siquijor Island and Panglao. Island hopping: stops on 4 islands. Nature & hiking: every stop. Surf: Siargao Island.",
     });
   });
 
   it("packed: 6 stops", () => {
     expect(stopsOf({ pace: "packed" })).toEqual([
-      ["Moalboal", 5], ["Siquijor Island", 5], ["Panglao", 4], ["Loboc", 4], ["Camiguin", 5], ["Siargao Island", 5],
+      ["Malapascua", 4], ["Moalboal", 5], ["Panglao", 5], ["Siquijor Island", 5], ["Camiguin", 5], ["Siargao Island", 4],
     ]);
   });
 
   it("gives the leg cards' own guide between stops, not a time", () => {
-    expect(route()!.stops.map((s) => s.travel)).toEqual([undefined, ...Array(3).fill("Usually ferry, boat, bus or van")]);
+    expect(route()!.stops.map((s) => s.travel)).toEqual([undefined, "Usually ferry, boat, bus or van", "Usually ferry, boat, bus or van", "Usually by flight"]);
   });
 });
 
@@ -79,6 +80,16 @@ describe("the strongest place for the interests", () => {
     const stops = route({ countryCode: "TH", interests: ["nature", "beaches"], pace: "relaxed" })!.stops;
     const met = (id: string) => ["beaches", "nature"].filter((i) => meets(id, [i as Interest]).length).length;
     expect(Math.max(...stops.map((s) => met(s.place.id)))).toBe(2);
+  });
+
+  it("has Panglao, not Loboc, for nature on Bohol; Loboc can still be searched for", () => {
+    expect(BEST_KNOWN.PH!.nature).toEqual(["agoda-19476", "area-panglao"]);
+    expect(tagsOf("area-panglao")).toContain("nature-waterfalls");
+    for (const pace of PACE_IDS) {
+      expect(names({ pace }), pace).toContain("Panglao");
+      expect(names({ pace }), pace).not.toContain("Loboc");
+    }
+    expect(searchPlaces("Loboc", placeEntries).map((p) => p.id)).toContain("area-loboc");
   });
 
   it("has Boracay or El Nido with it for beaches in the Philippines", () => {

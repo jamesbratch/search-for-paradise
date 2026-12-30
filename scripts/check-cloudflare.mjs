@@ -374,7 +374,7 @@ check("the AI down: a route from our own list, counted towards no limit, and the
       const before = sent.ai;
       const { generatedBy, because, options } = await ask();
       assert.deepEqual([generatedBy, because, options.length], [null, "failed", 1]);
-      assert.deepEqual(options[0].stops.map((s) => s.place.name), ["Moalboal", "Siquijor Island", "Loboc", "Siargao Island"]);
+      assert.deepEqual(options[0].stops.map((s) => s.place.name), ["Moalboal", "Siquijor Island", "Panglao", "Siargao Island"]);
       assert.equal(options[0].stops.reduce((sum, s) => sum + s.nights, 0), 28);
       assert.ok(sent.ai > before);
     }
