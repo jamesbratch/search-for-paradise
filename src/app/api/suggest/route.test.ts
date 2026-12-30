@@ -21,7 +21,6 @@ const GOOD = {
   options: [{
     title: "Andaman",
     summary: "",
-    seasonNote: null,
     stops: [{ placeId: "phuket", nights: 10 }, { placeId: "krabi-ao-nang", nights: 11 }],
   }],
 };

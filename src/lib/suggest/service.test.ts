@@ -18,7 +18,6 @@ const GOOD = {
     {
       title: "Andaman islands",
       summary: "Beaches and reefs.",
-      seasonNote: null,
       stops: [
         { placeId: "phuket", nights: 7 },
         { placeId: "koh-phi-phi", nights: 7 },
@@ -73,7 +72,7 @@ describe("suggestion service", () => {
   describe("places held back for travel advice", () => {
     const PH: SuggestRequest = { ...REQUEST, countryCode: "PH" };
     const stop = (placeId: string, placeName: string, nights = 7) => ({ placeId, placeName, nights });
-    const option = (title: string, stops: object[], text: object = {}) => ({ title, chips: [], summary: "Beaches.", seasonNote: null, stops, ...text });
+    const option = (title: string, stops: object[], text: object = {}) => ({ title, chips: [], summary: "Beaches.", stops, ...text });
 
     it("are not sent to the AI", async () => {
       await service()(PH, "ip");
@@ -97,7 +96,7 @@ describe("suggestion service", () => {
         options: [option("Siargao and Davao City", [stop("agoda-18041", "Siargao Island", 11), stop("agoda-105961", "Camiguin", 10)], { summary: "Surf, then the food of Davao City.", chips: ["Surf", "Cotabato City"] })],
       });
       const result = await service()(PH, "ip");
-      expect(result.ok && result.options[0]).toMatchObject({ title: "Route option 1", summary: "", chips: ["Surf"] });
+      expect(result.ok && result.options[0]).toMatchObject({ title: "Siargao Island to Camiguin", summary: "Beaches: every stop. Diving & snorkelling: Camiguin.", chips: ["Surf"] });
     });
 
     it("give a route of our own when nothing else is left", async () => {
@@ -116,7 +115,7 @@ describe("suggestion service", () => {
   describe("the order of the AI's stops", () => {
     const VN: SuggestRequest = { ...REQUEST, countryCode: "VN", startDate: "2027-01-03", endDate: "2027-01-24", interests: ["culture", "food", "nature"], pace: "packed" };
     const route = (title: string, stops: [string, string, number][]) => ({
-      title, chips: [], summary: "Hills and towns.", seasonNote: null, stops: stops.map(([placeId, placeName, nights]) => ({ placeId, placeName, nights })),
+      title, chips: [], summary: "Hills and towns.", stops: stops.map(([placeId, placeName, nights]) => ({ placeId, placeName, nights })),
     });
     /** As gpt-oss-20b gave it on 29 December 2026: Bình Dương is by Ho Chi Minh City. */
     const TREK = route("High-Altitude Trek", [
@@ -142,6 +141,42 @@ describe("suggestion service", () => {
     });
   });
 
+  describe("the live Philippines routes of 29 December 2026", () => {
+    const PH: SuggestRequest = { countryCode: "PH", startDate: "2027-01-02", endDate: "2027-01-30", interests: ["diving", "island-hopping", "nature", "surf"], pace: "balanced" };
+    const PALAWAN = {
+      title: "Palawan Reefs", chips: ["Diving", "Nature"], summary: "Reefs and lagoons.", seasonNote: "January is dry and sunny.",
+      stops: [["area-el-nido", "El Nido", 10], ["area-nacpan-beach", "Nacpan Beach", 6], ["area-coron", "Coron", 12]].map(([placeId, placeName, nights]) => ({ placeId, placeName, nights })),
+    };
+    const VISAYAS = {
+      title: "Visayas Surf & Reef Trail", chips: ["Surf", "Diving", "Island hopping"], summary: "Enjoy Cebu's surf breaks and nearby reefs.", seasonNote: "January offers steady surf.",
+      stops: [["area-cebu-city", "Cebu City", 5], ["area-mactan-lapu-lapu", "Mactan (Lapu-Lapu)", 5], ["area-moalboal", "Moalboal", 8], ["area-tagbilaran", "Tagbilaran", 4], ["area-panglao", "Panglao", 6]].map(([placeId, placeName, nights]) => ({ placeId, placeName, nights })),
+    };
+    const routes = async () => {
+      askForJson.mockResolvedValue({ options: [PALAWAN, VISAYAS] });
+      const result = await service()(PH, "ip");
+      if (!result.ok || result.generatedBy === null) throw new Error("expected the AI's routes");
+      return result.options;
+    };
+
+    it("have one stay where two stops were next to each other, with the nights of both", async () => {
+      expect((await routes()).map((o) => o.stops.map((s) => [s.place.name, s.nights]))).toEqual([
+        [["El Nido", 16], ["Coron", 12]],
+        [["Mactan (Lapu-Lapu)", 10], ["Moalboal", 8], ["Panglao", 10]],
+      ]);
+    });
+
+    it("don't say Surf, as a chip or in words, where no stop is tagged for it", async () => {
+      const [, visayas] = await routes();
+      expect(visayas.chips).toEqual(["Diving", "Island hopping"]);
+      expect(visayas.title).toBe("Mactan (Lapu-Lapu) to Panglao");
+      expect(visayas.summary).toBe("Diving & snorkelling: every stop. Island hopping: stops on 2 islands. Nature & hiking: Moalboal. Not matched: Surf.");
+    });
+
+    it("say nothing of the weather", async () => {
+      expect(JSON.stringify(await routes())).not.toMatch(/season|January|sunny/i);
+    });
+  });
+
   it("asks the faster model", async () => {
     await service()(REQUEST, "ip");
     expect(askForJson.mock.calls[0][0].fast).toBe(true);
@@ -153,7 +188,6 @@ describe("suggestion service", () => {
         {
           title: "Islands",
           summary: "",
-          seasonNote: null,
           stops: [
             { placeId: "area-panglao", placeName: "Panglao", nights: 10 },
             { placeId: "agoda-16185", placeName: "Palawan", nights: 11 },

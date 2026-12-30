@@ -12,6 +12,8 @@ import type { Place } from "../types";
 import { buildCandidates } from "./candidates";
 import type { SuggestError } from "./errors";
 import { fallbackRoute } from "./fallback";
+import { isChipTrue, isTextTrue, summaryOf } from "./interest-tags";
+import { tidyStops } from "./near-stops";
 import { stopRange, type SuggestRequest } from "./options";
 import { buildPrompt, responseSchema } from "./prompt";
 import { inShortestOrder, tooFar } from "./route-order";
@@ -30,7 +32,6 @@ export type SuggestedRoute = {
   chips: string[];
   /** One "why this fits" line. */
   summary: string;
-  seasonNote: string | null;
   /** `picker` is set for a region that is never a stop: the user picks a town. */
   /** `travel`, on our own routes only: the rough guide to getting there from the stop before. Never a time. */
   stops: { place: Place; nights: number; picker?: RegionPicker; travel?: string }[];
@@ -171,12 +172,21 @@ export function createSuggestionService({
     };
     if (!answer.ok) return ownRoute(answer.error);
 
+    const list = candidates.map(({ id, hotelCount }) => ({ place: getPlace(id)!, hotelCount }));
     const { options, corrections } = validateSuggestions(answer.raw, {
       candidates,
       nights,
       avoid,
       heldBack: heldBackIn(request.countryCode),
+      tidy: (stops) => {
+        // A region still to be chosen in isn't anywhere yet.
+        const [asked, set] = [stops.filter((s) => s.picker), stops.filter((s) => !s.picker)];
+        const tidied = tidyStops(set.map((s) => ({ place: getPlace(s.placeId)!, nights: s.nights })), list, request.interests);
+        return [...tidied.map(({ place, nights }) => ({ placeId: place.id, nights })), ...asked];
+      },
       arrange,
+      isChipTrue,
+      isTextTrue,
       pickers: PICKER_REGIONS.filter((r) => getPlace(r.id)?.countryCode === request.countryCode),
     });
     if (corrections.length) console.info("Suggestions corrected", corrections);
@@ -186,6 +196,8 @@ export function createSuggestionService({
       generatedBy: answer.label,
       options: options.map((option) => ({
         ...option,
+        // Where the AI's own line couldn't be used, what our tags say.
+        summary: option.summary || summaryOf(option.stops.map((s) => getPlace(s.placeId)!), request.interests),
         stops: option.stops.map(({ placeId, picker, ...stop }) => ({
           ...stop,
           place: getPlace(placeId)!,
@@ -203,8 +215,8 @@ export function createSuggestionService({
 
     const key = cacheKey(request, range.nights);
     // An answer from before the held-back list last changed may have a place that is on it now.
-    // "2": routes have been put in the shortest order since then.
-    const kept = `idea:2:${HELD_BACK_CHECKED}:${key}`;
+    // The number goes up whenever what we check or ask changes: older answers don't meet it.
+    const kept = `idea:3:${HELD_BACK_CHECKED}:${key}`;
     const cached = store.get<SuggestResult>(kept, now);
     if (cached) return cached;
     // The same request at the same time makes one AI call.

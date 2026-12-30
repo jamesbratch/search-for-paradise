@@ -22,7 +22,6 @@ export type ValidOption = {
   /** One "why this fits" line. */
   summary: string;
   stops: ValidStop[];
-  seasonNote: string | null;
 };
 
 /** What was changed or removed, for the server log. Holds no model text. */
@@ -41,6 +40,10 @@ const DURATION = new RegExp(
   `\\b${NUMBER}[\\s-]*(?:h|hrs?|hours?|mins?|minutes?)\\b|\\b${NUMBER}[\\s-]*(?:days?|nights?)\\s+by\\s+(?:ferry|bus|boat|train|car)\\b`,
   "i",
 );
+
+/** We have no weather data, so nothing may be said of it. */
+const WEATHER =
+  /\b(?:weather|seasons?|seasonal|monsoons?|rain(?:s|y|ing|fall)?|showers?|typhoons?|storms?|stormy|sunny|sunshine|humid|humidity|temperatures?|climate|dry|wet|cool|cooler|warm|warmer|mild|(?:calm|rough) (?:seas?|waters?))\b/i;
 
 /** Text that says which stop comes first or next. */
 const TELLS_ORDER = /\b(?:start|begin|finish|end|first|then|next|last|before|after|from .+ to)(?:s|ing|ning|ed|ly)?\b/i;
@@ -62,7 +65,6 @@ const looseOption = z.object({
   title: z.string().catch(""),
   chips: z.array(z.string().catch("")).catch([]),
   summary: z.string().catch(""),
-  seasonNote: z.string().nullish().catch(null),
   stops: z
     .array(
       z.object({
@@ -79,8 +81,9 @@ const nameKey = (name: string) => normalizeWords(name).join(" ");
 
 /**
  * Turns whatever the model returned into routes we can show, never trusting it:
- * only known places, each once, never an area together with its own city, nights
- * adding up to the trip, no prices or travel times in any text, nowhere held back, and
+ * only known places, each once, never two for the same stay, nights adding up to the trip,
+ * no prices, travel times or weather in any text, nor interests the stops don't have,
+ * nowhere held back, and
  * in the order `arrange` gives, without any with a stop too far from the rest.
  */
 export function validateSuggestions(
@@ -91,9 +94,12 @@ export function validateSuggestions(
     pickers = [],
     avoid = [],
     heldBack = [],
+    tidy = (stops) => stops,
     arrange = (placeIds) => placeIds,
+    isChipTrue = () => true,
+    isTextTrue = () => true,
   }: {
-    candidates: Pick<Candidate, "id" | "name" | "parentId">[];
+    candidates: Pick<Candidate, "id" | "name">[];
     nights: number;
     /** Regions that become "where will you stay?" instead of a stop. */
     pickers?: PickerRegion[];
@@ -101,8 +107,13 @@ export function validateSuggestions(
     avoid?: string[][];
     /** Places held back for travel advice: never a stop, nor named in any text. */
     heldBack?: { id: string; name: string }[];
+    /** Joins stops that are the same stay (never a region's picker), and may use another place for one. */
+    tidy?: (stops: ValidStop[]) => ValidStop[];
     /** Puts a route's stops in order; null where one of them is too far from the rest. */
     arrange?: (placeIds: string[]) => string[] | null;
+    /** Whether the stops' own tags bear out a chip, or a title or summary. */
+    isChipTrue?: (chip: string, placeIds: string[]) => boolean;
+    isTextTrue?: (text: string, placeIds: string[]) => boolean;
   },
 ): { options: ValidOption[]; corrections: Correction[] } {
   const placeIds = new Set(candidates.map((c) => c.id));
@@ -113,12 +124,9 @@ export function validateSuggestions(
     const key = nameKey(name);
     idsByName.set(key, [...(idsByName.get(key) ?? []), id]);
   }
-  const parentOf = new Map(
-    candidates.flatMap((c) => (c.parentId ? [[c.id, c.parentId] as const] : [])),
-  );
   const heldIds = new Set(heldBack.map((p) => p.id));
   const heldNames = heldBack.map((p) => nameKey(p.name.replace(/\(.*?\)/g, "")));
-  const namesHeldBack = (text: string) => heldNames.some((name) => ` ${nameKey(text)} `.includes(` ${name} `));
+  const names = (text: string, places: string[]) => places.some((name) => ` ${nameKey(text)} `.includes(` ${name} `));
   const corrections: Correction[] = [];
   const rawOptions = z.object({ options: z.array(z.unknown()) }).safeParse(raw);
   if (!rawOptions.success) {
@@ -171,24 +179,20 @@ export function validateSuggestions(
       return true;
     });
 
-    // An area is part of its city, so a route never has both: keep the area.
-    const areaParents = new Set(
-      deduped.flatMap(({ placeId }) => parentOf.get(placeId) ?? []),
-    );
-    let stops = deduped.filter(({ placeId }) => {
-      if (!areaParents.has(placeId)) return true;
-      const area = deduped.find((s) => parentOf.get(s.placeId) === placeId)!;
-      note(`dropped stop: ${placeId} is the city of area ${area.placeId}`);
-      return false;
-    });
-    // Likewise a region and one of its own towns: keep the town.
-    const ids = new Set(stops.map((s) => s.placeId));
-    stops = stops.filter(({ placeId }) => {
+    // Never a region and one of its own towns: keep the town.
+    const ids = new Set(deduped.map((s) => s.placeId));
+    let stops: ValidStop[] = deduped.filter(({ placeId }) => {
       const region = pickerById.get(placeId);
       if (!region?.optionIds.some((id) => ids.has(id))) return true;
       note(`dropped stop: ${placeId} is the region of another stop`);
       return false;
     });
+    const tidied = tidy(stops);
+    // Text about a place that is no longer a stop would be wrong.
+    const gone = stops.filter((s) => !tidied.some((t) => t.placeId === s.placeId)).map((s) => s.placeId);
+    if (gone.length) note(`stops joined or moved to a place near them: ${gone.join(", ")}`);
+    stops = tidied;
+    const goneNames = candidates.filter((c) => gone.includes(c.id)).map((c) => nameKey(c.name.replace(/\(.*?\)/g, "")));
     const cap = Math.min(MAX_SUGGEST_STOPS, nights);
     if (stops.length > cap) {
       note(`dropped ${stops.length - cap} stops over the limit of ${cap}`);
@@ -222,14 +226,27 @@ export function validateSuggestions(
     if (avoided.has(routeKey)) return note("dropped option: same places as one already shown");
     seenRoutes.add(routeKey);
 
-    /** Clipped text, or the fallback if it mentions a price, a travel time, a held-back place or an order that has changed. */
-    function safe<T>(text: string, max: number, field: string, fallback: T): string | T {
+    const stopIds = stops.map((s) => s.placeId);
+    /** Clipped text, or the fallback if it says anything we can't stand by. */
+    function safe(text: string, max: number, field: string, fallback: string): string {
       if (hasPriceOrDuration(text)) {
         note(`${field} removed: price or travel time`);
         return fallback;
       }
-      if (namesHeldBack(text)) {
+      if (names(text, heldNames)) {
         note(`${field} removed: names a place held back for travel advice`);
+        return fallback;
+      }
+      if (WEATHER.test(text)) {
+        note(`${field} removed: weather`);
+        return fallback;
+      }
+      if (names(text, goneNames)) {
+        note(`${field} removed: names a place that is no longer a stop`);
+        return fallback;
+      }
+      if (field === "title" || field === "summary" ? !isTextTrue(text, stopIds) : !isChipTrue(text, stopIds)) {
+        note(`${field} removed: an interest no stop is tagged for`);
         return fallback;
       }
       if (reordered && (field === "title" || field === "summary") && TELLS_ORDER.test(text)) {
@@ -241,6 +258,9 @@ export function validateSuggestions(
       return clipped || fallback;
     }
 
+    // The first and last stop, as on our own routes.
+    const nameOf = (id: string) => (candidates.find((c) => c.id === id) ?? pickerById.get(id))?.name;
+    const plainTitle = `${nameOf(stopIds[0])} to ${nameOf(stopIds[stopIds.length - 1])}`;
     const chips: string[] = [];
     option.chips.forEach((chip, i) => {
       const clean = safe(chip, TEXT_LIMITS.chip, `chip ${i + 1}`, "");
@@ -249,16 +269,13 @@ export function validateSuggestions(
     if (chips.length > MAX_CHIPS) note(`kept the first ${MAX_CHIPS} of ${chips.length} chips`);
 
     options.push({
-      title: safe(option.title, TEXT_LIMITS.title, "title", `Route option ${options.length + 1}`),
+      title: safe(option.title, TEXT_LIMITS.title, "title", plainTitle),
       chips: chips.slice(0, MAX_CHIPS),
       summary: safe(option.summary, TEXT_LIMITS.summary, "summary", ""),
-      seasonNote: option.seasonNote
-        ? safe(option.seasonNote, TEXT_LIMITS.seasonNote, "seasonNote", null)
-        : null,
       stops: stops.map((stop, i) => ({
         placeId: stop.placeId,
         nights: finalNights[i],
-        ...("picker" in stop && stop.picker ? { picker: true as const } : {}),
+        ...(stop.picker && { picker: true as const }),
       })),
     });
   });

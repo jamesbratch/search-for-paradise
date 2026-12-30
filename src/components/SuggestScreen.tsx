@@ -598,15 +598,6 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
           ))}
         </ol>
 
-        {option.seasonNote && (
-          <div className="mt-2 rounded bg-sky-50 px-2 py-1.5 text-sm text-sky-950">
-            <p className="text-xs font-semibold">
-              AI suggestion: check the weather for your dates
-            </p>
-            <p>{option.seasonNote}</p>
-          </div>
-        )}
-
         <div className="mt-auto pt-3">
           <Link
             href={tripHref}

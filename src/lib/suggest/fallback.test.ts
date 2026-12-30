@@ -3,6 +3,7 @@ import { placeEntries } from "../place-index";
 import { transportFor } from "../transport";
 import { fallbackRoute } from "./fallback";
 import { type Interest, INTERESTS, PACES, type Pace, type SuggestRequest } from "./options";
+import { isSameStay } from "./near-stops";
 import { tagsOf } from "./place-tags";
 import { hasPriceOrDuration } from "./validate";
 
@@ -64,6 +65,7 @@ describe("a route of our own", () => {
     const interests = Object.keys(INTERESTS) as Interest[];
     const choices = [...interests.map((i) => [i]), ...interests.flatMap((a, n) => interests.slice(n + 1).map((b) => [a, b])), PHILIPPINES.interests];
     let routes = 0;
+    const sameStays: string[] = [];
     for (const countryCode of ["TH", "VN", "KH", "LA", "MY", "ID", "PH"] as const) {
       for (const pace of Object.keys(PACES) as Pace[]) {
         for (const [endDate, nights] of [["2027-01-04", 2], ["2027-01-12", 10], ["2027-01-30", 28]] as const) {
@@ -72,6 +74,7 @@ describe("a route of our own", () => {
             const what = `${countryCode} ${pace} ${nights} ${chosen}`;
             const places = found.stops.map((s) => s.place);
             routes++;
+            places.forEach((a, i) => places.slice(i + 1).forEach((b) => isSameStay(a, b) && sameStays.push(`${what}: ${a.name}, ${b.name}`)));
             expect(places.length, what).toBeGreaterThanOrEqual(2);
             expect(places.length, what).toBeLessThanOrEqual(PACES[pace].maxStops);
             expect(new Set(places.map((p) => p.id)).size, what).toBe(places.length);
@@ -87,6 +90,7 @@ describe("a route of our own", () => {
         }
       }
     }
+    expect(sameStays).toEqual([]);
     expect(routes).toBe(7 * 3 * 3 * choices.length);
   });
 

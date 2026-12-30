@@ -3,7 +3,7 @@ import type { Candidate } from "./candidates";
 import { INTERESTS, PACES, type SuggestRequest } from "./options";
 
 /** title is the option's theme ("Island hopper"); summary is one "why this fits" line. */
-export const TEXT_LIMITS = { title: 30, summary: 120, chip: 20, seasonNote: 160 };
+export const TEXT_LIMITS = { title: 30, summary: 120, chip: 20 };
 export const MIN_OPTIONS = 3;
 export const MAX_OPTIONS = 4;
 export const MIN_CHIPS = 2;
@@ -39,12 +39,8 @@ export function responseSchema(stops: { min: number; max: number }) {
                 required: ["placeId", "placeName", "nights"],
               },
             },
-            seasonNote: {
-              type: ["string", "null"],
-              maxLength: TEXT_LIMITS.seasonNote,
-            },
           },
-          required: ["title", "chips", "summary", "stops", "seasonNote"],
+          required: ["title", "chips", "summary", "stops"],
         },
       },
     },
@@ -90,7 +86,8 @@ export function buildPrompt(
     `- chips: ${MIN_CHIPS} or ${MAX_CHIPS} short theme tags, at most ${TEXT_LIMITS.chip} characters each, e.g. "Snorkelling", "Quiet beaches".`,
     `- summary: one sentence, at most ${TEXT_LIMITS.summary} characters, saying why this route fits the traveller's interests and pace.`,
     "- title and summary: never say where the route starts or ends, or which place comes next. The app may change the order.",
-    `- seasonNote: at most ${TEXT_LIMITS.seasonNote} characters of general weather guidance for those places in that month, or null if unsure.`,
+    "- Never mention the weather, seasons, temperatures or sea conditions.",
+    "- Never use two places within about 20 km of each other in one option, unless a boat is needed between them.",
   ].join("\n");
 
   const prompt = JSON.stringify({

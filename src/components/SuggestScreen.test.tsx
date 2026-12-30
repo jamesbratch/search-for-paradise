@@ -9,7 +9,6 @@ const route = (title: string, ids: [string, number][]): SuggestedRoute => ({
   title,
   chips: ["Snorkelling", "Quiet beaches"],
   summary: "Reefs and calm bays for a slow diving trip.",
-  seasonNote: null,
   stops: ids.map(([id, nights]) => ({ place: getPlace(id)!, nights })),
 });
 const HOPPER = route("Island hopper", [["phuket", 4], ["koh-phi-phi", 5], ["koh-lanta", 5]]);

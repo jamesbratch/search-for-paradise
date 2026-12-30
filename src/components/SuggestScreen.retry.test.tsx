@@ -21,7 +21,7 @@ vi.mock("next/navigation", async (original) => ({
 vi.mock("./MiniRouteMap", () => ({ default: () => null }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
-const OPTION = { title: "Phuket to Koh Lanta", chips: [], summary: "", seasonNote: null, stops: [{ place: getPlace("phuket"), nights: 7 }, { place: getPlace("koh-lanta"), nights: 7 }] };
+const OPTION = { title: "Phuket to Koh Lanta", chips: [], summary: "", stops: [{ place: getPlace("phuket"), nights: 7 }, { place: getPlace("koh-lanta"), nights: 7 }] };
 const OURS = { generatedBy: null, because: "failed", options: [OPTION] };
 const AIS = { generatedBy: "Test AI", options: [{ ...OPTION, title: "Andaman" }] };
 const FORM = "country=TH&start=2099-02-01&end=2099-02-15&adults=2&currency=USD&interests=diving&pace=relaxed";

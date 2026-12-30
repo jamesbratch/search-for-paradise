@@ -18,8 +18,6 @@ export type Candidate = {
   name: string;
   region: string;
   hotelCount: number;
-  /** For an area, the id of the city it is part of. Never sent to the AI. */
-  parentId?: string;
 };
 
 const cityIdOf = (place: Place) =>
@@ -65,15 +63,5 @@ export function buildCandidates(
       : `${place.lat.toFixed(1)}, ${place.lng.toFixed(1)}`;
   }
 
-  return chosen.map(({ place, hotelCount }) => {
-    const parent =
-      place.kind === "area" ? cityByAgodaId.get(place.parentAgodaCityId) : undefined;
-    return {
-      id: place.id,
-      name: place.name,
-      region: region(place),
-      hotelCount,
-      ...(parent && { parentId: parent.id }),
-    };
-  });
+  return chosen.map(({ place, hotelCount }) => ({ id: place.id, name: place.name, region: region(place), hotelCount }));
 }

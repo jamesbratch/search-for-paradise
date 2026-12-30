@@ -14,7 +14,6 @@ const option = (stops: [string, number][], extra = {}) => ({
   title: "Beaches & diving",
   chips: ["Snorkelling", "Quiet beaches"],
   summary: "Sand and reefs for a diver who likes a slow pace.",
-  seasonNote: "Dry season, calm seas.",
   stops: stops.map(([placeId, nights]) => ({ placeId, placeName: placeId.toUpperCase(), nights })),
   ...extra,
 });
@@ -76,7 +75,7 @@ describe("validateSuggestions", () => {
     const stop = (placeId: string, placeName: string, nights: number) => ({ placeId, placeName, nights });
     const raw = {
       options: [{
-        title: "T", summary: "", seasonNote: null,
+        title: "T", summary: "",
         stops: [
           stop("khao-lak", "KHAO  lak", 4),
           stop("lanta", "Ko Lanta", 3),
@@ -100,33 +99,6 @@ describe("validateSuggestions", () => {
     const raw = { options: [option([["a", 5], ["b", 5]])] };
     raw.options[0].stops[1] = { placeId: "x", placeName: "B Island", nights: 5 };
     expect(check(raw).options).toEqual([]);
-  });
-
-  it("keeps an area and drops its city, then rescales", () => {
-    const list = [
-      { id: "agoda-17193", name: "Bali" },
-      { id: "area-ubud", name: "Ubud", parentId: "agoda-17193" },
-      { id: "area-canggu", name: "Canggu", parentId: "agoda-17193" },
-      { id: "agoda-9", name: "Gili" },
-    ];
-    const { options, corrections } = check(
-      { options: [option([["agoda-17193", 4], ["area-ubud", 3], ["agoda-9", 3]]), option([["area-canggu", 5], ["area-ubud", 5]])] },
-      10,
-      list,
-    );
-    expect(options.map((o) => o.stops.map((s) => [s.placeId, s.nights]))).toEqual([
-      [["area-ubud", 5], ["agoda-9", 5]],
-      [["area-canggu", 5], ["area-ubud", 5]],
-    ]);
-    expect(corrections.map((c) => c.change)).toEqual([
-      "dropped stop: agoda-17193 is the city of area area-ubud",
-      "nights rescaled from [3,3] to [5,5]",
-    ]);
-  });
-
-  it("drops an option left with one stop after removing the city", () => {
-    const list = [{ id: "city", name: "City" }, { id: "area", name: "Area", parentId: "city" }];
-    expect(check({ options: [option([["city", 5], ["area", 5]])] }, 10, list).options).toEqual([]);
   });
 
   it("keeps relative weights when rescaling, with at least one night each", () => {
@@ -157,17 +129,22 @@ describe("validateSuggestions", () => {
     const raw = option([["a", 5], ["b", 5]], {
       title: "Islands from $30 a night",
       summary: "Rooms around 1,500 THB.",
-      seasonNote: "Ferries take 2 hours in rough seas.",
       chips: ["Under $50", "Diving"],
     });
     const { options, corrections } = check({ options: [raw] });
     expect(options[0]).toMatchObject({
-      title: "Route option 1",
+      title: "A to B",
       chips: ["Diving"],
       summary: "",
-      seasonNote: null,
     });
     expect(corrections.map((c) => c.change)).toContain("chip 1 removed: price or travel time");
+  });
+
+  it.each(["Dry, sunny days in January.", "Calm seas all month.", "Cool highlands.", "Great in the rainy season."])("removes what is said of the weather: %s", (summary) => {
+    const { options, corrections } = check({ options: [{ ...option([["a", 5], ["b", 5]], { summary }), seasonNote: "January is dry." }] });
+    expect(options[0].summary).toBe("");
+    expect(JSON.stringify(options)).not.toMatch(/January|season/i);
+    expect(corrections.map((c) => c.change)).toEqual(["summary removed: weather"]);
   });
 
   it("shortens text that is too long", () => {
@@ -219,8 +196,8 @@ describe("validateSuggestions", () => {
       validateSuggestions(raw, { candidates, nights, arrange: (ids) => (ids.includes("d") ? null : ids.toReversed()) });
 
     it("is changed with each stop's own nights, and text that told the old order goes", () => {
-      const { options, corrections } = backwards({ options: [option([["a", 7], ["b", 3]], { title: "From A to B", summary: "Start in A, then rest in B.", seasonNote: "Dry from November to April." })] });
-      expect(options[0]).toMatchObject({ title: "Route option 1", summary: "", seasonNote: "Dry from November to April.", stops: [{ placeId: "b", nights: 3 }, { placeId: "a", nights: 7 }] });
+      const { options, corrections } = backwards({ options: [option([["a", 7], ["b", 3]], { title: "From A to B", summary: "Start in A, then rest in B." })] });
+      expect(options[0]).toMatchObject({ title: "B to A", summary: "", stops: [{ placeId: "b", nights: 3 }, { placeId: "a", nights: 7 }] });
       expect(corrections.map((c) => c.change)).toContain("stops put in the shortest order");
     });
 

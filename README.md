@@ -517,6 +517,18 @@ search, the list of places, the trip card, the hotels page and a shared trip.
 finishing an island before leaving it (`src/lib/suggest/route-order.ts`). The distance rule: a route
 is dropped if any stop is more than 700 km from every other stop on it.
 
+**Near stops.** Two stops within 20 km of each other in a straight line, on the same land and with
+no boat between them, are one stay, as are a city and an area in it (`src/lib/suggest/near-stops.ts`).
+The one with more hotels is kept, with the nights of both, except that a beach place goes before a
+city, unless the city meets more of the chosen interests. A stay of 4 nights or more in a city moves
+to the beach place with most hotels within 20 km of it, if the list has one, by the same exception.
+The Gili Islands stay separate: a boat runs between them.
+
+**What a card may say** (`src/lib/suggest/interest-tags.ts`). A chip must name an interest that one
+of the stops is tagged for; island hopping needs stops on two islands. A title or summary naming an
+interest that no stop is tagged for, a place that is no longer a stop, or the weather is replaced
+with our own. We have no weather data, so the AI isn't asked for it.
+
 When the AI fails, takes longer, is resting or a limit is reached, the visitor gets one route
 from our own list instead (`src/lib/suggest/fallback.ts`), labelled as ours, with "Try AI ideas
 again". It uses only places with tags and with hotels, counts each interest once, keeps stops near each other, sets the number of

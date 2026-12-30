@@ -5,7 +5,7 @@ import { buildPrompt, responseSchema } from "./prompt";
 const request: SuggestRequest = {
   countryCode: "TH", startDate: "2027-11-03", endDate: "2027-11-24", interests: ["beaches"], pace: "relaxed",
 };
-const candidates = [{ id: "area-ubud", name: "Ubud", region: "area within Bali", hotelCount: 5, parentId: "agoda-17193" }];
+const candidates = [{ id: "area-ubud", name: "Ubud", region: "area within Bali", hotelCount: 5 }];
 
 describe("buildPrompt", () => {
   const { instructions, prompt } = buildPrompt(request, 21, candidates, { min: 2, max: 3 });
@@ -16,7 +16,7 @@ describe("buildPrompt", () => {
     expect(instructions).toContain('never say "Gulf" for a route that only visits the Andaman coast');
   });
 
-  it("never sends the parent id", () => {
+  it("sends only each place's id, name, region and hotels", () => {
     expect(JSON.parse(prompt).candidates).toEqual([
       { placeId: "area-ubud", name: "Ubud", region: "area within Bali", hotels: 5 },
     ]);
@@ -30,7 +30,8 @@ describe("buildPrompt", () => {
   it("asks for 3–4 distinct options, each with a theme, 2–3 chips and a why-this-fits line", () => {
     const schema = responseSchema({ min: 2, max: 3 }).properties.options;
     expect([schema.minItems, schema.maxItems]).toEqual([3, 4]);
-    expect(schema.items.required).toEqual(["title", "chips", "summary", "stops", "seasonNote"]);
+    expect(schema.items.required).toEqual(["title", "chips", "summary", "stops"]);
+    expect(instructions).toContain("Never mention the weather");
     expect([schema.items.properties.chips.minItems, schema.items.properties.chips.maxItems]).toEqual([2, 3]);
     expect(instructions).toContain("Give 3 or 4 distinct options");
     expect(instructions).toContain('"Island hopper"');

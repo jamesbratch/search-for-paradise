@@ -6,25 +6,12 @@ import type { SearchEntry } from "../place-search";
 import { transportFor } from "../transport";
 import { nightsBetween, splitNightsByWeight } from "../trip-logic";
 import type { Place } from "../types";
+import { coveredBy, HOPPING, meets, summaryOf } from "./interest-tags";
 import { type Interest, INTERESTS, type Pace, stopRange, type SuggestRequest } from "./options";
+import { isSameStay, resortFor } from "./near-stops";
 import { tagsOf } from "./place-tags";
 import { inShortestOrder, islandOf, MAX_STOP_KM } from "./route-order";
 import type { SuggestedRoute } from "./service";
-import type { Tag } from "./tags";
-
-/** The form's interests as our tags: any one of them meets the interest. */
-const TAGS_FOR: Partial<Record<Interest, readonly Tag[]>> = {
-  beaches: ["beaches", "quiet-beaches"],
-  diving: ["diving-snorkelling"],
-  nightlife: ["nightlife"],
-  food: ["food"],
-  culture: ["culture-temples"],
-  nature: ["nature-waterfalls", "hiking"],
-  surf: ["surf"],
-  relaxing: ["quiet-beaches", "nature-waterfalls"],
-};
-/** Known from the map, not from tags: met by a route with stops on two islands or more. */
-const HOPPING: Interest = "island-hopping";
 
 /** The nights a stop should get before another one is added, within the pace's range of stops. */
 const NIGHTS_A_STOP: Record<Pace, number> = { relaxed: 5, balanced: 4, packed: 3 };
@@ -32,9 +19,6 @@ const NIGHTS_A_STOP: Record<Pace, number> = { relaxed: 5, balanced: 4, packed: 3
 /** What makes a route better, in points. */
 const NEW_INTEREST = 3;
 const KM_A_POINT = 150;
-/** Two stops this close by road are much the same place to stay. */
-const TOO_CLOSE_KM = 15;
-const TOO_CLOSE = 2;
 /** For a stop that meets none of the interests. */
 const FILLER = 3;
 
@@ -43,39 +27,10 @@ type Candidate = {
   hotelCount: number;
   /** The interests its tags meet, each once. */
   met: Interest[];
-  land: string | undefined;
   island: string | null;
 };
 
-/** An area is part of its city: a route never has both. */
-const overlaps = (a: Place, b: Place) => {
-  const isPart = (x: Place, y: Place) => x.kind === "area" && y.kind !== "area" && x.parentAgodaCityId === y.agodaCityId;
-  return a.id === b.id || isPart(a, b) || isPart(b, a);
-};
-
 const islandsIn = (stops: Candidate[]) => new Set(stops.flatMap((s) => s.island ?? []));
-
-/** The chosen interests a route meets, in the form's order. */
-const coveredBy = (stops: Candidate[], interests: Interest[]) =>
-  (Object.keys(INTERESTS) as Interest[]).filter(
-    (i) => interests.includes(i) && (i === HOPPING ? islandsIn(stops).size >= 2 : stops.some((s) => s.met.includes(i))),
-  );
-
-const listOf = (words: string[]) =>
-  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-
-/** Only what our tags and the map say: which stops are on our list for which interest. */
-function summaryOf(stops: Candidate[], interests: Interest[], covered: Interest[]): string {
-  const says = covered.map((i) => {
-    if (i === HOPPING) return `${INTERESTS[i]}: stops on ${islandsIn(stops).size} islands.`;
-    const at = stops.filter((s) => s.met.includes(i));
-    return `${INTERESTS[i]}: ${at.length === stops.length ? "every stop" : listOf(at.map((s) => s.place.name))}.`;
-  });
-  if (!covered.length) says.push("Places on our list that are near each other.");
-  const missed = interests.filter((i) => !covered.includes(i)).map((i) => INTERESTS[i]);
-  if (missed.length) says.push(`Not matched: ${listOf(missed)}.`);
-  return says.join(" ");
-}
 
 /**
  * One route for the request, or null where our list has fewer than two places to use.
@@ -90,18 +45,18 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
   const { nights } = range;
   const { interests, pace } = request;
 
-  const candidates = entries.flatMap(({ place, hotelCount }): Candidate[] => {
+  const all = entries.flatMap(({ place, hotelCount }): Candidate[] => {
     const tags = tagsOf(place.id);
     if (place.countryCode !== request.countryCode || !tags.length || hotelCount < 1) return [];
-    const land = transportFor(place.id).landmass;
     return [{
       place,
       hotelCount,
-      met: interests.filter((i) => TAGS_FOR[i]?.some((tag) => tags.includes(tag))),
-      land,
+      met: meets(place.id, interests),
       island: islandOf(place.id),
     }];
   });
+  // Our stays are long ones: a city gives way to a beach or resort place near it (near-stops.ts).
+  const candidates = all.filter((c) => !resortFor(c.place, all, interests));
   const stops = stopRange(pace, nights, candidates.length);
   if (stops.max < 2) return null;
   const wantedStops = Math.min(Math.max(Math.floor(nights / NIGHTS_A_STOP[pace]), stops.min), stops.max);
@@ -128,11 +83,10 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
     let points = worth([], first);
     while (route.length < wantedStops) {
       const options = candidates
-        .filter((c) => !route.some((s) => overlaps(s.place, c.place)))
+        .filter((c) => !route.some((s) => isSameStay(s.place, c.place)))
         .map((c) => {
-          const [nearest] = route.map((s) => ({ s, km: distanceKm(s.place, c.place) })).sort((a, b) => a.km - b.km);
-          const tooClose = nearest.km < TOO_CLOSE_KM && nearest.s.land === c.land ? TOO_CLOSE : 0;
-          return { c, km: nearest.km, points: worth(route, c) - nearest.km / KM_A_POINT - tooClose };
+          const km = Math.min(...route.map((s) => distanceKm(s.place, c.place)));
+          return { c, km, points: worth(route, c) - km / KM_A_POINT };
         })
         // The distance rule.
         .filter(({ km }) => km <= MAX_STOP_KM)
@@ -154,12 +108,11 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
   const split = splitNightsByWeight(nights, ordered.map((s) => 4 + s.met.length));
   if (!split.ok) return null;
 
-  const covered = coveredBy(ordered, interests);
+  const places = ordered.map((s) => s.place);
   return {
     title: `${ordered[0].place.name} to ${ordered[ordered.length - 1].place.name}`,
-    chips: covered.slice(0, 4).map((i) => INTERESTS[i]),
-    summary: summaryOf(ordered, interests, covered),
-    seasonNote: null,
+    chips: coveredBy(places, interests).slice(0, 4).map((i) => INTERESTS[i]),
+    summary: summaryOf(places, interests),
     stops: ordered.map(({ place }, i) => {
       const from = ordered[i - 1]?.place;
       return {
