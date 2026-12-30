@@ -236,7 +236,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.until(`${buttons}.length === ${CLOSE.length - 1}`);
       await press(page, 0);
       await page.until(`document.querySelectorAll(".one2go").length === 1`);
-      assert.match(await page.run(`document.querySelector("[data-uncounted]").parentElement.previousElementSibling.textContent`), /^Your travel day for this leg: \w{3} \d+ \w{3} \d{4}$/);
+      assert.match(await page.run(`document.querySelector("[data-uncounted]").parentElement.firstElementChild.textContent`), /^Travelling \w{3} \d+ \w{3} \d{4} from .+ to .+\. Enter these places and set this date in the form below\.$/);
       assert.equal(await page.run(`document.querySelector("#powered a").getAttribute("href")`), "https://12go.asia/?z=17995494&sub_id=sfp-form");
       assert.ok(await page.run(`document.documentElement.scrollWidth <= innerWidth && document.querySelector(".one2go").getBoundingClientRect().right <= innerWidth`));
       await page.shot("trip-12go-form");

@@ -26,7 +26,7 @@ function Page({ shown = true }: { shown?: boolean }) {
     <>
       {shown && ["a>b", "b>c"].map((leg) => (
         <div key={leg} data-leg={leg}>
-          <TwelveGoSearch legKey={leg} label={`Search ${leg}`} className="">Search this leg on 12Go</TwelveGoSearch>
+          <TwelveGoSearch legKey={leg} travelling="Travelling Sun 24 Jan 2027 from Moalboal to El Nido." label={`Search ${leg}`} className="">Search this leg on 12Go</TwelveGoSearch>
         </div>
       ))}
       <CountClicks />
@@ -66,6 +66,7 @@ it("adds 12Go's code, unchanged, only on a tap, and counts that tap", async () =
   expect(inserted).toEqual([TWELVE_GO_FORM]);
   expect(beacon.mock.calls).toEqual([["/api/count", "click-12go"]]);
   expect(host.textContent).toContain("Loading 12Go’s search form");
+  expect(host.querySelector('[data-leg="a>b"] p')!.textContent).toBe("Travelling Sun 24 Jan 2027 from Moalboal to El Nido. Enter these places and set this date in the form below.");
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Search a>b");
 });
 
@@ -99,6 +100,7 @@ it("gives the plain link when the script fails, or no form has come after a whil
   ]) {
     await tap(button("a>b"));
     await act(fail);
+    expect(host.querySelector('[data-leg="a>b"] p')!.textContent).toBe("Travelling Sun 24 Jan 2027 from Moalboal to El Nido.");
     const links = [...host.querySelectorAll<HTMLAnchorElement>('[data-leg="a>b"] a')];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://12go.asia/?z=17995494&sub_id=sfp-deeplink"]);
     beacon.mockClear();

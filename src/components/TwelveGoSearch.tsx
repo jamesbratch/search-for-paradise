@@ -10,8 +10,10 @@ import { closeForm, openForm, openFormLeg, subscribeOpenForm } from "./open-form
  * "Search this leg on 12Go": a tap opens 12Go's own search form in its place. Nothing of
  * 12Go's loads before the tap, and opening another leg's form closes this one.
  */
-export function TwelveGoSearch({ legKey, label, className, children }: {
+export function TwelveGoSearch({ legKey, travelling, label, className, children }: {
   legKey: string;
+  /** The leg's day and places in our own words, shown above the button or form. */
+  travelling: string;
   /** Names the form for screen readers. */
   label: string;
   className: string;
@@ -20,22 +22,25 @@ export function TwelveGoSearch({ legKey, label, className, children }: {
   const open = useSyncExternalStore(subscribeOpenForm, () => openFormLeg() === legKey, () => false);
   // Coming back to the page, or to the leg, needs a new tap.
   useEffect(() => () => closeForm(legKey), [legKey]);
-  if (open) return <TwelveGoForm label={label} />;
+  if (open) return <TwelveGoForm travelling={travelling} label={label} />;
   return (
-    <button
-      type="button"
-      onClick={() => {
-        count("click-12go");
-        openForm(legKey);
-      }}
-      className={className}
-    >
-      {children}
-    </button>
+    <>
+      <p className="mt-1">{travelling}</p>
+      <button
+        type="button"
+        onClick={() => {
+          count("click-12go");
+          openForm(legKey);
+        }}
+        className={className}
+      >
+        {children}
+      </button>
+    </>
   );
 }
 
-function TwelveGoForm({ label }: { label: string }) {
+function TwelveGoForm({ travelling, label }: { travelling: string; label: string }) {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const region = useRef<HTMLDivElement>(null);
   useEffect(() => region.current?.focus({ preventScroll: true }), []);
@@ -62,7 +67,12 @@ function TwelveGoForm({ label }: { label: string }) {
   }, []);
 
   return (
-    <div ref={region} tabIndex={-1} role="group" aria-label={label} className="mb-2 outline-none">
+    <div ref={region} tabIndex={-1} role="group" aria-label={label} className="mt-1 mb-2 outline-none">
+      {/* The form opens empty, on a date of its own: we never fill it in. */}
+      <p>
+        {travelling}
+        {state !== "failed" && " Enter these places and set this date in the form below."}
+      </p>
       {state === "failed" ? (
         <p role="status" className="py-2">
           12Go’s search form didn’t load.{" "}

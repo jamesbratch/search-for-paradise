@@ -43,7 +43,8 @@ describe("LegCardView", () => {
       ["agoda-1622", "area-el-nido", "Search on 12Go"],
     ]) {
       const html = render(from, to);
-      expect(html).toContain('<p class="mt-1">Your travel day for this leg: Tue 5 Jan 2027</p><button type="button"');
+      expect(html).toContain(`<p class="mt-1">Travelling Tue 5 Jan 2027 from ${getPlace(from)!.name} to ${getPlace(to)!.name}.</p><button type="button"`);
+      expect(html).not.toContain("form below");
       expect(html.match(/<button/g)).toHaveLength(1);
       expect(html).toContain(words);
       expect(html).not.toMatch(/12go\.asia|trainbusferry|<script|<iframe|typical|timetable/i);
@@ -55,6 +56,8 @@ describe("LegCardView", () => {
     const transport = { ...legTransport({ leg: boat }), primaryCta: { provider: "12go" as const, href: "https://12go.asia/en/travel/a/b?z=17995494&date=2027-01-05" } };
     const html = renderToStaticMarkup(<LegCardView leg={boat} transport={transport} />);
     expect(html).toContain('href="https://12go.asia/en/travel/a/b?z=17995494&amp;date=2027-01-05" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"');
+    expect(html).toContain('<p class="mt-1">Travelling Tue 5 Jan 2027 from Phuket to Koh Phi Phi.</p><a ');
+    expect(html).not.toContain("form below");
     expect(html).toContain("Search this leg on 12Go");
     expect(html).not.toContain("<button");
   });

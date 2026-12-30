@@ -73,7 +73,6 @@ export function LegCardView({
         <FlightLines leg={leg} flight={flight} flights={flights} checking={flightsChecking} cta={secondaryCta} />
       )}
       <PierNote note={legPierNote(from, to)} className="my-1.5" />
-      <p className="mt-1">Your travel day for this leg: {formatTravelDayWithYear(leg.date)}</p>
       <TwelveGoAction href={primaryCta.href} leg={leg} isFlight={isFlight} quiet={transport.local} />
       {secondaryCta?.provider === "klook" && <PartnerLink cta={secondaryCta} leg={leg} className="-mx-3 px-3" />}
     </>
@@ -84,11 +83,20 @@ export function LegCardView({
 function TwelveGoAction({ href, leg, isFlight, quiet }: { href: string | null; leg: Leg; isFlight: boolean; quiet: boolean }) {
   const label = isFlight ? QUIET_SEARCH_ACTION : SEARCH_LABEL;
   const lead = isFlight ? QUIET_SEARCH_PROMPT : undefined;
-  if (href) return <PartnerLink cta={{ provider: "12go", href, label }} leg={leg} lead={lead} quiet={quiet} className="-mx-3 px-3" />;
   const places = `${leg.from.name} to ${leg.to.name}`;
+  const travelling = `Travelling ${formatTravelDayWithYear(leg.date)} from ${places}.`;
+  if (href) {
+    return (
+      <>
+        <p className="mt-1">{travelling}</p>
+        <PartnerLink cta={{ provider: "12go", href, label }} leg={leg} lead={lead} quiet={quiet} className="-mx-3 px-3" />
+      </>
+    );
+  }
   return (
     <TwelveGoSearch
       legKey={`${leg.from.id}>${leg.to.id}`}
+      travelling={travelling}
       label={`Search ${places} on 12Go`}
       className="group -mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-1.5 px-3 text-left"
     >

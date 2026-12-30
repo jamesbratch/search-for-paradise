@@ -195,8 +195,9 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
     `docs/12go-official-widgets.md` to the letter (`src/lib/twelve-go-form.ts`; a test compares them),
     and nothing of 12Go's loads before the tap. One form is open at a time: 12Go's script reads the date
     from the first form on the page.
-  - The form starts with 12Go's own example places and date. We never pass it ours: the card says the
-    day in our own words above it ("Your travel day for this leg: Tue 5 Jan 2027").
+  - The form opens with empty places and a date of its own. We never pass it ours: the card says above it
+    "Travelling Sun 24 Jan 2027 from Moalboal to El Nido. Enter these places and set this date in the form
+    below." With no form open, only the first sentence.
   - If the form doesn't load, the card links to `https://12go.asia/?z=17995494&sub_id=sfp-deeplink`. We
     never build a route's address or guess 12Go's name for a place.
   - `src/data/leg-links.json` holds route links made by hand in 12Go's dashboard, as

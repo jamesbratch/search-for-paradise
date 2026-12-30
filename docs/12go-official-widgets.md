@@ -24,11 +24,16 @@ transport, language and sub_id). Links made there by hand are official links.
 ## 2. Search form (dashboard: Integration > Search form)
 
 Generated with: language English, sub_id sfp-form, domain default (12go.asia), target default
-(new window), currency default (auto), no prefilled origin or destination. Exact code:
+(new window), currency default (auto), and the constructor's "Origin default empty" and
+"Destination default empty" options ticked, so the form opens with empty Origin and
+Destination fields instead of a sample route (Bangkok to Chiang Mai). Exact code
+(updated 30 Dec 2026, replaces the earlier version):
 
 ```html
-<script src="//cdn0.trainbusferry.com/tools/form/en/?id=17995494&domain=12go.asia" data-one2go="17995494" data-color="default" data-language="en" data-width="250" data-height="320" data-border="1" data-sub_id="sfp-form" data-domain="12go.asia"></script><div id="powered">Powered by <a href="https://12go.asia/?z=17995494&sub_id=sfp-form">12Go system</a></div>
+<script src="//cdn0.trainbusferry.com/tools/form/en/?id=17995494&domain=12go.asia" data-one2go="17995494" data-color="default" data-language="en" data-width="250" data-height="320" data-border="1" data-origin-empty=true data-destination-empty=true data-sub_id="sfp-form" data-domain="12go.asia"></script><div id="powered">Powered by <a href="https://12go.asia/?z=17995494&sub_id=sfp-form">12Go system</a></div>
 ```
+
+The constructor has no date option: the form's date field always opens on its own default.
 
 Dashboard notes:
 - "Insert the code ... into your website HTML between <BODY> and </BODY> tags."
