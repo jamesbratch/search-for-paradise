@@ -7,7 +7,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { csvPathFromArgs, readHotelRows } from "./agoda-csv.mjs";
+import { csvPathFromArgs, isMisfiled, readHotelRows } from "./agoda-csv.mjs";
 
 const MIN_REVIEWS = 20;
 
@@ -41,17 +41,17 @@ export async function buildHotels(csvPath) {
 
   for await (const row of readHotelRows(csvPath, REQUIRED_COLUMNS)) {
     const totals = (summary[row.countryisocode] ??= { kept: 0, dropped: 0 });
+    const cityId = Number(row.city_id);
     const reviewCount = Number(row.number_of_reviews) || 0;
     const lat = Number(row.latitude) || 0;
     const lng = Number(row.longitude) || 0;
     const name = row.hotel_name.replace(/\s+/g, " ").trim();
-    if (reviewCount < MIN_REVIEWS || !hasCoordinates(lat, lng) || !name) {
+    if (reviewCount < MIN_REVIEWS || !hasCoordinates(lat, lng) || !name || isMisfiled(cityId, { lat, lng })) {
       totals.dropped++;
       continue;
     }
     totals.kept++;
 
-    const cityId = Number(row.city_id);
     if (!cities.has(cityId)) cities.set(cityId, []);
     cities.get(cityId).push({
       agodaHotelId: Number(row.hotel_id),

@@ -140,10 +140,11 @@ export const MOVED_PLACES: Readonly<Record<string, string>> = {
   "agoda-716262": "agoda-212144", // Tanjong Malim (Selangor), 4 km from Tanjong Malim (Perak)
 };
 
-/** What a town listed twice is called now that it is one place. */
+/** What a town listed twice is called now that it is one place, and one Agoda misspells. */
 export const MERGED_NAMES: Readonly<Record<string, string>> = {
   "agoda-512930": "Pagadian",
   "agoda-212144": "Tanjong Malim",
+  "agoda-710778": "Pangkalan Bun", // Agoda's "Pangkalanbuun"
 };
 
 /** The id a place has now: its own, or its replacement's. */

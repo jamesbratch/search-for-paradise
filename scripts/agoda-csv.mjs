@@ -31,6 +31,28 @@ export async function* readHotelRows(csvPath, requiredColumns) {
   }
 }
 
+/**
+ * Agoda files hotels from elsewhere under these cities: only those within `withinKm` of the
+ * village count. Six of Cunca Wulang's ten (Flores) are around Makassar, on Sulawesi. By city id.
+ */
+export const MISFILED = new Map([[737559, { village: { lat: -8.558, lng: 120.0035 }, withinKm: 40 }]]);
+
+export function distanceKm(a, b) {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
+    Math.cos(a.lat * rad) *
+      Math.cos(b.lat * rad) *
+      Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Whether a hotel is one of those Agoda put under the wrong city. */
+export function isMisfiled(cityId, position) {
+  const city = MISFILED.get(cityId);
+  return city !== undefined && distanceKm(city.village, position) > city.withinKm;
+}
+
 /** Exits with a usage message when the CSV path is missing. */
 export function csvPathFromArgs(script) {
   const csvPath = process.argv[2];

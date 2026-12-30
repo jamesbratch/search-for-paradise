@@ -3255,9 +3255,9 @@
   "distanceKm": 9
  },
  "agoda-737559": {
-  "iata": "UPG",
-  "name": "Sultan Hasanuddin International Airport",
-  "distanceKm": 27
+  "iata": "LBJ",
+  "name": "Komodo Airport",
+  "distanceKm": 15
  },
  "agoda-737657": {
   "iata": "DLI",
@@ -3438,6 +3438,16 @@
   "iata": "DPS",
   "name": "Denpasar I Gusti Ngurah Rai International Airport",
   "distanceKm": 5
+ },
+ "area-koh-libong": {
+  "iata": "TST",
+  "name": "Trang Airport",
+  "distanceKm": 40
+ },
+ "area-koh-ngai": {
+  "iata": "TST",
+  "name": "Trang Airport",
+  "distanceKm": 46
  },
  "area-koh-yao-noi": {
   "iata": "HKT",

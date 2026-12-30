@@ -101,7 +101,7 @@ export const RECHECK: ReadonlySet<string> = new Set([
   "agoda-8691", // Jakarta
 ]);
 
-/** The latest added to the traveller places by hand, on 28 Dec 2026: before even the others below. */
+/** The latest added to the traveller places by hand, from 28 Dec 2026: before even the others below. */
 export const LATEST_PLACES: readonly string[] = [
   "area-selong-belanak",
   "area-gerupuk",
@@ -110,6 +110,10 @@ export const LATEST_PLACES: readonly string[] = [
   "area-senaru",
   "area-pacifico",
   "area-munduk",
+  // 30 Dec 2026
+  "area-koh-ngai",
+  "area-koh-libong",
+  "area-krui-tanjung-setia",
 ];
 
 /** Added to the traveller places by hand: first in line for 12Go names and roads, the latest first. */

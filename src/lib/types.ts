@@ -53,7 +53,7 @@ export type Place = PlaceBase & { advice?: TravelAdvice } &
   (
     | { kind: "curated"; coverage: "full-guide"; agodaCityId: number }
     | { kind: "agoda"; coverage: "map-hotels"; agodaCityId: number }
-    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number; spreadKm: number }
+    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number; spreadKm: number; hotelRadiusKm?: number }
   );
 
 /** An entry in places.json: an Agoda city. Built by scripts/build-places.mjs. */
@@ -73,6 +73,8 @@ export type AreaRecord = PlaceBase & {
   hotelCount: number;
   /** Distance within which 90% of the area's hotels lie. */
   spreadKm: number;
+  /** Its page lists the hotels this far from its pin; without it, by spreadKm, at most 10 km. */
+  hotelRadiusKm?: number;
   provenance: Provenance;
 };
 

@@ -56,6 +56,8 @@ export const BY_HAND = {
   "agoda-102461": "mainland", // Phang Nga
   "agoda-709097": "luzon", // Bacacay
   "area-koh-yao-noi": "koh-yao-noi",
+  "area-koh-ngai": "koh-ngai",
+  "area-koh-libong": "koh-libong",
   "agoda-17222": "koh-samet",
   "agoda-106088": "koh-jum",
   "area-malapascua": "malapascua",

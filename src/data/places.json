@@ -805,8 +805,8 @@
   {"id":"agoda-737396","agodaCityId":737396,"name":"Wajo","countryCode":"ID","country":"Indonesia","lat":-4.3281,"lng":119.8977,"hotelCount":10},
   {"id":"agoda-737399","agodaCityId":737399,"name":"Pesawaran Regency","countryCode":"ID","country":"Indonesia","lat":-5.5167,"lng":105.2385,"hotelCount":10},
   {"id":"agoda-737409","agodaCityId":737409,"name":"Watulimo","countryCode":"ID","country":"Indonesia","lat":-8.2948,"lng":111.7353,"hotelCount":10},
-  {"id":"agoda-737559","agodaCityId":737559,"name":"Cunca Wulang","countryCode":"ID","country":"Indonesia","lat":-5.3162,"lng":119.5351,"hotelCount":10},
   {"id":"agoda-737657","agodaCityId":737657,"name":"Lam Ha (Lam Dong)","countryCode":"VN","country":"Vietnam","lat":11.6996,"lng":108.1437,"hotelCount":10},
   {"id":"agoda-737667","agodaCityId":737667,"name":"Solok","countryCode":"ID","country":"Indonesia","lat":-0.7947,"lng":100.6605,"hotelCount":10},
-  {"id":"agoda-738892","agodaCityId":738892,"name":"Tondano","countryCode":"ID","country":"Indonesia","lat":1.2801,"lng":124.8991,"hotelCount":10}
+  {"id":"agoda-738892","agodaCityId":738892,"name":"Tondano","countryCode":"ID","country":"Indonesia","lat":1.2801,"lng":124.8991,"hotelCount":10},
+  {"id":"agoda-737559","agodaCityId":737559,"name":"Cunca Wulang","countryCode":"ID","country":"Indonesia","lat":-8.558,"lng":120.0035,"hotelCount":4}
 ]

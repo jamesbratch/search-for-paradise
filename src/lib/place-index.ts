@@ -24,6 +24,13 @@ const mergedCityIds = Map.groupBy(
   agodaPlaces.filter((p) => p.id in MOVED_PLACES).map((p) => p.agodaCityId),
   (cityId) => MOVED_PLACES[`agoda-${cityId}`],
 );
+/** Other names travellers search for: Agoda's own is misspelt, or the draw has another. */
+const ALIASES: Readonly<Record<string, string[]>> = {
+  "agoda-710778": ["Pangkalan Bun", "Tanjung Puting"],
+  "agoda-669494": ["Lembeh"],
+  "agoda-669514": ["Phu Chi Fa"],
+  "area-koh-ngai": ["Koh Hai"],
+};
 const guideCityIds = new Set(destinations.map((d) => d.agodaCityId));
 
 /**
@@ -50,6 +57,7 @@ const entries: SearchEntry[] = [
         coverage: "map-hotels",
       } as const,
       searchName: place.name,
+      aliases: ALIASES[place.id],
       hotelCount: hotelCount + (mergedCityIds.get(place.id) ?? []).reduce((sum, id) => sum + (hotelCountByCity.get(id) ?? 0), 0),
     })),
   ...[...areas, ...retiredAreas].map(areaEntry),
@@ -73,9 +81,10 @@ function areaEntry(area: AreaRecord): SearchEntry {
       coverage: "map-hotels",
       parentAgodaCityId: area.parentAgodaCityId,
       spreadKm: area.spreadKm,
+      ...(area.hotelRadiusKm && { hotelRadiusKm: area.hotelRadiusKm }),
     },
     searchName: area.name,
-    aliases: regionOf(area.id)?.aliases,
+    aliases: regionOf(area.id)?.aliases ?? ALIASES[area.id],
     hotelCount: area.hotelCount,
   };
 }

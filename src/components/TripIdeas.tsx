@@ -5,6 +5,7 @@ import { isPickerOnly } from "@/lib/regions";
 import { COUNTRY_CHOICES, countryName } from "@/lib/suggest/countries";
 import { type Idea, type IdeasRequest, MAX_ANCHORS, MONTHS, type Understood } from "@/lib/suggest/describe";
 import { errorIn, RESTING, type SuggestError } from "@/lib/suggest/errors";
+import { DAY_TRIPS } from "@/lib/suggest/day-trips";
 import { MAX_TRIP_NIGHTS } from "@/lib/suggest/options";
 import { TAG_IDS, TAGS, type Tag, tagsAmong, withoutTag } from "@/lib/suggest/tags";
 import type { CountryCode, Place } from "@/lib/types";
@@ -358,6 +359,7 @@ export function IdeaList({
               ) : (
                 <p className="text-sm">Known for: {matches.map((tag) => TAGS[tag]).join(", ")}</p>
               )}
+              {DAY_TRIPS[place.id] && <p className="text-sm">{DAY_TRIPS[place.id]}</p>}
               {from && (
                 <p className="mt-0.5 text-sm text-slate-600">
                   {km.format(from.km)} km from {from.name} · {from.flight && <span aria-hidden="true">✈ </span>}

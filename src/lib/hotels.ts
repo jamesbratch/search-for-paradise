@@ -24,7 +24,7 @@ export const areaRadiusKm = (spreadKm: number) =>
  */
 export function selectHotels(cityHotels: Hotel[], place: Place, neighbours: Place[] = []): Hotel[] {
   const reaches = (area: Place, hotel: Hotel) =>
-    area.kind === "area" && distanceKm(area, hotel) <= areaRadiusKm(area.spreadKm);
+    area.kind === "area" && distanceKm(area, hotel) <= (area.hotelRadiusKm ?? areaRadiusKm(area.spreadKm));
   const others = neighbours.filter((n) => n.id !== place.id);
   const nearby =
     place.kind === "area"

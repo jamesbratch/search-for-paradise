@@ -5,9 +5,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { COUNTRIES, csvPathFromArgs, readHotelRows } from "./agoda-csv.mjs";
+import { COUNTRIES, csvPathFromArgs, distanceKm, isMisfiled, readHotelRows } from "./agoda-csv.mjs";
 
 const MIN_LISTINGS = 10;
+/** Cities kept with fewer listings: Cunca Wulang, once the hotels that aren't there are left out. */
+const KEPT_SMALL = new Set([737559]);
 /** An area with fewer matched hotels is left out. */
 export const MIN_AREA_MATCHES = 10;
 /** An area whose hotels centre on a point further than this from its town is left out. */
@@ -29,7 +31,7 @@ const REQUIRED_COLUMNS = [
  * Popular areas that Agoda files under a bigger city: hotels whose address or name
  * contains one of `terms` (whole words) after removing the `exclude` phrases.
  *
- * Three optional extras:
+ * Optional extras:
  * - `alsoCities`: Agoda cities whose hotels all belong to the area, as Agoda's own
  *   small "Lapu-Lapu City" does to Mactan. The area's record lists their ids, so
  *   the app shows their hotels too.
@@ -37,6 +39,10 @@ const REQUIRED_COLUMNS = [
  *   median of the hotels its own terms match. Port Barton is in the municipality of
  *   San Vicente, so "San Vicente" near Port Barton means Port Barton.
  * - `withinKm`: its own terms count only this near `centre`, for a common name.
+ * - `everyHotelWithinKm`: every hotel this near `centre` counts, whatever its address says:
+ *   for a small island whose hotels are filed under the mainland's town.
+ * - `minHotels`: hand-picked, so kept with fewer than 10.
+ * - `hotelRadiusKm`: its page lists the hotels this far from its pin, not at most 10 km.
  *
  * `centre` is the town's centre (approximate, from public maps), used only to check
  * the result (and for `withinKm`): an area whose hotels centre on a point more than
@@ -156,6 +162,20 @@ export const AREAS = [
   // Thailand
   { name: "Railay", countryCode: "TH", terms: ["railay", "railei"], parent: "Krabi", centre: [8.0117, 98.8378] },
   { name: "Koh Yao Noi", countryCode: "TH", terms: ["koh yao noi", "ko yao noi"], parent: null, centre: [8.1386, 98.6136] },
+  // The two Trang islands, picked by hand (30 Dec 2026). Koh Ngai's hotels are filed under Krabi.
+  { name: "Koh Ngai", countryCode: "TH", terms: ["koh ngai"], everyHotelWithinKm: 3, minHotels: 3, parent: "Krabi", centre: [7.4136, 99.2076] },
+  { name: "Koh Libong", countryCode: "TH", terms: ["libong"], withinKm: 5.5, everyHotelWithinKm: 5.5, minHotels: 3, parent: "Trang", centre: [7.2285, 99.3817] },
+  // Sumatra: the surf beaches from Krui town to Tanjung Setia, 14 km apart, filed under Bandar Lampung.
+  {
+    name: "Krui (Tanjung Setia)",
+    countryCode: "ID",
+    terms: ["krui", "tanjung setia", "walur", "pesisir"],
+    withinKm: 16,
+    minHotels: 3,
+    hotelRadiusKm: 15,
+    parent: "Bandar Lampung",
+    centre: [-5.25, 103.95],
+  },
   // Malaysia: the two Perhentian islands one by one
   { name: "Perhentian Besar", countryCode: "MY", terms: ["perhentian besar"], parent: "Perhentian Islands", centre: [5.9, 102.755] },
   { name: "Perhentian Kecil", countryCode: "MY", terms: ["perhentian kecil"], parent: "Perhentian Islands", centre: [5.916, 102.723] },
@@ -170,6 +190,7 @@ export const PIN_KM = 2;
 export const VILLAGE_PINS = new Map([
   [19476, [16.9127, 121.0602]], // Banaue: the town, not halfway to Batad
   [716194, [-7.9217, 112.9657]], // Bromo: Cemoro Lawang, the village on the rim
+  [737559, [-8.558, 120.0035]], // Cunca Wulang: the village by the falls on Flores
   [512968, [2.6751, 98.8545]], // Samosir: Tuktuk
   ["Ekas", [-8.8751, 116.4547]], // the village, not halfway to the surf resorts 3 km south
 ]);
@@ -190,16 +211,6 @@ export function median(values) {
 
 const percentile = (values, fraction) =>
   values.toSorted((a, b) => a - b)[Math.ceil(values.length * fraction) - 1];
-
-function distanceKm(a, b) {
-  const rad = Math.PI / 180;
-  const h =
-    Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
-    Math.cos(a.lat * rad) *
-      Math.cos(b.lat * rad) *
-      Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
-}
 
 /**
  * Matches any of the terms as whole words, in any letter case, so "coron" matches
@@ -226,6 +237,7 @@ const medianPosition = (hotels) => ({
 async function readHotels(csvPath) {
   const hotels = [];
   for await (const row of readHotelRows(csvPath, REQUIRED_COLUMNS)) {
+    if (isMisfiled(Number(row.city_id), { lat: Number(row.latitude), lng: Number(row.longitude) })) continue;
     hotels.push({
       cityId: Number(row.city_id),
       city: row.city.replace(/\s+/g, " ").trim(),
@@ -262,7 +274,7 @@ function buildCityPlaces(hotels) {
     const countryCode = mostCommon(group.map((h) => h.countryCode));
     const name = mostCommon(group.map((h) => h.city));
     const positioned = located(group);
-    if (group.length < MIN_LISTINGS || !positioned.length || !name) {
+    if ((group.length < MIN_LISTINGS && !KEPT_SMALL.has(cityId)) || !positioned.length || !name) {
       summary[countryCode].dropped++;
       continue;
     }
@@ -288,8 +300,9 @@ function buildCityPlaces(hotels) {
  * "Jimbaran, Kuta Sel." does not count as Kuta.
  */
 function areasNamedBy(hotel, areas) {
-  return areas.filter(({ terms, exclude, alsoCities, withinKm, centre }) => {
+  return areas.filter(({ terms, exclude, alsoCities, withinKm, everyHotelWithinKm, centre }) => {
     if (alsoCities?.includes(hotel.city)) return true;
+    if (everyHotelWithinKm && distanceKm({ lat: centre[0], lng: centre[1] }, hotel) <= everyHotelWithinKm) return true;
     if (withinKm && distanceKm({ lat: centre[0], lng: centre[1] }, hotel) > withinKm) return false;
     const text = exclude
       ? hotel.searchText.replace(new RegExp(wholeWords(exclude).source, "giu"), " ")
@@ -369,15 +382,16 @@ function buildAreas(hotels, today, { areas: config = AREAS, minMatches = MIN_ARE
     for (const [name, matches] of assigned) assignedByName.set(name, matches);
   }
 
-  for (const { name, countryCode, centre, alsoCities } of config) {
+  for (const { name, countryCode, centre, alsoCities, minHotels = MIN_AREA_MATCHES, hotelRadiusKm } of config) {
     const matches = assignedByName.get(name);
-    if (matches.length < minMatches) {
+    const least = Math.min(minMatches, minHotels);
+    if (matches.length < least) {
       report.push({
         name,
         matches: matches.length,
         spreadKm: null,
         kmFromCentre: null,
-        warning: `left out: fewer than ${minMatches} matched hotels`,
+        warning: `left out: fewer than ${least} matched hotels`,
       });
       continue;
     }
@@ -422,6 +436,7 @@ function buildAreas(hotels, today, { areas: config = AREAS, minMatches = MIN_ARE
       ...position,
       hotelCount: matches.length,
       spreadKm,
+      ...(hotelRadiusKm && { hotelRadiusKm }),
       provenance: {
         source: "derived from Agoda hotel addresses",
         lastChecked: today,

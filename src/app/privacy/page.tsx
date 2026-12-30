@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 /** The day this text went live: change it with the text. */
 const UPDATED = "29 December 2026";
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mt-8 space-y-3">
+const Section = ({ title, id, children }: { title: string; id?: string; children: ReactNode }) => (
+  <section id={id} className="mt-8 space-y-3">
     <h2 className="text-lg font-semibold">{title}</h2>
     {children}
   </section>
@@ -36,6 +36,12 @@ const List = ({ items }: { items: [string, ReactNode][] }) => (
 const Mail = ({ to }: { to: string }) => (
   <a href={`mailto:${to}`} className="text-teal-800 underline">
     {to}
+  </a>
+);
+
+const Out = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+    {children}
   </a>
 );
 
@@ -181,6 +187,13 @@ export default async function PrivacyPage() {
 
       <Section title="Changes">
         <p>If this notice changes, we update this page and the date at the top. If a change matters to people with an account, we email them first.</p>
+      </Section>
+
+      <Section title="Credits" id="credits">
+        <p>
+          Island names and positions from <Out href="https://www.geonames.org/">GeoNames</Out>,{" "}
+          <Out href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Out>, with changes.
+        </p>
       </Section>
     </main>
   );

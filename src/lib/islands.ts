@@ -10,6 +10,8 @@ const BOAT_ONLY: Record<string, string> = {
   // Thailand. Railay is on the mainland, but cliffs cut it off by road.
   "area-railay": "railay",
   "area-koh-yao-noi": "yao-noi",
+  "area-koh-ngai": "ngai",
+  "area-koh-libong": "libong",
   "koh-phi-phi": "phi-phi",
   "agoda-106088": "jum",
   "koh-lanta": "lanta",

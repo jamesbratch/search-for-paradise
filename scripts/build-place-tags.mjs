@@ -25,6 +25,16 @@ export const ALSO = {
   "agoda-671651": ["surf"], // Baler
   "agoda-688629": ["surf"], // Catanduanes: Puraran Beach
   "agoda-512984": ["surf"], // Mentawai Island
+  // Picked by hand, 30 Dec 2026, each with where its tags are from
+  "agoda-710778": ["nature-waterfalls"], // Pangkalan Bun: way in to Tanjung Puting's orangutans, lonelyplanet.com/articles/guide-to-tanjung-puting-national-park-indonesia
+  "agoda-669494": ["diving-snorkelling"], // Bitung: the Lembeh Strait's muck diving, blog.padi.com/diving-in-lembeh
+  "area-krui-tanjung-setia": ["surf"], // the Krui Pro surf contest, indonesia.travel/gb/en/events/event-detail/krui-pro-2026
+  "agoda-702158": ["diving-snorkelling"], // San Jose (Mindoro): boats to Apo Reef and nearby islands, en.wikivoyage.org/wiki/San_Jose_(Mindoro)
+  "agoda-12384": ["culture-temples"], // Lampang: Wat Phra That Lampang Luang, tourismthailand.org/Destinations/Provinces/Lampang/104
+  "agoda-21253": ["culture-temples"], // Lamphun: Wat Phra That Hariphunchai, lonelyplanet.com/points-of-interest/wat-phra-that-hariphunchai/1173911
+  "agoda-669514": ["nature-waterfalls"], // Wiang Kaen: Phu Chi Fa's sunrise over the mist, en.wikipedia.org/wiki/Phu_Chi_Fa
+  "area-koh-ngai": ["diving-snorkelling", "quiet-beaches"], // a quiet island, roughguides.com/article/best-thailand-islands, with reefs, snorkelaroundtheworld.com/koh-ngai-guide
+  "area-koh-libong": ["quiet-beaches", "nature-waterfalls"], // quiet beaches and dugongs, thailandmagazine.com/koh-libong
 };
 
 /** Tags by place id, and what is wrong with the list, if anything. */

@@ -82,6 +82,7 @@ export const areasSchema = z.array(
     lng,
     hotelCount: positiveInt,
     spreadKm: z.number().nonnegative(),
+    hotelRadiusKm: z.number().positive().optional(),
     provenance: provenanceSchema,
   }),
 ) satisfies z.ZodType<AreaRecord[]>;

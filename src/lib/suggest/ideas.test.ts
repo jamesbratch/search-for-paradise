@@ -182,7 +182,9 @@ describe("choosing places by their tags", () => {
 
   it("near Ubud for something busy and fun: nightlife", () => {
     const some = near("area-ubud", interestsIn("Ubud, busy fun"));
-    expect(names(some).slice(0, 3).toSorted()).toEqual(["Canggu", "Kuta", "Seminyak"]);
+    // Two of south Bali's beach towns, then somewhere else.
+    expect(names(some).slice(0, 3)).toEqual(["Seminyak", "Canggu", "Gili Trawangan"].toSorted((a, b) => names(some).indexOf(a) - names(some).indexOf(b)));
+    expect(names(some)).not.toContain("Kuta");
     expect(some.every((c) => tagsOf(c.place.id).includes("nightlife"))).toBe(true);
   });
 

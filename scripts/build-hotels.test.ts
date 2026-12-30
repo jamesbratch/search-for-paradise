@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { hotelsSchema } from "../src/lib/schemas";
+import { isMisfiled } from "./agoda-csv.mjs";
 import { buildHotels } from "./build-hotels.mjs";
 
 // Made-up hotels.
@@ -10,6 +11,12 @@ const FIXTURE = fileURLToPath(
 
 describe("build-hotels", async () => {
   const { cities, summary } = await buildHotels(FIXTURE);
+
+  it("leaves out the Makassar hotels Agoda files under Cunca Wulang", () => {
+    expect(isMisfiled(737559, { lat: -4.817, lng: 119.528 })).toBe(true);
+    expect(isMisfiled(737559, { lat: -8.59, lng: 119.987 })).toBe(false);
+    expect(isMisfiled(1, { lat: -4.817, lng: 119.528 })).toBe(false);
+  });
 
   it("groups hotels by city, most reviewed first", () => {
     expect([...cities.keys()]).toEqual([500, 600]);

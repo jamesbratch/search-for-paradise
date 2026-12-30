@@ -44,6 +44,16 @@ describe("trip ideas", () => {
     expect(list(null)).toContain("160 km from Siargao Island · Usually ferry, boat, bus or van");
   });
 
+  it("says what Panglao is the base for, beside its tags or the AI's words, and nothing for others", () => {
+    const list = (id: string, reason: string | null) =>
+      renderToStaticMarkup(<IdeaList ideas={[{ place: getPlace(id)!, reason, from: null, matches: ["nature-waterfalls"] }]} generatedBy={null} chosenIds={[]} onAdd={() => {}} />);
+    const trips = "Day trips to the Chocolate Hills, the Loboc river and the tarsiers";
+    expect(list("area-panglao", null)).toContain("Known for: Nature &amp; waterfalls");
+    expect(list("area-panglao", null)).toContain(trips);
+    expect(list("area-panglao", "Beaches and scenery")).toContain(trips);
+    expect(list("agoda-105961", null)).not.toContain("Day trips");
+  });
+
   it("names no AI when it had no part in the list", () => {
     const html = renderToStaticMarkup(<IdeaList ideas={[{ place: camiguin, reason: null, from: null, matches: ["hiking", "beaches"] }]} generatedBy={null} chosenIds={[]} onAdd={() => {}} />);
     expect(html).toContain("Known for: Hiking, Beaches");

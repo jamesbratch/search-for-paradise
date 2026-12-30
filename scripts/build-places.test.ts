@@ -73,6 +73,12 @@ describe("build-places", async () => {
     expect(pinOf(716194, elsewhere)).toEqual({ lat: -7.9, lng: 113.05 });
   });
 
+  it("takes every hotel on a small island, whatever its address says", () => {
+    const at = (lat: number, searchText: string) => ({ lat, lng: 99.2076, searchText, city: "Krabi" });
+    const ngai = AREAS.find((a) => a.name === "Koh Ngai");
+    expect(assignHotels([at(7.42, "140/2 Rongrien Road"), at(7.6, "Lanta")], [ngai]).assigned.get("Koh Ngai")).toHaveLength(1);
+  });
+
   it("matches area terms as whole words only", () => {
     // Three hotels in Coron, and three at Corong Corong beach, 110 km away.
     expect(result.areas.find((a) => a.name === "Coron")).toMatchObject({

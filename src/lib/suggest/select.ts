@@ -5,11 +5,14 @@ import type { PlaceTransport } from "../legs";
 import type { SearchEntry } from "../place-search";
 import type { Place } from "../types";
 import { type IdeasRequest, MAX_IDEAS, MIN_IDEAS } from "./describe";
+import { NEAR_KM } from "./near-stops";
 import { tagsOf } from "./place-tags";
 import { RELATED, type Tag, tagsAmong } from "./tags";
 
 /** Places further than this from every starting point only make up the numbers. */
 export const REACH_KM = 1000;
+/** So that a start in Phuket isn't answered with six of its beaches: no more than this many ideas so close together. */
+export const MAX_CLOSE_TOGETHER = 2;
 /** In landmasses.json: too big for "the same piece of land" to mean much. */
 const MAINLAND = "mainland";
 
@@ -28,7 +31,8 @@ export type Selected = {
 /**
  * Up to 6 tagged places with any of the interests, best first: those on the same island,
  * then those that meet the most interests, then the nearest. They are in the starting points' own countries, or in
- * the one asked for. Fewer than 3 are made up to 3 with, in turn: the nearest close
+ * the one asked for. At most 2 are within 20 km of each other. Fewer than 3 are made up to 3 with, in turn: those
+ * left out for being close together; the nearest close
  * matches; matches in the same countries, further away; then matches across a border.
  */
 export function selectPlaces(
@@ -66,11 +70,15 @@ export function selectPlaces(
   const byIsland = (a: Found, b: Found) => Number(b.sameIsland) - Number(a.sameIsland);
   const suits = (c: Found) => c.matches.length > 0;
 
-  const picked: (Found & { close?: true })[] = all
-    .filter((c) => c.home && c.near && suits(c))
-    .sort((a, b) => byIsland(a, b) || b.met - a.met || byDistance(a, b))
-    .slice(0, MAX_IDEAS);
+  const picked: (Found & { close?: true })[] = [];
+  const crowded: Found[] = [];
+  for (const c of all.filter((c) => c.home && c.near && suits(c)).sort((a, b) => byIsland(a, b) || b.met - a.met || byDistance(a, b))) {
+    if (picked.length === MAX_IDEAS) break;
+    const beside = picked.filter((p) => distanceKm(p.place, c.place) < NEAR_KM).length;
+    (beside < MAX_CLOSE_TOGETHER ? picked : crowded).push(c);
+  }
   const makeUp = (list: (Found & { close?: true })[]) => picked.push(...list.sort(byDistance).slice(0, Math.max(0, MIN_IDEAS - picked.length)));
+  picked.push(...crowded.slice(0, Math.max(0, MIN_IDEAS - picked.length)));
   makeUp(all.filter((c) => c.home && c.near && !suits(c) && c.similar.length > 0).map((c) => ({ ...c, matches: c.similar, close: true })));
   makeUp(all.filter((c) => c.home && !c.near && suits(c)));
   if (!countryCode) makeUp(all.filter((c) => !c.home && suits(c)));
