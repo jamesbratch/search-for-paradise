@@ -214,17 +214,43 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         await page.run(`(async () => { for (const stop of document.querySelectorAll("[data-stop]")) { stop.scrollIntoView(); await new Promise((r) => setTimeout(r, 150)); } })()`);
         await page.until(`${shown}.some((e) => /on 12Go/.test(e.textContent))`);
         assert.deepEqual(await page.run(covered), [], `${height} px high`);
-        // Only links lead to 12Go and nothing frames it.
-        assert.ok(await page.run(`document.querySelector("iframe") === null && ![...document.querySelectorAll("button")].some((b) => b.textContent.includes("on 12Go"))`));
-        assert.ok(await page.run(`[...document.querySelectorAll('a[data-link-source="12go"]')].every((a) => a.target === "_blank" && /^https:\\/\\/12go\\.asia\\/\\?z=17995494&sub_id=sfp-deeplink&date=\\d{4}-\\d\\d-\\d\\d$/.test(a.href))`));
-        // One per leg, each with its own day.
-        assert.equal(await page.run(`new Set([...document.querySelectorAll('a[data-link-source="12go"]')].map((a) => a.href)).size`), stops.length - 1);
+        // Nothing of 12Go's before a tap.
+        assert.ok(await page.run(`document.querySelector("iframe, script[data-one2go], a[href*='12go']") === null`));
+        assert.deepEqual(page.formRequests, []);
         await page.shot(`trip-bottom-bar-${height}`);
         // The very end of the list clears the bar too.
         const end = await page.run(`(() => { const list = document.querySelector('[aria-label="Itinerary"] > div'); list.scrollTop = list.scrollHeight; return [list.lastElementChild.getBoundingClientRect().bottom, list.parentElement.querySelector(":scope > footer").getBoundingClientRect().top]; })()`);
         assert.ok(end[0] <= end[1], `${height} px high: the end of the list is under the bar`);
       }
       assert.deepEqual(page.errors, []);
+    }],
+    ["trip panel: 12Go's form opens on its leg at a tap, one at a time, and a plain link stands in when it can't load", async () => {
+      const buttons = `[...document.querySelectorAll('button')].filter((b) => /on 12Go/.test(b.textContent))`;
+      const press = async (page, n) => {
+        await page.run(`${buttons}[${n}].scrollIntoView({ block: "center" })`);
+        await wait(300);
+        await page.tapOn(await page.run(`${buttons}[${n}].getBoundingClientRect().toJSON()`));
+      };
+      const page = await open();
+      await page.goto(TRIP);
+      await page.until(`${buttons}.length === ${CLOSE.length - 1}`);
+      await press(page, 0);
+      await page.until(`document.querySelectorAll(".one2go").length === 1`);
+      assert.match(await page.run(`document.querySelector("[data-uncounted]").parentElement.previousElementSibling.textContent`), /^Your travel day for this leg: \w{3} \d+ \w{3} \d{4}$/);
+      assert.equal(await page.run(`document.querySelector("#powered a").getAttribute("href")`), "https://12go.asia/?z=17995494&sub_id=sfp-form");
+      assert.ok(await page.run(`document.documentElement.scrollWidth <= innerWidth && document.querySelector(".one2go").getBoundingClientRect().right <= innerWidth`));
+      await page.shot("trip-12go-form");
+      await press(page, 0); // the second leg's, now the first button
+      await page.until(`document.querySelectorAll(".one2go").length === 1 && ${buttons}.length === ${CLOSE.length - 2}`);
+      assert.equal(page.formRequests.length >= 1, true);
+      assert.deepEqual(page.errors, []);
+
+      const blocked = await open({ twelveGo: "fail" });
+      await blocked.goto(TRIP);
+      await blocked.until(`${buttons}.length > 0`);
+      await press(blocked, 0);
+      await blocked.until(`document.querySelector('a[data-link-source="12go"]')?.href === "https://12go.asia/?z=17995494&sub_id=sfp-deeplink"`);
+      assert.equal(await blocked.run(`document.querySelector("[data-uncounted]")`), null);
     }],
     ["hotels: totals, sorting and nothing cut off; a click to Agoda is counted and its link unchanged", async () => {
       const page = await open();

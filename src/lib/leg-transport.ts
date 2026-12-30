@@ -1,10 +1,11 @@
 import { FLIGHT_BUTTON } from "./flights/preview";
 import { needsRoadToHarbour } from "./harbours";
 import { klookSearchUrl } from "./klook";
-import { isFlightLeg, type Leg, twelveGoLink } from "./legs";
+import { legLink } from "./leg-links";
+import { isFlightLeg, type Leg } from "./legs";
 
 // What one leg's card shows, as one object. Nothing here is estimated: road distances are
-// only ever a routing provider's, and nothing comes from 12Go, which is only linked to.
+// only ever a routing provider's, and nothing comes from 12Go, whose own form or link is all it gets.
 
 /**
  * In order: "flight" (usually flown: Aviasales leads), "road" (a road goes all the way)
@@ -12,8 +13,8 @@ import { isFlightLeg, type Leg, twelveGoLink } from "./legs";
  */
 export type LegTier = "flight" | "road" | "boat";
 
-/** The card's one 12Go link. */
-export type TwelveGoCta = { provider: "12go"; href: string };
+/** The card's one way to 12Go: a hand-made link for the leg (leg-links.ts), else (null) their search form. */
+export type TwelveGoCta = { provider: "12go"; href: string | null };
 
 export type PartnerCta = { provider: "klook" | "aviasales"; href: string; label: string };
 
@@ -28,7 +29,7 @@ export type LegTransport = {
   /** "road" only, from a routing provider: never estimated from the straight line. */
   roadDistanceKm?: number;
   driveTimeMin?: number;
-  /** By road and under BUS_ROAD_KM: few book ahead, so the 12Go link is a quiet one. */
+  /** By road and under BUS_ROAD_KM: few book ahead, so the way to 12Go is a quiet one. */
   local: boolean;
   primaryCta: TwelveGoCta;
   secondaryCta?: PartnerCta;
@@ -99,7 +100,7 @@ export function legTransport({
     modes: modesOf[tier](),
     ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, ...(road.driveTimeMin && { driveTimeMin: road.driveTimeMin }) }),
     local,
-    primaryCta: { provider: "12go", href: twelveGoLink(leg.date) },
+    primaryCta: { provider: "12go", href: legLink(from.id, to.id, leg.date) },
     ...(secondaryCta && { secondaryCta }),
   };
 }

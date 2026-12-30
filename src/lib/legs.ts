@@ -3,7 +3,7 @@ import { crossesWater, needsBoat } from "./islands";
 import type { Place } from "./types";
 
 // Transport between stops. Nothing here states times, prices or schedules: the leg
-// card gives a rough guide from distance and airports, and links to 12Go for the rest.
+// card gives a rough guide from distance and airports, and opens 12Go's own search for the rest.
 
 export const TWELVE_GO_AFFILIATE_ID = "17995494";
 
@@ -97,8 +97,8 @@ export function legHint(leg: Leg): string {
   return leg.guide === "flight" ? LEG_GUIDE_TEXT.long : LEG_GUIDE_TEXT[leg.guide];
 }
 
-/** 12Go, as our affiliate link, for a day of travel (YYYY-MM-DD). No place names in it: we keep none of 12Go's. */
-export const twelveGoLink = (date: string) => `https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}&date=${date}`;
+/** 12Go's front page, as our affiliate link: only for when their search form can't load. */
+export const TWELVE_GO_HOME = `https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}`;
 
 export type Leg = {
   from: Place;

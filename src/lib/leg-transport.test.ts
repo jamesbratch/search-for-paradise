@@ -21,12 +21,12 @@ const [KOH_RONG, KEP] = ["agoda-711920", "agoda-18910"];
 const [CEBU, SIARGAO] = ["agoda-4001", "agoda-18041"];
 const [SIDEMEN, LOVINA] = ["area-sidemen", "area-lovina"];
 
-const TWELVE_GO = { provider: "12go", href: "https://12go.asia/?z=17995494&sub_id=sfp-deeplink&date=2027-02-06" };
+const TWELVE_GO = { provider: "12go", href: null };
 
 describe("flight legs", () => {
   const aviasales = { provider: "aviasales", href: LIVE, label: "See live flights" };
 
-  it("keep Aviasales beside the one 12Go link", () => {
+  it("keep Aviasales beside the one way to 12Go", () => {
     expect(legTransport({ leg: leg(CEBU, SIARGAO), liveFlightsUrl: LIVE })).toMatchObject({ tier: "flight", primaryCta: TWELVE_GO, secondaryCta: aviasales });
   });
 
@@ -41,7 +41,7 @@ describe("flight legs", () => {
 });
 
 describe("a road goes all the way", () => {
-  it("is a local trip with a link to 12Go", () => {
+  it("is a local trip with 12Go's form", () => {
     expect(legTransport({ leg: leg(LOBOC, PANGLAO) })).toMatchObject({ tier: "road", local: true, primaryCta: TWELVE_GO });
   });
 
@@ -77,7 +77,7 @@ describe("a road goes all the way", () => {
 });
 
 describe("no road goes there", () => {
-  it("is a boat trip with a link to 12Go, never with a drive time", () => {
+  it("is a boat trip with 12Go's form, never with a drive time", () => {
     for (const [from, to, label] of [[GILI_T, GILI_AIR, "Boat"], [KOH_RONG, KEP, "Boat + van"]]) {
       const transport: LegTransport = legTransport({ leg: leg(from, to), road: { distanceKm: 5, driveTimeMin: 10 } });
       expect(transport).toMatchObject({ tier: "boat", modes: [{ label }], primaryCta: TWELVE_GO });

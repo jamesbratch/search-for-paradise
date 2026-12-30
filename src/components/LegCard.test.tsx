@@ -36,21 +36,27 @@ const Card = (props: CardProps) => (
 const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<Card leg={leg(...args)} />);
 
 describe("LegCardView", () => {
-  it("has one way to 12Go: our affiliate link, in a new tab, with nothing of 12Go's on the card", () => {
+  it("has one way to 12Go: a button for their search form, just under the leg's day, with nothing of 12Go's on the card yet", () => {
     for (const [from, to, words] of [
       ["phuket", "koh-phi-phi", "Search this leg on 12Go"],
       ["area-loboc", "area-panglao", "Search this leg on 12Go"],
       ["agoda-1622", "area-el-nido", "Search on 12Go"],
     ]) {
       const html = render(from, to);
-      expect(html.match(/<a [^>]*12go\.asia[^>]*>/g)).toEqual([
-        expect.stringContaining('href="https://12go.asia/?z=17995494&amp;sub_id=sfp-deeplink&amp;date=2027-01-05" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"'),
-      ]);
+      expect(html).toContain('<p class="mt-1">Your travel day for this leg: Tue 5 Jan 2027</p><button type="button"');
+      expect(html.match(/<button/g)).toHaveLength(1);
       expect(html).toContain(words);
-      // Our own words, just before the link.
-      expect(html).toContain('<p class="mt-1">Your travel day for this leg: Tue 5 Jan 2027</p><a ');
-      expect(html).not.toMatch(/typical|timetable|checking 12Go|unavailable|<button|<iframe/i);
+      expect(html).not.toMatch(/12go\.asia|trainbusferry|<script|<iframe|typical|timetable/i);
     }
+  });
+
+  it("has the leg's hand-made link instead, where there is one", () => {
+    const boat = leg("phuket", "koh-phi-phi");
+    const transport = { ...legTransport({ leg: boat }), primaryCta: { provider: "12go" as const, href: "https://12go.asia/en/travel/a/b?z=17995494&date=2027-01-05" } };
+    const html = renderToStaticMarkup(<LegCardView leg={boat} transport={transport} />);
+    expect(html).toContain('href="https://12go.asia/en/travel/a/b?z=17995494&amp;date=2027-01-05" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"');
+    expect(html).toContain("Search this leg on 12Go");
+    expect(html).not.toContain("<button");
   });
 
   it("shows a road leg as a local trip, with no distance or time", () => {
@@ -90,7 +96,7 @@ describe("LegCardView", () => {
     ];
     for (const [html, links] of cards) {
       expect(html.split(">Affiliate</span>")).toHaveLength(links + 1);
-      expect((html.match(/<a /g) ?? [])).toHaveLength(links);
+      expect((html.match(/<(a|button) /g) ?? [])).toHaveLength(links);
       expect(html).not.toContain("commission");
     }
   });
@@ -160,7 +166,7 @@ describe("LegCardView", () => {
     // Nothing about whether flights exist until recent prices are in.
     expect(html).not.toContain("Direct flights");
     expect(html).not.toContain("See live flights");
-    expect(html).toMatch(/<a [^>]*><span class="text-slate-600">Ferry or bus instead\?<\/span>/);
+    expect(html).toMatch(/<button [^>]*><span class="text-slate-600">Ferry or bus instead\?<\/span>/);
     expect(html).toContain("Search on 12Go");
   });
 

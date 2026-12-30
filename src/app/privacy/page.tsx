@@ -138,6 +138,7 @@ export default function PrivacyPage() {
             ["Google", "if you choose “Continue with Google”. It then knows you use this site."],
             ["OpenFreeMap", "when you see a map, it sends the map pictures."],
             ["Agoda", "when you see hotels, it sends their photos."],
+            ["12Go", "when you open its search form on a route, which loads from 12Go in your browser."],
             ["Agoda, 12Go, Aviasales (through Travelpayouts) and Klook", "when you follow a link to them. The link can hold your dates, places and number of travellers, and a code that says you came from us, so we may earn a commission. It never holds your email address."],
           ]}
         />

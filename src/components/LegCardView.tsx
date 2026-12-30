@@ -18,6 +18,7 @@ import { boatTierText, type LegTransport, type PartnerCta, roadTierText } from "
 import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
 import { legPierNote } from "@/lib/piers";
 import { PierNote } from "./PierNote";
+import { TwelveGoSearch } from "./TwelveGoSearch";
 
 const kmFormat = new Intl.NumberFormat("en-GB");
 
@@ -37,7 +38,7 @@ const ROUGH_GUIDE = <span className="text-slate-600"> (rough guide)</span>;
 
 /**
  * A leg card's content, from its LegTransport (leg-transport.ts). It sits under the
- * previous stop. One 12Go link, and at most one of Aviasales' or Klook's.
+ * previous stop. One way to 12Go, and at most one of Aviasales' or Klook's.
  */
 export function LegCardView({
   leg,
@@ -73,15 +74,31 @@ export function LegCardView({
       )}
       <PierNote note={legPierNote(from, to)} className="my-1.5" />
       <p className="mt-1">Your travel day for this leg: {formatTravelDayWithYear(leg.date)}</p>
-      <PartnerLink
-        cta={{ ...primaryCta, label: isFlight ? QUIET_SEARCH_ACTION : SEARCH_LABEL }}
-        leg={leg}
-        lead={isFlight ? QUIET_SEARCH_PROMPT : undefined}
-        quiet={transport.local}
-        className="-mx-3 px-3"
-      />
+      <TwelveGoAction href={primaryCta.href} leg={leg} isFlight={isFlight} quiet={transport.local} />
       {secondaryCta?.provider === "klook" && <PartnerLink cta={secondaryCta} leg={leg} className="-mx-3 px-3" />}
     </>
+  );
+}
+
+/** The leg's hand-made 12Go link if it has one, else a button that opens their search form here. */
+function TwelveGoAction({ href, leg, isFlight, quiet }: { href: string | null; leg: Leg; isFlight: boolean; quiet: boolean }) {
+  const label = isFlight ? QUIET_SEARCH_ACTION : SEARCH_LABEL;
+  const lead = isFlight ? QUIET_SEARCH_PROMPT : undefined;
+  if (href) return <PartnerLink cta={{ provider: "12go", href, label }} leg={leg} lead={lead} quiet={quiet} className="-mx-3 px-3" />;
+  const places = `${leg.from.name} to ${leg.to.name}`;
+  return (
+    <TwelveGoSearch
+      legKey={`${leg.from.id}>${leg.to.id}`}
+      label={`Search ${places} on 12Go`}
+      className="group -mx-3 flex h-11 w-[calc(100%+1.5rem)] cursor-pointer items-center gap-1.5 px-3 text-left"
+    >
+      {lead && <span className="text-slate-600">{lead}</span>}
+      <span className={lead ? FLIGHT_LINK : quiet ? QUIET_LINK : MAIN_LINK}>
+        {label}
+        <span className="sr-only">: {places} (opens a search form here)</span>
+      </span>
+      <AffiliateTag />
+    </TwelveGoSearch>
   );
 }
 

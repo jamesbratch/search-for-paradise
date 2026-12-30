@@ -10,7 +10,7 @@ import {
   NO_TRANSPORT,
   type PlaceTransport,
   shortAirportName,
-  twelveGoLink,
+  TWELVE_GO_HOME,
 } from "./legs";
 import { transportFor, transportForPlaces } from "./transport";
 import type { Place } from "./types";
@@ -33,8 +33,8 @@ describe("legGuide", () => {
   });
 });
 
-it("links to 12Go with our affiliate id, sub_id and the day, and no place names", () => {
-  expect(twelveGoLink("2027-02-14")).toBe("https://12go.asia/?z=17995494&sub_id=sfp-deeplink&date=2027-02-14");
+it("links to 12Go with our affiliate id and sub_id, and no place names", () => {
+  expect(TWELVE_GO_HOME).toBe("https://12go.asia/?z=17995494&sub_id=sfp-deeplink");
 });
 
 describe("transportFor", () => {

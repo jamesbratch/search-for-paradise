@@ -139,7 +139,7 @@ Before going live:
 
 Each pair of stops on `/trip` gets a leg card on the travel day. What it shows is one
 object, `LegTransport` (`src/lib/leg-transport.ts`: tier, modes, road distance, drive time,
-one 12Go link, and at most one of Aviasales' or Klook's), made from the facts in
+one 12Go search, and at most one of Aviasales' or Klook's), made from the facts in
 `src/lib/legs.ts`. The first tier that fits:
 
 - **flight**: usually flown (250 km or more with an airport at both ends, or a far airport,
@@ -152,7 +152,7 @@ one 12Go link, and at most one of Aviasales' or Klook's), made from the facts in
 - **boat**: no road goes all the way. "Usually by boat · check locally or search 12Go", never a
   drive time.
 
-Road and boat legs have "Search this leg on 12Go". Road legs also get one Klook link, a search
+Road and boat legs have "Search this leg on 12Go", which opens 12Go's form on the card. Road legs also get one Klook link, a search
 for private transfers, when an end is an airport town (its airport within 15 km) or one of
 `MAJOR_HUBS` (`src/lib/traveller-places.ts`).
 
@@ -189,11 +189,19 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
 - **12Go** (their answer of 30 December 2026): only the tools of their affiliate dashboard, as
   provided: the Timetable widget, the search form and deep links. **No automated or background
   request to 12Go from our server or scripts, and none of their data stored**: no timetables,
-  prices, times or place names (`src/lib/twelve-go.test.ts` checks). Until the dashboard's own
-  link format and widgets are added (`docs/12go-official-widgets.md`), every 12Go link is
-  `https://12go.asia/?z=17995494&sub_id=sfp-deeplink&date=YYYY-MM-DD` with the leg's day, without
-  places: we never guess 12Go's name for one. The card says that day in our own words beside it
-  ("Your travel day for this leg: Tue 5 Jan 2027"); the date is never passed into 12Go's form code.
+  prices, times or place names (`src/lib/twelve-go.test.ts` checks).
+  - "Search this leg on 12Go" (on flight legs "Ferry or bus instead? Search on 12Go") is a button that
+    opens 12Go's search form on the card (`src/components/TwelveGoSearch.tsx`). Its code is section 2 of
+    `docs/12go-official-widgets.md` to the letter (`src/lib/twelve-go-form.ts`; a test compares them),
+    and nothing of 12Go's loads before the tap. One form is open at a time: 12Go's script reads the date
+    from the first form on the page.
+  - The form starts with 12Go's own example places and date. We never pass it ours: the card says the
+    day in our own words above it ("Your travel day for this leg: Tue 5 Jan 2027").
+  - If the form doesn't load, the card links to `https://12go.asia/?z=17995494&sub_id=sfp-deeplink`. We
+    never build a route's address or guess 12Go's name for a place.
+  - `src/data/leg-links.json` holds route links made by hand in 12Go's dashboard, as
+    `{ "from": "<place id>", "to": "<place id>", "url": "https://12go.asia/…" }`, one direction each and
+    without a date. A leg with one shows that link, with `&date=YYYY-MM-DD` for its day, instead of the form.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and have the "Affiliate" tag, as Aviasales' and
   Klook's do; the route list ends with one sentence saying what it means

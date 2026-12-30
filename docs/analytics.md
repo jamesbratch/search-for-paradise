@@ -23,9 +23,9 @@ as hello@searchforparadise.com; everyone else gets a 404 (`src/lib/accounts/owne
 
 - The browser sends an event's name to `POST /api/count` with `navigator.sendBeacon` (`src/lib/counts/`);
   a visitor can send 60 a minute. Saving and sharing are counted by the server, once each has worked.
-- Partner links are only listened to (`src/components/CountClicks.tsx`), never changed. "Search this
-  leg on 12Go" is one of them.
-  Never count anything inside a widget of 12Go's.
+- Partner links are only listened to (`src/components/CountClicks.tsx`), never changed.
+- `click-12go` counts taps on the button that opens 12Go's search form, and on our links to 12Go. Nothing
+  inside 12Go's form is counted, so a search made there is not in the totals.
 - "Created" is a trip made with the form or "Use this route", not one changed with "Edit".
 - They are for trends, not accounts: a browser may drop one, and a script could send false ones.
 

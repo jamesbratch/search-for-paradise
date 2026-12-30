@@ -18,6 +18,9 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** A map with nothing on it, so that checks need no network. */
 const EMPTY_STYLE = { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#f3ead7" } }] };
 
+/** What 12Go's script leaves on the page, as far as we look at it. Checks never ask 12Go. */
+const TWELVE_GO_STAND_IN = `for (const s of document.querySelectorAll("script[data-one2go]:not(.complete)")) { s.className = "complete"; const d = document.createElement("div"); d.className = "one2go"; d.style = "width:250px;height:320px;border:1px solid #0b0"; s.after(d); }`;
+
 /** A Chrome of its own, with a fresh profile that goes with it. */
 export async function startChrome() {
   const binary = PLACES.find((p) => p && existsSync(p));
@@ -53,19 +56,30 @@ export async function startChrome() {
       socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
 
-  /** A phone-sized page. With `realMap`, the map's pictures come from OpenFreeMap. */
-  async function openPhone({ width = 390, height = 844, realMap = false, touch = true } = {}) {
+  /** A phone-sized page. With `realMap`, the map's pictures come from OpenFreeMap. `twelveGo`: "form" (a stand-in for 12Go's script), "fail" or "real". */
+  async function openPhone({ width = 390, height = 844, realMap = false, touch = true, twelveGo = "form" } = {}) {
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const call = (method, params) => send(method, params, sessionId);
     const errors = [];
     /** Requests for the map, answered here or not. */
     const mapRequests = [];
+    /** Requests for 12Go's form script. */
+    const formRequests = [];
     listeners.add(({ method, params, sessionId: from }) => {
       if (from !== sessionId) return;
       if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
       if (method !== "Fetch.requestPaused") return;
       const { requestId, request } = params;
+      if (request.url.includes("trainbusferry")) {
+        formRequests.push(request.url);
+        const reply = twelveGo === "real"
+          ? call("Fetch.continueRequest", { requestId })
+          : twelveGo === "fail"
+            ? call("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" })
+            : call("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "text/javascript" }], body: Buffer.from(TWELVE_GO_STAND_IN).toString("base64") });
+        return reply.catch(() => {});
+      }
       mapRequests.push(request.url);
       const answer = realMap
         ? call("Fetch.continueRequest", { requestId })
@@ -80,7 +94,7 @@ export async function startChrome() {
     await call("Page.enable");
     await call("Runtime.enable");
     await call("Network.enable");
-    await call("Fetch.enable", { patterns: [{ urlPattern: "https://tiles.openfreemap.org/*" }] });
+    await call("Fetch.enable", { patterns: [{ urlPattern: "https://tiles.openfreemap.org/*" }, { urlPattern: "*://cdn0.trainbusferry.com/tools/form/*" }] });
     const setSize = (w, h) => call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: touch });
     await setSize(width, height);
     await call("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: 5 });
@@ -101,7 +115,7 @@ export async function startChrome() {
     }
     const touchAt = (type, points) => call("Input.dispatchTouchEvent", { type, touchPoints: points });
     return {
-      call, run, until, errors, mapRequests, setSize,
+      call, run, until, errors, mapRequests, formRequests, setSize,
       async goto(url) {
         await call("Page.navigate", { url });
         await wait(100);
