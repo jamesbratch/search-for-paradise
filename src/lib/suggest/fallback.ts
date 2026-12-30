@@ -3,7 +3,9 @@
 import { distanceKm } from "../geo";
 import { buildLeg, legHint } from "../legs";
 import type { SearchEntry } from "../place-search";
+import { TRAVELLER_PLACE_IDS } from "../suggest-places";
 import { transportFor } from "../transport";
+import { LATEST_PLACES } from "../traveller-places";
 import { nightsBetween, splitNightsByWeight } from "../trip-logic";
 import type { CountryCode, Place } from "../types";
 import { coveredBy, HOPPING, meets, summaryOf } from "./interest-tags";
@@ -54,6 +56,24 @@ export const BEST_KNOWN: Partial<Record<CountryCode, Partial<Record<Interest, re
   VN: { culture: ["agoda-16552", "agoda-3738"] }, // Hoi An, Hue
 };
 
+/**
+ * A route of our own keeps to where travellers mostly stay: the lists we have checked routes
+ * from. Other tagged places are offered beside a trip instead, as ideas and chips, and to the AI.
+ */
+const isForRoutes = (placeId: string) =>
+  TRAVELLER_PLACE_IDS.has(placeId) || LATEST_PLACES.includes(placeId) || ALSO_FOR_ROUTES.has(placeId);
+const ALSO_FOR_ROUTES: ReadonlySet<string> = new Set([
+  "agoda-671651", // Baler
+  "agoda-688629", // Catanduanes
+  "agoda-512984", // Mentawai Island
+  "agoda-710778", // Pangkalan Bun
+  "agoda-669494", // Bitung
+  "agoda-702158", // San Jose (Mindoro)
+  "agoda-12384", // Lampang
+  "agoda-21253", // Lamphun
+  "agoda-669514", // Wiang Kaen
+]);
+
 type Candidate = {
   place: Place;
   hotelCount: number;
@@ -79,7 +99,7 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
 
   const all = entries.flatMap(({ place, hotelCount }): Candidate[] => {
     const tags = tagsOf(place.id);
-    if (place.countryCode !== request.countryCode || !tags.length || hotelCount < 1) return [];
+    if (place.countryCode !== request.countryCode || !tags.length || hotelCount < 1 || !isForRoutes(place.id)) return [];
     return [{
       place,
       hotelCount,

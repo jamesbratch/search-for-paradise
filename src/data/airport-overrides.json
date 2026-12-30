@@ -41,5 +41,126 @@
     "fallbackOnly": true,
     "reason": "San Vicente (SWL) has no flight data; Puerto Princesa is the next nearest, 87 km away",
     "checkedAt": "2026-12-26"
+  },
+  {
+    "placeId": "area-alegria",
+    "airport": "CEB",
+    "reason": "Cebu island; the nearer airports are across the water",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-badian-kawasan",
+    "airport": "CEB",
+    "reason": "Cebu island; the nearer airports are across the water",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-badian-island",
+    "airport": "CEB",
+    "reason": "Cebu island; the nearer airports are across the water",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-boljoon-dalaguete",
+    "airport": "CEB",
+    "reason": "Cebu island; the nearer airports are across the water",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-kaliurang",
+    "airport": "YIA",
+    "reason": "Yogyakarta's flights use the newer airport; Adisutjipto (JOG) has almost none",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-prambanan",
+    "airport": "YIA",
+    "reason": "Yogyakarta's flights use the newer airport; Adisutjipto (JOG) has almost none",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-parangtritis-gunungkidul-coast",
+    "airport": "YIA",
+    "reason": "Yogyakarta's flights use the newer airport; Adisutjipto (JOG) has almost none",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-limasawa-island",
+    "airport": "TAC",
+    "reason": "Leyte; the nearest, Surigao (SUG), is in the part of Mindanao held back for travel advice",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-panaon-island",
+    "airport": "TAC",
+    "reason": "Leyte; the nearest, Surigao (SUG), is in the part of Mindanao held back for travel advice",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-cuatro-islas",
+    "airport": "TAC",
+    "reason": "Leyte; Cebu is across the Camotes Sea",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-digyo-island",
+    "airport": "TAC",
+    "reason": "Leyte; Cebu is across the Camotes Sea",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-mauban",
+    "airport": "MNL",
+    "reason": "The nearest, Balesin (BSI), is a private resort's",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-polillo-island",
+    "airport": "MNL",
+    "reason": "The nearest, Balesin (BSI), is a private resort's",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-jomalig-island",
+    "airport": "MNL",
+    "reason": "The nearest, Balesin (BSI), is a private resort's",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-borawan-island",
+    "airport": "MNL",
+    "reason": "The nearest, Balesin (BSI), is a private resort's",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-pagbilao-grande",
+    "airport": "MNL",
+    "reason": "The nearest, Balesin (BSI), is a private resort's",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-khanom",
+    "airport": "NST",
+    "reason": "On the mainland; Samui (USM) is across the water",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-lanta-old-town-south",
+    "airport": "KBV",
+    "reason": "The same as for the rest of Koh Lanta",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "area-cagnipa-island",
+    "airport": "PPS",
+    "fallbackOnly": true,
+    "reason": "San Vicente (SWL) has no flight data; Puerto Princesa is the next nearest",
+    "checkedAt": "2026-12-30"
+  },
+  {
+    "placeId": "agoda-702265",
+    "airport": "TAC",
+    "reason": "Padre Burgos, on Leyte; the nearest, Surigao (SUG), is in the part of Mindanao held back for travel advice",
+    "checkedAt": "2026-12-30"
   }
 ]

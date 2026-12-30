@@ -4,7 +4,11 @@ import { distanceKm } from "../geo";
 import { isHeldBack } from "../held-back";
 import type { SearchEntry } from "../place-search";
 import { isPickerOnly } from "../regions";
+import { TRAVELLER_PLACE_IDS } from "../suggest-places";
+import { isHiddenTown } from "../hidden-towns";
+import { LATEST_PLACES } from "../traveller-places";
 import type { CountryCode, Place } from "../types";
+import { tagsOf } from "./place-tags";
 
 export const MAX_CANDIDATES = 80;
 export const MIN_CANDIDATE_HOTELS = 50;
@@ -24,21 +28,25 @@ const cityIdOf = (place: Place) =>
   place.kind === "area" ? place.parentAgodaCityId : place.agodaCityId;
 
 /**
- * The places in a country that the AI may suggest: every full guide and area, then
- * Agoda places with at least 50 hotels, most hotels first, at most 80. Regions that
- * are never a stop (Palawan, Cebu…) are left out: their towns are candidates instead.
- * So is every place held back for travel advice (held-back.ts).
+ * The places in a country that the AI may suggest, at most 80: every full guide, where
+ * travellers mostly stay, other places with tags, then any with at least 50 hotels; within
+ * each, most hotels first. Regions that are never a stop (Palawan, Cebu…) are left out:
+ * their towns are candidates instead. So is every place held back for travel advice
+ * (held-back.ts), hidden (hidden-towns.ts) or without hotels.
  */
 export function buildCandidates(
   countryCode: CountryCode,
   entries: SearchEntry[],
 ): Candidate[] {
   const inCountry = entries.filter((e) => e.place.countryCode === countryCode && !isHeldBack(e.place.id));
-  const rank = (e: SearchEntry) =>
-    e.place.kind === "curated" ? 0 : e.place.kind === "area" ? 1 : 2;
+  const rank = ({ place }: SearchEntry) => {
+    if (place.kind === "curated") return 0;
+    if (TRAVELLER_PLACE_IDS.has(place.id) || LATEST_PLACES.includes(place.id)) return 1;
+    return tagsOf(place.id).length ? 2 : 3;
+  };
   const chosen = inCountry
-    .filter((e) => !isPickerOnly(e.place.id))
-    .filter((e) => e.place.kind !== "agoda" || e.hotelCount >= MIN_CANDIDATE_HOTELS)
+    .filter((e) => !isPickerOnly(e.place.id) && !isHiddenTown(e.place.id) && e.hotelCount > 0)
+    .filter((e) => rank(e) < 3 || e.hotelCount >= MIN_CANDIDATE_HOTELS)
     .sort((a, b) => rank(a) - rank(b) || b.hotelCount - a.hotelCount)
     .slice(0, MAX_CANDIDATES);
 

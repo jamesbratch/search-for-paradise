@@ -30,7 +30,7 @@ export function normalizeWords(text: string): string[] {
 }
 
 /** 0 = name prefix, 1 = word prefix, 2 = contains, null = no match. */
-function matchQuality(name: string, query: string): 0 | 1 | 2 | null {
+export function matchQuality(name: string, query: string): 0 | 1 | 2 | null {
   // Compared without spaces, so "danang" finds "Da Nang" and "pha ngan" "Pha-ngan".
   const words = normalizeWords(name);
   const index = words.findIndex((_, i) =>

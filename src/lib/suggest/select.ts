@@ -3,6 +3,7 @@
 import { distanceKm } from "../geo";
 import type { PlaceTransport } from "../legs";
 import type { SearchEntry } from "../place-search";
+import { TRAVELLER_PLACE_IDS } from "../suggest-places";
 import type { Place } from "../types";
 import { type IdeasRequest, MAX_IDEAS, MIN_IDEAS } from "./describe";
 import { NEAR_KM } from "./near-stops";
@@ -30,7 +31,8 @@ export type Selected = {
 
 /**
  * Up to 6 tagged places with any of the interests, best first: those on the same island,
- * then those that meet the most interests, then the nearest. They are in the starting points' own countries, or in
+ * then those that meet the most interests (or, with none given, where travellers mostly stay),
+ * then the nearest. They are in the starting points' own countries, or in
  * the one asked for. At most 2 are within 20 km of each other. Fewer than 3 are made up to 3 with, in turn: those
  * left out for being close together; the nearest close
  * matches; matches in the same countries, further away; then matches across a border.
@@ -59,6 +61,8 @@ export function selectPlaces(
       matches: interests.length ? tags.filter((t) => wanted.has(t)) : [...tags],
       // Each interest once, however many of its tags the place has. Without any, all count the same.
       met: interests.filter((i) => i.some((t) => tags.includes(t))).length,
+      // With nothing asked for, somewhere travellers mostly stay goes before a small place nearer by.
+      wellKnown: interests.length > 0 || TRAVELLER_PLACE_IDS.has(place.id),
       similar: tags.filter((t) => related.has(t)),
       home: countries.has(place.countryCode),
       // A country asked for by name is wanted however far it is.
@@ -72,7 +76,7 @@ export function selectPlaces(
 
   const picked: (Found & { close?: true })[] = [];
   const crowded: Found[] = [];
-  for (const c of all.filter((c) => c.home && c.near && suits(c)).sort((a, b) => byIsland(a, b) || b.met - a.met || byDistance(a, b))) {
+  for (const c of all.filter((c) => c.home && c.near && suits(c)).sort((a, b) => byIsland(a, b) || b.met - a.met || Number(b.wellKnown) - Number(a.wellKnown) || byDistance(a, b))) {
     if (picked.length === MAX_IDEAS) break;
     const beside = picked.filter((p) => distanceKm(p.place, c.place) < NEAR_KM).length;
     (beside < MAX_CLOSE_TOGETHER ? picked : crowded).push(c);

@@ -23,7 +23,7 @@ import {
   sortNote,
 } from "@/lib/hotel-sort";
 import { stopDates } from "@/lib/trip-logic";
-import { hotelsPath, serializeTrip } from "@/lib/trip-url";
+import { baseHotelsPath, hotelsPath, serializeTrip } from "@/lib/trip-url";
 import type { Hotel, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { AdviceWarning } from "./AdviceWarning";
@@ -44,11 +44,15 @@ const NO_PRICES = new Map();
 
 type HotelList = { status: "loading" | "failed" | "ready"; hotels: Hotel[] };
 
-function useHotels(placeId: string): HotelList & { retry: () => void } {
-  const [list, setList] = useState<HotelList>({ status: "loading", hotels: [] });
+const NO_HOTELS: HotelList = { status: "ready", hotels: [] };
+
+/** `none`: we know there are none, so nothing is asked for. */
+function useHotels(placeId: string, none: boolean): HotelList & { retry: () => void } {
+  const [list, setList] = useState<HotelList>(none ? NO_HOTELS : { status: "loading", hotels: [] });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (none) return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -66,7 +70,7 @@ function useHotels(placeId: string): HotelList & { retry: () => void } {
     }
     load();
     return () => controller.abort();
-  }, [placeId, attempt]);
+  }, [placeId, none, attempt]);
 
   return {
     ...list,
@@ -82,6 +86,7 @@ export function HotelsScreen({
   stopNumber,
   kept = "",
   place,
+  baseFor,
   cid,
 }: {
   trip: PlannedTrip;
@@ -89,10 +94,14 @@ export function HotelsScreen({
   stopNumber: number;
   /** keptParams' text, for the links back to the trip. */
   kept?: string;
+  /** Whose hotels: the stop, or the nearest base when the stop has none. */
   place: Place;
+  /** The stop's name, when `place` is its base. */
+  baseFor?: string;
   cid: string;
 }) {
-  const { status, hotels, retry: retryHotels } = useHotels(place.id);
+  const base = place.kind === "area" ? place.noHotels : undefined;
+  const { status, hotels, retry: retryHotels } = useHotels(place.id, base !== undefined);
   const [filters, setFilters] = useState<HotelFilters>(NO_FILTERS);
   const [sort, setSort] = useState<HotelSort>("reviewed");
   const [shownCount, setShownCount] = useState(PAGE_SIZE);
@@ -194,6 +203,7 @@ export function HotelsScreen({
             : `Prices for ${formatOccupancy(adults)}`}
           {place.kind === "area" && " · approximate area"}
         </p>
+        {baseFor && <p className="text-sm text-slate-600">The nearest base for {baseFor}</p>}
         <AdviceWarning place={place} className="mt-1" />
         {today !== null && !bookable && (
           <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
@@ -246,7 +256,23 @@ export function HotelsScreen({
       {/* As tall as a row of cards from the start, so that the map does not shrink
           after it has been fitted to the hotels. */}
       <div className="min-h-52 border-t border-slate-200 md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
-        {noHotels || status === "failed" ? (
+        {base ? (
+          <div className="p-4">
+            <p className="font-semibold">No hotels listed here. Nearest base: {base.base.name}</p>
+            {base.camping && (
+              <p className="mt-1 text-sm text-slate-600">
+                People do stay overnight here, camping or in homestays. We don’t list those: check what’s open before you go.
+              </p>
+            )}
+            <Link
+              href={baseHotelsPath(trip, stopNumber, base.base.id, kept)}
+              prefetch={false}
+              className="mt-3 flex h-11 items-center justify-center rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white hover:bg-teal-800 md:max-w-xs"
+            >
+              See hotels in {base.base.name}
+            </Link>
+          </div>
+        ) : noHotels || status === "failed" ? (
           <div className="p-4" role={noHotels ? undefined : "alert"}>
             <p className="font-semibold">
               {noHotels
@@ -330,7 +356,7 @@ export function HotelsScreen({
       </div>
 
       <footer className="border-t border-slate-200 px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-600 md:border-r">
-        {noHotels
+        {base ? null : noHotels
           ? "Affiliate link: we may earn a commission at no extra cost to you."
           : "Prices from Agoda for your dates. Affiliate links: we may earn a commission at no extra cost to you."}{" "}
         <PrivacyLink />

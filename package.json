@@ -21,6 +21,7 @@
     "check:mobile": "node scripts/check-cloudflare.mjs --mobile",
     "build:brand": "node scripts/build-brand.mjs",
     "build:places": "node scripts/build-places.mjs",
+    "build:picked-areas": "node scripts/build-picked-areas.mjs",
     "build:place-tags": "node scripts/build-place-tags.mjs",
     "build:hotels": "node scripts/build-hotels.mjs",
     "build:airports": "node scripts/build-airports.mjs",

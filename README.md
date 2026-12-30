@@ -73,6 +73,17 @@ place each in the same way, with both listings' hotels; the hotel files in the R
 follow at the next `npm run cf:setup`. The Gili Islands area is retired (`src/data/retired-areas.json`)
 so older links still open.
 
+**Places picked by hand** (`scripts/picked-areas.json`, then `npm run build:picked-areas -- /path/to/agoda-hotels.csv`;
+`build:places` leaves them alone) are smaller towns, beaches and islands. Each lists exactly the
+hotels in its `hotelIds`, and no other area lists those. A stop with none (`noHotels`) says
+"No hotels listed here. Nearest base: X" and links to X's hotels; it is never suggested. Their
+approved tags are in `scripts/wave1-tags.json` (`npm run build:place-tags`). Positions given
+as `pin` are from GeoNames. **Hidden towns** (`src/lib/hidden-towns.ts`) can be found and added
+but are never suggested. **Day trips** (`src/data/day-trips.json`) have no nights: adding one adds
+its base as a stop, and it is kept in the trip's link as `days=`. One without a position isn't
+confirmed, so it is on no map. After adding places also run `build:airports`, `build:landmasses`
+and `npm run cf:setup`.
+
 **Regions** (`src/lib/regions.ts`): Bali, Badung, Lombok, Palawan, Cebu, Bohol, Ilocos
 Norte, Ilocos Sur and the Gili and Perhentian islands are too big to be one stop.
 Searching one asks "Palawan is a province: where will you stay?" and offers its towns;

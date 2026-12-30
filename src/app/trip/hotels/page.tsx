@@ -33,6 +33,9 @@ async function Hotels({ searchParams }: { searchParams: SearchParams }) {
   if (!trip) redirect(INVALID_TRIP_PATH);
 
   const stopNumber = parseStopNumber(params, trip.stops.length);
+  const stop = getPlace(trip.stops[stopNumber - 1].destinationId)!;
+  // "&base=": the hotels of the nearest base, for a stop that has none.
+  const base = stop.kind === "area" && stop.noHotels?.base.id === params.get("base") ? getPlace(stop.noHotels.base.id) : undefined;
   return (
     <HotelsScreen
       // A different stop or trip starts afresh, with its own hotels and prices.
@@ -40,7 +43,8 @@ async function Hotels({ searchParams }: { searchParams: SearchParams }) {
       trip={trip}
       kept={keptParams(params).text}
       stopNumber={stopNumber}
-      place={getPlace(trip.stops[stopNumber - 1].destinationId)!}
+      place={base ?? stop}
+      {...(base && { baseFor: stop.name })}
       // Public: it appears in every affiliate link. The API key stays on the server.
       cid={process.env.AGODA_SITE_ID ?? ""}
     />

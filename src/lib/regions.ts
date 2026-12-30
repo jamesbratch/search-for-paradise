@@ -43,6 +43,19 @@ export const REGIONS: Region[] = [
       "area-lovina",
       "area-sidemen",
       "area-munduk",
+      "area-nusa-ceningan",
+      "area-kintamani-mt-batur",
+      "area-tegallalang",
+      "area-bedugul",
+      "area-jatiluwih-penebel",
+      "area-candidasa",
+      "area-padang-bai",
+      "area-tulamben-kubu",
+      "area-pemuteran",
+      "area-keramas",
+      "area-tabanan-coast-kedungu-tanah-lot",
+      "area-balian",
+      "area-medewi",
     ],
   },
   {
@@ -66,6 +79,8 @@ export const REGIONS: Region[] = [
       "area-ekas",
       "area-sembalun",
       "area-senaru",
+      "area-tetebatu",
+      "area-sekotong-gili-gede",
     ],
   },
   {
@@ -92,6 +107,9 @@ export const REGIONS: Region[] = [
       "area-port-barton",
       "area-long-beach-san-vicente",
       "area-nacpan-beach",
+      "area-busuanga-north",
+      "area-sabang-palawan",
+      "area-taytay-palawan",
     ],
   },
   {
@@ -106,19 +124,26 @@ export const REGIONS: Region[] = [
       "area-malapascua",
       "area-bantayan-island",
       "area-camotes-islands",
+      "area-badian-kawasan",
+      "area-alegria",
+      "area-boljoon-dalaguete",
+      "area-santander",
+      "area-olango-island",
+      "area-daanbantayan-maya",
+      "area-bogo",
     ],
   },
   {
     id: "agoda-16429", // Bohol
     kind: "province",
     addable: false,
-    optionIds: ["area-panglao", "area-tagbilaran", "area-anda", "area-loboc"],
+    optionIds: ["area-panglao", "area-tagbilaran", "area-anda", "area-loboc", "area-carmen-chocolate-hills", "area-cabilao-island", "area-pamilacan-island"],
   },
   {
     id: "agoda-720988", // Ilocos Norte
     kind: "province",
     addable: false,
-    optionIds: ["area-laoag", "area-pagudpud"],
+    optionIds: ["area-laoag", "area-pagudpud", "area-paoay"],
   },
   {
     id: "agoda-390245", // Ilocos Sur
@@ -145,6 +170,8 @@ export const MERGED_NAMES: Readonly<Record<string, string>> = {
   "agoda-512930": "Pagadian",
   "agoda-212144": "Tanjong Malim",
   "agoda-710778": "Pangkalan Bun", // Agoda's "Pangkalanbuun"
+  "agoda-728042": "Pandan (Antique)", // not Pandan Island
+  "agoda-702139": "Naval (Biliran)"
 };
 
 /** The id a place has now: its own, or its replacement's. */

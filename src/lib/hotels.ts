@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { agodaCityIdOf } from "./agoda-link";
 import { distanceKm } from "./geo";
-import { areasIn, extraAgodaCityIdsOf } from "./place-index";
+import { areasIn, extraAgodaCityIdsOf, hotelIdsOf, pickedHotelIds } from "./place-index";
 import { hotelsSchema } from "./schemas";
 import type { Hotel, Place } from "./types";
 
@@ -34,10 +34,10 @@ export function selectHotels(cityHotels: Hotel[], place: Place, neighbours: Plac
           return !others.some((o) => reaches(o, h) && distanceKm(o, h) < here);
         })
       : cityHotels;
-  return nearby
-    .toSorted((a, b) => b.reviewCount - a.reviewCount)
-    .slice(0, MAX_HOTELS);
+  return mostReviewed(nearby);
 }
+
+const mostReviewed = (hotels: Hotel[]) => hotels.toSorted((a, b) => b.reviewCount - a.reviewCount).slice(0, MAX_HOTELS);
 
 async function readCityHotels(agodaCityId: number): Promise<Hotel[]> {
   const file = path.join(process.cwd(), "data", "hotels", `${agodaCityId}.json`);
@@ -57,10 +57,12 @@ export async function getHotels(place: Place): Promise<Hotel[]> {
   // town Agoda lists twice has both lists'.
   const cityIds = [agodaCityIdOf(place), ...extraAgodaCityIdsOf(place.id)];
   const cityHotels = (await Promise.all(cityIds.map(readCityHotels))).flat();
+  const ownIds = hotelIdsOf(place.id);
+  if (ownIds) return mostReviewed(cityHotels.filter((h) => ownIds.has(h.agodaHotelId)));
   // A retired area (the Gili Islands, from older links) keeps all of its hotels.
   const neighbours = place.kind === "area" ? areasIn(place.parentAgodaCityId) : [];
   return selectHotels(
-    cityHotels,
+    place.kind === "area" ? cityHotels.filter((h) => !pickedHotelIds.has(h.agodaHotelId)) : cityHotels,
     place,
     neighbours.some((n) => n.id === place.id) ? neighbours : [],
   );

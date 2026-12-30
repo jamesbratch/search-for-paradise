@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALSO, TAG_COLUMNS } from "../../../scripts/build-place-tags.mjs";
+import { ALSO, TAG_COLUMNS, WAVE1 } from "../../../scripts/build-place-tags.mjs";
 import { getPlace, placeEntries } from "../place-index";
 import { TRAVELLER_PLACE_IDS } from "../suggest-places";
 import { taggedPlaceIds, tagsOf } from "./place-tags";
@@ -70,7 +70,7 @@ describe("an interest", () => {
 
 describe("the approved tags", () => {
   it("cover each traveller place once, in our own tags", () => {
-    expect(taggedPlaceIds.toSorted()).toEqual([...new Set([...TRAVELLER_PLACE_IDS, ...Object.keys(ALSO)])].toSorted());
+    expect(taggedPlaceIds.toSorted()).toEqual([...new Set([...TRAVELLER_PLACE_IDS, ...Object.keys(ALSO), ...Object.keys(WAVE1)])].toSorted());
     expect(TAG_COLUMNS).toEqual(TAG_IDS);
     expect(tagsOf("area-munduk")).toEqual(["hiking", "nature-waterfalls"]);
     expect(tagsOf("agoda-15903")).toEqual(["beaches", "nightlife", "family"]);

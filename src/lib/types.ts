@@ -53,8 +53,30 @@ export type Place = PlaceBase & { advice?: TravelAdvice } &
   (
     | { kind: "curated"; coverage: "full-guide"; agodaCityId: number }
     | { kind: "agoda"; coverage: "map-hotels"; agodaCityId: number }
-    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number; spreadKm: number; hotelRadiusKm?: number }
+    | { kind: "area"; coverage: "map-hotels"; parentAgodaCityId: number; spreadKm: number; hotelRadiusKm?: number; noHotels?: NoHotels }
   );
+
+/** A stop with no hotels we can list. `base`: the nearest place that has some. */
+export type NoHotels = {
+  base: { id: string; name: string };
+  /** People do stay overnight there: camping or homestays. */
+  camping?: true;
+};
+
+/**
+ * Somewhere to see from a stop (`baseId`), with no nights of its own. Without a position,
+ * ours isn't confirmed, so it is on no map.
+ */
+export type DayTrip = {
+  /** "day-balicasag-island". Used in trip URLs. */
+  id: string;
+  name: string;
+  countryCode: CountryCode;
+  baseId: string;
+  aliases?: string[];
+  lat?: number;
+  lng?: number;
+};
 
 /** An entry in places.json: an Agoda city. Built by scripts/build-places.mjs. */
 export type AgodaPlaceRecord = PlaceBase & {
@@ -75,6 +97,12 @@ export type AreaRecord = PlaceBase & {
   spreadKm: number;
   /** Its page lists the hotels this far from its pin; without it, by spreadKm, at most 10 km. */
   hotelRadiusKm?: number;
+  /** Picked by hand (scripts/build-picked-areas.mjs): its page lists exactly these hotels. */
+  hotelIds?: number[];
+  /** Or it has none. */
+  noHotels?: { baseId: string; camping?: true };
+  /** Other names to find it by. */
+  aliases?: string[];
   provenance: Provenance;
 };
 
@@ -114,6 +142,8 @@ export type Trip = {
   stops: TripStop[];
   adults: number;
   currency: Currency;
+  /** Day trips from its stops, by id. Those whose base isn't a stop are never in a trip's link. */
+  dayTripIds?: string[];
 };
 
 /** A trip whose dates have been chosen and validated. */

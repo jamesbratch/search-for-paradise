@@ -6,6 +6,7 @@
 // Stops, writing nothing, if an id isn't one of our traveller places or its row doesn't
 // add up. The notes are for us only and are left out.
 
+import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parse } from "csv-parse/sync";
@@ -37,8 +38,11 @@ export const ALSO = {
   "area-koh-libong": ["quiet-beaches", "nature-waterfalls"], // quiet beaches and dugongs, thailandmagazine.com/koh-libong
 };
 
+/** Wave 1's approved tags (30 Dec 2026), by place id: places and island stops added by hand. */
+export const WAVE1 = JSON.parse(readFileSync(new URL("wave1-tags.json", import.meta.url), "utf8"));
+
 /** Tags by place id, and what is wrong with the list, if anything. */
-export function readTags(csvText, knownIds, also = ALSO) {
+export function readTags(csvText, knownIds, also = { ...ALSO, ...WAVE1 }) {
   const tags = {};
   const problems = [];
   const rows = parse(csvText, { columns: true, bom: true });

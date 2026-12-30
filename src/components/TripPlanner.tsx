@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { count } from "@/lib/counts/client";
+import { dayTripsFor } from "@/lib/day-trips";
 import type { KlookDestination } from "@/lib/klook";
 import type { Snap } from "@/lib/map-sheet";
 import { addStop, replaceStop } from "@/lib/trip-logic";
@@ -11,7 +12,7 @@ import type { SaveState } from "@/lib/accounts/save-state";
 import { keptParams, parseTripParams, serializeTrip } from "@/lib/trip-url";
 import type { PlaceTransport } from "@/lib/legs";
 import type { RegionPicker } from "@/lib/place-index";
-import type { Place, TripStop } from "@/lib/types";
+import type { Place, PlannedTrip, TripStop } from "@/lib/types";
 import { ItineraryPanel } from "./ItineraryPanel";
 import { SiteHeader } from "./SiteHeader";
 import { useFullScreen } from "./use-full-screen";
@@ -73,6 +74,8 @@ export function TripPlanner({
     [trip, placeById],
   );
 
+  const dayTrips = useMemo(() => dayTripsFor(trip?.dayTripIds, places.map((p) => p.id)), [trip, places]);
+
   const [snap, setSnap] = useState<Snap>("half");
   const fullScreen = useFullScreen();
   /** How much of the map's bottom edge the mobile sheet covers; null until measured. */
@@ -86,17 +89,19 @@ export function TripPlanner({
    * The URL is the only copy of the trip. Edits start from window.location rather
    * than the last render, so quick repeated taps never overwrite each other.
    */
-  const editStops: EditStops = useCallback(
-    (edit) => {
+  const editTrip = useCallback(
+    (edit: (trip: PlannedTrip) => PlannedTrip) => {
       const params = new URLSearchParams(window.location.search);
       const current = parseTripParams(params, (id) => placeById.has(id));
       if (!current) return;
-      const next = serializeTrip({ ...current, stops: edit(current.stops) });
+      const next = serializeTrip(edit(current));
       window.history.replaceState(null, "", `?${next}${keptParams(params).text}`);
       setUndo(null);
     },
     [placeById],
   );
+
+  const editStops: EditStops = useCallback((edit) => editTrip((trip) => ({ ...trip, stops: edit(trip.stops) })), [editTrip]);
 
   const handleAdd = useCallback(
     (id: string) => {
@@ -147,6 +152,8 @@ export function TripPlanner({
           onSnap={setSnap}
           inert={fullScreen.isOpen}
           onEditStops={editStops}
+          dayTrips={dayTrips}
+          onRemoveDayTrip={(id) => editTrip((trip) => ({ ...trip, dayTripIds: trip.dayTripIds?.filter((d) => d !== id) }))}
           undoStops={undo?.query === query ? undo.stops : null}
           onSuggestOrder={handleSuggestOrder}
           onCoveredHeightChange={setCoveredHeight}
@@ -163,6 +170,7 @@ export function TripPlanner({
               // Names collide in the small strip of map above an open sheet.
               showNames={coveredHeight === 0 || snap === "large"}
               suggestions={suggestions}
+              dayTrips={dayTrips}
               onAdd={handleAdd}
               onStopTap={showStop}
               fullScreen={fullScreen}

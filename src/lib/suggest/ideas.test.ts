@@ -10,7 +10,8 @@ import { farPlacesIn } from "./far-places";
 import { addReasons, buildReasonsPrompt, type ChosenPlace, choosePlaces, createIdeasService, REASONS_TIMEOUT_MS, type DirectFlights, directFlightsFor, FLIGHT_KM, type IdeaData, readReason } from "./ideas";
 import { taggedPlaceIds, tagsOf } from "./place-tags";
 import { createTextReader } from "./read-text";
-import { REACH_KM } from "./select";
+import { WAVE1 } from "../../../scripts/build-place-tags.mjs";
+import { REACH_KM, selectPlaces } from "./select";
 import { createSuggestionService } from "./service";
 import { type Interest, interestsIn, type Tag, tagsAmong } from "./tags";
 import { buildUnderstandPrompt, createInterestReader, createPlaceFinder, readUnderstanding } from "./understand";
@@ -100,7 +101,7 @@ describe("what was understood", () => {
   it("never takes a far place for one of ours with its name", () => {
     const names = placeEntries.flatMap(({ place, searchName, aliases = [] }) => [place.name, searchName, ...aliases]);
     // Any new one here needs a look: only names told apart by their brackets are fine.
-    expect([...new Set(names.filter((name) => farPlacesIn(name).length))]).toEqual(["Mexico (Pampanga)", "Valencia (Bukidnon)"]);
+    expect([...new Set(names.filter((name) => farPlacesIn(name).length))]).toEqual(["Mexico (Pampanga)", "Valencia (Bukidnon)", "Valencia (Negros)"]);
     expect(read("Mexico then Bali", { mentions: [mention("Mexico"), mention("Bali")] })).toMatchObject({ notCovered: ["Mexico"], anchors: [{ name: "Bali" }] });
     const u = read("near Mexico Pampanga", { mentions: [mention("Mexico Pampanga")] });
     expect([u.anchors.map((p) => p.name), u.notCovered]).toEqual([["Mexico (Pampanga)"], []]);
@@ -190,7 +191,7 @@ describe("choosing places by their tags", () => {
 
   it("near Munduk for relaxing: quiet or green places, the nearest on Bali first", () => {
     const some = near("area-munduk", interestsIn("Munduk, relaxing"));
-    expect(names(some)[0]).toBe("Lovina");
+    expect(names(some).slice(0, 2)).toEqual(["Bedugul", "Lovina"]);
     expect(some.every((c) => c.matches.length > 0)).toBe(true);
     expect(some.map((c) => islandOf(c) === "bali").lastIndexOf(true)).toBeGreaterThanOrEqual(3);
   });
@@ -199,7 +200,7 @@ describe("choosing places by their tags", () => {
     const relaxing = interestsIn("Relaxing near Kuta Lombok");
     expect(relaxing).toHaveLength(1);
     const some = names(near("area-kuta-lombok", relaxing));
-    expect(some.slice(0, 3).toSorted()).toEqual(["Ekas", "Sembalun", "Senaru"]);
+    expect(some.slice(0, 3).toSorted()).toEqual(["Ekas", "Sekotong / Gili Gede", "Tetebatu"]);
     expect(some).not.toContain("Lovina");
   });
 
@@ -216,7 +217,7 @@ describe("choosing places by their tags", () => {
     // Senggigi has only the beach, Canggu both, but Senggigi is on Lombok.
     const lombok = names(near("area-kuta-lombok", ["beaches", "surf"]));
     expect(lombok[0]).toBe("Selong Belanak");
-    expect(lombok.slice(0, 4)).toContain("Senggigi");
+    expect(lombok.slice(0, 5)).toContain("Senggigi");
   });
 
   it("counts a phrase once: both of its tags are worth no more than one", () => {
@@ -240,13 +241,14 @@ describe("choosing places by their tags", () => {
   it("crosses a border, or goes further, only to make up three", () => {
     const some = near("agoda-4064", ["food"]); // Singapore has no other place of its own
     expect(some).toHaveLength(MIN_IDEAS);
-    expect(new Set(some.map((c) => c.place.countryCode))).toEqual(new Set(["MY"]));
+    expect(new Set(some.map((c) => c.place.countryCode))).toEqual(new Set(["MY", "ID"])); // Malacca, Kuala Lumpur, then Padang
     const samosir = near("agoda-512968", ["surf"]);
     expect(samosir.length).toBe(MIN_IDEAS);
-    // The only surf place in reach of it.
-    expect(names(samosir)[0]).toBe("Mentawai Island");
-    expect(samosir[0].from!.km).toBeLessThanOrEqual(REACH_KM);
-    expect(samosir.slice(1).every((c) => c.from!.km > REACH_KM && c.place.countryCode === "ID")).toBe(true);
+    // Wave 1 has three surf places in reach of it. Without them only the first would be.
+    expect(samosir.every((c) => c.from!.km <= REACH_KM && c.place.countryCode === "ID")).toBe(true);
+    const alone = selectPlaces(placeEntries.filter((e) => !(e.place.id in WAVE1) || e.place.id === "agoda-512984"), [getPlace("agoda-512968")!], { interests: [["surf"]], countryCode: null }, transportFor);
+    expect(alone[0].place.name).toBe("Mentawai Island");
+    expect(alone.slice(1).every((c) => c.nearest!.km > REACH_KM && c.place.countryCode === "ID")).toBe(true);
   });
 
   it("never offers an untagged place: whole islands, Myanmar, or one not on the list", () => {
@@ -319,7 +321,7 @@ describe("the AI's words", () => {
     expect(say("area-amed", "Diving near waterfalls", amed)).toBeNull();
     const green = near("agoda-14018", ["nature-waterfalls"]);
     expect(say(green[0].place.id, "Forest and waterfalls", green)).toBe("Forest and waterfalls");
-    expect(say("agoda-102326", "Waterfalls and quiet beaches", near("area-cebu-city", ["nature-waterfalls"]))).toBe("Waterfalls and quiet beaches");
+    expect(say("agoda-102326", "Waterfalls and quiet beaches", near("agoda-18871", ["nature-waterfalls"]))).toBe("Waterfalls and quiet beaches");
     expect(say("area-amed", "Diving and snorkelling from the shore", amed)).toBe("Diving and snorkelling from the shore");
   });
 
@@ -337,7 +339,8 @@ describe("the AI's words", () => {
 
 describe("reading a text without the AI", () => {
   const readText = createTextReader(placeEntries, find);
-  const understood = (text: string) => readUnderstanding(readText(text), text, find, createInterestReader(placeEntries)(text))!;
+  const readInterests = createInterestReader(placeEntries);
+  const understood = (text: string) => readUnderstanding(readText(text), text, find, readInterests(text))!;
   const found = (text: string) => names(understood(text).anchors.map((place) => ({ place })));
 
   it.each([
@@ -405,10 +408,10 @@ describe("the service", () => {
   });
 
   const SEARCHES: [string, string[], string][] = [
-    ["Boracay, beaches", ["beaches"], "Puerto Galera"],
+    ["Boracay, beaches", ["beaches"], "Carabao Island"],
     ["Kuta Lombok, where next?", [], "Gerupuk"],
     ["Ubud, busy fun", ["nightlife"], "Canggu"],
-    ["Munduk, relaxing", ["quiet-beaches", "nature-waterfalls"], "Lovina"],
+    ["Munduk, relaxing", ["quiet-beaches", "nature-waterfalls"], "Bedugul"],
     ["Relaxing near Kuta Lombok", ["quiet-beaches", "nature-waterfalls"], "Ekas"],
   ];
   const TIMED_OUT = async () => {

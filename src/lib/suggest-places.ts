@@ -4,6 +4,7 @@
 import travellerPlaces from "../data/traveller-places.json";
 import { distanceKm } from "./geo";
 import { isHeldBack } from "./held-back";
+import { isHiddenTown } from "./hidden-towns";
 import type { SearchEntry } from "./place-search";
 import { isPickerOnly, REGIONS } from "./regions";
 import type { Place } from "./types";
@@ -41,13 +42,13 @@ const byDistance = (a: Candidate, b: Candidate) => a.km - b.km || b.hotelCount -
 
 /**
  * Every place we would offer beside the chosen ones, with its distance to the nearest of
- * them in the same country. None held back for travel advice.
+ * them in the same country. None held back for travel advice, hidden (hidden-towns.ts) or without hotels.
  */
 function nearestPlaces(entries: SearchEntry[], chosen: Place[], travellerIds: ReadonlySet<string>): Candidate[] {
   const chosenIds = new Set(chosen.map((p) => p.id));
   const covered = coveredRegions(chosenIds);
   return entries.flatMap(({ place, hotelCount }) => {
-    if (chosenIds.has(place.id) || isHeldBack(place.id) || isPickerOnly(place.id) || covered.has(place.id)) return [];
+    if (chosenIds.has(place.id) || isHeldBack(place.id) || isHiddenTown(place.id) || hotelCount < 1 || isPickerOnly(place.id) || covered.has(place.id)) return [];
     const traveller = travellerIds.has(place.id);
     if (!traveller && hotelCount < MIN_HOTELS_OTHER) return [];
     const [km] = chosen

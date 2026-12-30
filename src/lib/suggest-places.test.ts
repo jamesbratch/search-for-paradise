@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import areas from "../data/areas.json";
 import destinations from "../data/destinations.json";
 import travellerPlaces from "../data/traveller-places.json";
-import { getPlace, isKnownPlace, placeEntries } from "./place-index";
+import { getPlace, hotelIdsOf, isKnownPlace, placeEntries } from "./place-index";
 import type { SearchEntry } from "./place-search";
 import {
   nearbyPlaces,
@@ -40,7 +40,8 @@ const near = (entries: SearchEntry[], chosen = [home.place]) =>
 describe("the traveller places file", () => {
   it("has the full guides, every area and the popular places, all known", () => {
     expect(travellerPlaces.fullGuides).toEqual(destinations.map((d) => d.id));
-    expect(travellerPlaces.areas).toEqual(areas.map((a) => a.id));
+    // Not wave 1's, picked by hand: they come after these.
+    expect(travellerPlaces.areas).toEqual(areas.filter((a) => !hotelIdsOf(a.id)).map((a) => a.id));
     expect(travellerPlaces.popular.length).toBeGreaterThanOrEqual(60);
     expect([...TRAVELLER_PLACE_IDS].filter((id) => !isKnownPlace(id))).toEqual([]);
   });

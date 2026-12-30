@@ -3,15 +3,18 @@
 import type { ReactNode } from "react";
 import type { RegionPicker } from "@/lib/place-index";
 import { splitNote } from "@/lib/regions";
-import type { Place } from "@/lib/types";
+import type { DayTrip, Place } from "@/lib/types";
 import { AdviceWarning } from "./AdviceWarning";
 import { CoverageLabel, placeSubtitle } from "./CoverageLabel";
+import { DayTrips } from "./DayTrips";
 import { RegionChoices } from "./RegionChoices";
 import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 
 export function ChosenPlaces({
   places,
   splits = {},
+  dayTrips = [],
+  onRemoveDayTrip,
   onReplace,
   onRemove,
   onMove,
@@ -19,6 +22,9 @@ export function ChosenPlaces({
   places: Place[];
   /** Regions since split up, from an older link, by place id, with the towns to choose from. */
   splits?: Record<string, RegionPicker>;
+  /** Each shown with the place it is from. */
+  dayTrips?: DayTrip[];
+  onRemoveDayTrip?: (id: string) => void;
   onReplace?: (id: string, replacement: Place) => void;
   onRemove: (id: string) => void;
   /** A place dragged to another position. */
@@ -45,6 +51,8 @@ export function ChosenPlaces({
             place={place}
             canMove={places.length > 1}
             onRemove={() => onRemove(place.id)}
+            dayTrips={dayTrips.filter((d) => d.baseId === place.id)}
+            onRemoveDayTrip={onRemoveDayTrip}
             split={
               splits[place.id] &&
               onReplace && (
@@ -68,8 +76,12 @@ function ChosenPlace({
   place,
   canMove,
   onRemove,
+  dayTrips,
+  onRemoveDayTrip,
   split,
 }: {
+  dayTrips: DayTrip[];
+  onRemoveDayTrip?: (id: string) => void;
   place: Place;
   canMove: boolean;
   onRemove: () => void;
@@ -106,6 +118,7 @@ function ChosenPlace({
         </button>
       </div>
       <AdviceWarning place={place} className={`mt-1 mb-1 mr-2 ${canMove ? "ml-2.5" : ""}`} />
+      <DayTrips trips={dayTrips} baseName={place.name} onRemove={onRemoveDayTrip} className={`mt-1 mb-1 mr-2 ${canMove ? "ml-2.5" : ""}`} />
       {split && <div className={`mt-1 mb-1 mr-1 ${canMove ? "ml-1.5" : "-ml-1"}`}>{split}</div>}
     </li>
   );

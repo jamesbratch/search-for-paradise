@@ -6,12 +6,15 @@ import { MIN_QUERY_LENGTH } from "@/lib/place-search";
 import { pickerQuestion } from "@/lib/regions";
 import { looksLikeSentence, MAX_TEXT, offersIdeas } from "@/lib/suggest/describe";
 import type { CountryEntry } from "@/lib/suggest/countries";
-import type { Place } from "@/lib/types";
+import { dayTripFrom } from "@/lib/day-trips";
+import type { DayTrip, Place } from "@/lib/types";
 import { adviceText } from "./AdviceWarning";
 import { CoverageLabel, placeSubtitle } from "./CoverageLabel";
 import { RegionChoices } from "./RegionChoices";
 
 const DEBOUNCE_MS = 150;
+
+type FoundDayTrip = { trip: DayTrip; base: Place };
 
 type SearchResult = {
   query: string;
@@ -19,14 +22,16 @@ type SearchResult = {
   places: Place[];
   /** For places that are regions: where to stay instead. */
   pickers: RegionPicker[];
+  dayTrips: FoundDayTrip[];
   failed: boolean;
 };
 
-/** The offer of ideas for a description, then countries, which lead to AI suggestions, then places to add. */
+/** The offer of ideas for a description, then countries, which lead to AI suggestions, then places to add, then day trips. */
 type Option =
   | { type: "ideas"; text: string }
   | { type: "country"; country: CountryEntry }
-  | { type: "place"; place: Place };
+  | { type: "place"; place: Place }
+  | ({ type: "day-trip" } & FoundDayTrip);
 
 /** Latest results for the query. Earlier ones stay until the next arrive. */
 function usePlaceResults(query: string): SearchResult | null {
@@ -43,11 +48,11 @@ function usePlaceResults(query: string): SearchResult | null {
           { signal: controller.signal },
         );
         if (!response.ok) throw new Error(`Search failed: ${response.status}`);
-        const { countries, places, pickers } = await response.json();
-        setResult({ query, countries, places, pickers: pickers ?? [], failed: false });
+        const { countries, places, pickers, dayTrips } = await response.json();
+        setResult({ query, countries, places, pickers: pickers ?? [], dayTrips: dayTrips ?? [], failed: false });
       } catch {
         if (controller.signal.aborted) return;
-        setResult({ query, countries: [], places: [], pickers: [], failed: true });
+        setResult({ query, countries: [], places: [], pickers: [], dayTrips: [], failed: true });
       }
     }, DEBOUNCE_MS);
     return () => {
@@ -66,12 +71,17 @@ function usePlaceResults(query: string): SearchResult | null {
  */
 export function PlaceSearch({
   chosenIds,
+  chosenDayTripIds,
   onChoose,
+  onChooseDayTrip,
   onChooseCountry,
   ideasFor,
   onDescribe,
 }: {
   chosenIds: string[];
+  chosenDayTripIds: string[];
+  /** With the place it is from, which becomes a stop if it isn't one. */
+  onChooseDayTrip: (trip: DayTrip, base: Place) => void;
   onChoose: (place: Place) => void;
   onChooseCountry: (country: CountryEntry) => void;
   /** The description whose ideas are open: the list stays shut for it. */
@@ -87,7 +97,7 @@ export function PlaceSearch({
   const sentence = looksLikeSentence(query);
   // A description isn't a place's name, and stays out of web addresses.
   const result = usePlaceResults(sentence ? "" : query);
-  const matches = result && !result.failed && result.query === query ? result.countries.length + result.places.length : null;
+  const matches = result && !result.failed && result.query === query ? result.countries.length + result.places.length + result.dayTrips.length : null;
   const pickerOf = (place: Place) => result?.pickers.find((p) => p.place.id === place.id);
   // While a region's towns are offered, the results step aside.
   const options: Option[] = picking || query === ideasFor
@@ -102,6 +112,7 @@ export function PlaceSearch({
           type: "place" as const,
           place,
         })),
+        ...(result?.dayTrips ?? []).map((found) => ({ type: "day-trip" as const, ...found })),
       ];
   const optionId = (index: number) => `${id}-option-${index}`;
 
@@ -117,6 +128,11 @@ export function PlaceSearch({
       return onDescribe(option.text);
     }
     if (option.type === "country") return onChooseCountry(option.country);
+    if (option.type === "day-trip") {
+      if (chosenDayTripIds.includes(option.trip.id)) return;
+      onChooseDayTrip(option.trip, option.base);
+      return updateText("");
+    }
     const picker = pickerOf(option.place);
     if (picker) return setPicking(picker);
     if (chosenIds.includes(option.place.id)) return;
@@ -222,6 +238,24 @@ export function PlaceSearch({
                 <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-900">
                   AI suggestions
                 </span>
+              </li>
+            );
+          }
+          if (option.type === "day-trip") {
+            const { trip, base } = option;
+            const added = chosenDayTripIds.includes(trip.id);
+            return (
+              <li key={trip.id} role="option" aria-selected={index === activeIndex} {...common} aria-disabled={added}>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">
+                    {trip.name}
+                    {added && <span className="font-normal"> (added)</span>}
+                  </span>
+                  <span className="block text-sm text-slate-600">
+                    {base.country} · {dayTripFrom(base.name)}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-900">Day trip</span>
               </li>
             );
           }

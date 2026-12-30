@@ -6,7 +6,7 @@ export function CoverageLabel({ place }: { place: Place }) {
     <span
       className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${fullGuide ? "bg-green-100 text-green-900" : "bg-slate-200 text-slate-800"}`}
     >
-      {fullGuide ? "Full guide" : "Map & hotels"}
+      {fullGuide ? "Full guide" : place.kind === "area" && place.noHotels ? "Map only" : "Map & hotels"}
     </span>
   );
 }

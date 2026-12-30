@@ -5,12 +5,13 @@ import { KLOOK_REL, type KlookDestination, klookLink } from "@/lib/klook";
 import { MAX_TRIP_NIGHTS, type StopDates } from "@/lib/trip-logic";
 import type { RegionPicker } from "@/lib/place-index";
 import { regionTownNote, splitNote } from "@/lib/regions";
-import type { Place } from "@/lib/types";
+import type { DayTrip, Place } from "@/lib/types";
 import { pierNote } from "@/lib/piers";
 import { AdviceWarning } from "./AdviceWarning";
 import { PierNote } from "./PierNote";
 import { AffiliateTag } from "./Affiliate";
 import { CoverageLabel } from "./CoverageLabel";
+import { DayTrips } from "./DayTrips";
 import { RegionChoices } from "./RegionChoices";
 
 export function StopCard({
@@ -30,6 +31,8 @@ export function StopCard({
   klook,
   dragHandle,
   townInside,
+  dayTrips = [],
+  onRemoveDayTrip,
 }: {
   number: number;
   place: Place;
@@ -51,6 +54,8 @@ export function StopCard({
   dragHandle?: ReactNode;
   /** For "all of Bali": the name of a Bali town that is also a stop. */
   townInside?: string;
+  dayTrips?: DayTrip[];
+  onRemoveDayTrip?: (id: string) => void;
 }) {
   const { name } = place;
   return (
@@ -85,6 +90,7 @@ export function StopCard({
       </div>
       <AdviceWarning place={place} className="mt-2 ml-10" />
       <PierNote note={pierNote(place)} className="mt-2 ml-10 text-sm" />
+      <DayTrips trips={dayTrips} baseName={name} onRemove={onRemoveDayTrip} className="mt-2 ml-10" />
       {townInside && (
         <div className="mt-2 ml-10 flex items-center gap-2 rounded-lg bg-amber-50 py-1 pr-1 pl-3 text-sm text-amber-950">
           <p className="min-w-0 flex-1">{regionTownNote(townInside, name)}</p>

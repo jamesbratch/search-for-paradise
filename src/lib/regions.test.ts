@@ -105,6 +105,9 @@ describe("searching regions and island groups", () => {
       "Port Barton",
       "Long Beach (San Vicente)",
       "Nacpan Beach",
+      "Busuanga (north)",
+      "Sabang (Palawan)",
+      "Taytay (Palawan)",
     ]);
   });
 
@@ -132,6 +135,9 @@ describe("searching regions and island groups", () => {
       "Tagbilaran",
       "Anda",
       "Loboc",
+      "Carmen (Chocolate Hills)",
+      "Cabilao Island",
+      "Pamilacan Island",
     ]);
   });
 

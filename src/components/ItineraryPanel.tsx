@@ -20,7 +20,7 @@ import {
 } from "@/lib/trip-logic";
 import { hotelsPath, serializeTrip } from "@/lib/trip-url";
 import { townInRegionStop } from "@/lib/regions";
-import type { Place, PlannedTrip, TripStop } from "@/lib/types";
+import type { DayTrip, Place, PlannedTrip, TripStop } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { useDndContext } from "@dnd-kit/core";
 import type { ReactNode } from "react";
@@ -51,10 +51,15 @@ export function ItineraryPanel({
   onSnap,
   inert,
   onEditStops,
+  dayTrips = [],
+  onRemoveDayTrip,
   undoStops,
   onSuggestOrder,
   onCoveredHeightChange,
 }: {
+  /** Day trips from the stops, each shown on its stop's card. */
+  dayTrips?: DayTrip[];
+  onRemoveDayTrip?: (id: string) => void;
   trip: PlannedTrip;
   /** The place for each stop, in the same order as trip.stops. */
   places: Place[];
@@ -227,6 +232,8 @@ export function ItineraryPanel({
                       onReplaceStop?.(stop.destinationId, replacement.id)
                     }
                     dragHandle={dragHandle}
+                    dayTrips={dayTrips.filter((d) => d.baseId === stop.destinationId)}
+                    onRemoveDayTrip={onRemoveDayTrip}
                     townInside={townName(stop.destinationId)}
                   />
                 )}

@@ -91,6 +91,21 @@ export function createAddPin(name: string, onAdd: () => void) {
   return pin;
 }
 
+/** A day trip from a stop: a small square, named on the stop's card, and here to a screen reader or on hover. */
+export function createDayTripPin(name: string) {
+  const pin = document.createElement("span");
+  pin.setAttribute("role", "img");
+  pin.setAttribute("aria-label", `Day trip: ${name}`);
+  pin.title = `Day trip: ${name}`;
+  pin.dataset.dayTrip = "";
+  // Turned inside the pin: MapLibre places the pin itself with a transform.
+  const diamond = document.createElement("span");
+  diamond.className = "block size-3.5 rotate-45 rounded-sm bg-sky-600 shadow";
+  diamond.style.border = `2px solid ${p.routeCasing}`;
+  pin.append(diamond);
+  return pin;
+}
+
 /**
  * The icon at a leg's middle: ✈, ⛴ or 🚐 when known (see legMode), otherwise a
  * small plain dot that claims nothing.

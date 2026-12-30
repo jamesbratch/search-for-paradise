@@ -3,6 +3,7 @@ import type {
   AgodaPlaceRecord,
   AreaRecord,
   Currency,
+  DayTrip,
   Destination,
   Hotel,
   Provenance,
@@ -80,12 +81,22 @@ export const areasSchema = z.array(
     extraAgodaCityIds: z.array(positiveInt).min(1).optional(),
     lat,
     lng,
-    hotelCount: positiveInt,
+    /** 0 only with noHotels. */
+    hotelCount: z.int().nonnegative(),
     spreadKm: z.number().nonnegative(),
     hotelRadiusKm: z.number().positive().optional(),
+    hotelIds: z.array(positiveInt).min(1).optional(),
+    noHotels: z.strictObject({ baseId: slug, camping: z.literal(true).optional() }).optional(),
+    aliases: z.array(text).min(1).optional(),
     provenance: provenanceSchema,
   }),
-) satisfies z.ZodType<AreaRecord[]>;
+).refine((areas) => areas.every((a) => (a.hotelCount === 0) === Boolean(a.noHotels)), "Only an area with noHotels has no hotels") satisfies z.ZodType<AreaRecord[]>;
+
+export const dayTripsSchema = z.array(
+  z
+    .strictObject({ id: slug.startsWith("day-"), name: text, countryCode, baseId: slug, aliases: z.array(text).min(1).optional(), lat: lat.optional(), lng: lng.optional() })
+    .refine((d) => (d.lat === undefined) === (d.lng === undefined), "A position is both or neither"),
+) satisfies z.ZodType<DayTrip[]>;
 
 export const tripStopSchema = z.strictObject({
   destinationId: slug,
@@ -107,6 +118,7 @@ export const tripSchema = z
     stops: z.array(tripStopSchema),
     adults: adultsSchema,
     currency: currencySchema,
+    dayTripIds: z.array(slug).optional(),
   })
   .refine((t) => !t.startDate || !t.endDate || t.startDate <= t.endDate, {
     path: ["endDate"],

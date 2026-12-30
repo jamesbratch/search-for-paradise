@@ -4,6 +4,7 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { count } from "@/lib/counts/client";
+import { dayTripsFor } from "@/lib/day-trips";
 import { formatNights } from "@/lib/format";
 import { buildStops, checkTripDates, MAX_TRIP_NIGHTS, replaceStop } from "@/lib/trip-logic";
 import { CURRENCIES } from "@/lib/schemas";
@@ -15,7 +16,7 @@ import {
   DEFAULT_CURRENCY,
   serializeTrip,
 } from "@/lib/trip-url";
-import type { Currency, Place, PlannedTrip } from "@/lib/types";
+import type { Currency, DayTrip, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { ChosenPlaces } from "./ChosenPlaces";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
@@ -60,6 +61,9 @@ export function PlacePicker({
   /** The trip described in words whose ideas are shown. Never put in the URL. */
   const [ideasFor, setIdeasFor] = useState<string | null>(null);
   const chosenIds = chosen.map((p) => p.id);
+  const [dayTripIds, setDayTripIds] = useState(trip?.dayTripIds ?? []);
+  // Those of a place taken out again go with it.
+  const dayTrips = dayTripsFor(dayTripIds, chosenIds);
   const suggestions = useSuggestions(
     chosenIds,
     tripPlaces.map((p) => p.id).join(","),
@@ -85,6 +89,11 @@ export function PlacePicker({
     );
   }
 
+  function addDayTrip(dayTrip: DayTrip, base: Place) {
+    addPlace(base);
+    setDayTripIds([...dayTrips.map((d) => d.id), dayTrip.id]);
+  }
+
   function replacePlace(id: string, town: Place) {
     setPrevious((stops) => replaceStop(stops, id, town.id));
     setChosen((places) =>
@@ -107,6 +116,7 @@ export function PlacePicker({
         stops,
         adults,
         currency,
+        dayTripIds,
       })}${kept}`,
     );
   }
@@ -115,7 +125,9 @@ export function PlacePicker({
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
       <PlaceSearch
         chosenIds={chosenIds}
+        chosenDayTripIds={dayTrips.map((d) => d.id)}
         onChoose={addPlace}
+        onChooseDayTrip={addDayTrip}
         onChooseCountry={(country) =>
           router.push(
             suggestPath(country.countryCode, {
@@ -144,6 +156,8 @@ export function PlacePicker({
         <ChosenPlaces
           places={chosen}
           splits={splits}
+          dayTrips={dayTrips}
+          onRemoveDayTrip={(id) => setDayTripIds((ids) => ids.filter((d) => d !== id))}
           onReplace={replacePlace}
           onRemove={(id) =>
             setChosen((places) => places.filter((p) => p.id !== id))

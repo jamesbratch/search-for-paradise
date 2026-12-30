@@ -37,6 +37,9 @@ const NAMED = {
 export const BY_HAND = {
   // Bridges and causeways
   phuket: "mainland", HKT: "mainland",
+  "area-patong": "mainland", "area-kata": "mainland", "area-karon": "mainland",
+  "area-kamala": "mainland", "area-surin-beach": "mainland", "area-bang-tao-cherngtalay": "mainland",
+  "area-rawai-nai-harn": "mainland", "area-nai-yang-mai-khao-nai-thon": "mainland",
   "agoda-16087": "mainland", PEN: "mainland", // Penang
   "agoda-4064": "mainland", SIN: "mainland", XSP: "mainland", // Singapore
   "agoda-17182": "mainland", // Hạ Long
@@ -51,6 +54,10 @@ export const BY_HAND = {
   "agoda-702248": "leyte-samar", "agoda-178025": "leyte-samar", "agoda-728034": "leyte-samar",
   "agoda-168924": "leyte-samar", "agoda-256218": "leyte-samar", "agoda-702289": "leyte-samar",
   "agoda-702139": "leyte-samar", "agoda-702265": "leyte-samar",
+  // Panaon, Calicoan: bridges too
+  "area-allen-northern-samar": "leyte-samar", "area-calicoan-island-guiuan": "leyte-samar", "area-hindang": "leyte-samar",
+  "area-panaon-island": "leyte-samar",
+  "area-cagraray-island": "luzon", "area-cabarruyan-island-anda-pangasinan": "luzon", "area-pagbilao-grande": "luzon",
   TAC: "leyte-samar", OMC: "leyte-samar", CYP: "leyte-samar", CRM: "leyte-samar",
   // Off the coarse coastline
   "agoda-102461": "mainland", // Phang Nga
@@ -65,6 +72,21 @@ export const BY_HAND = {
   "area-gili-trawangan": "gili-trawangan", "area-gili-meno": "gili-meno", "area-gili-air": "gili-air", "area-gili-islands": "gili-islands",
   "area-perhentian-besar": "perhentian-besar", "area-perhentian-kecil": "perhentian-kecil",
   "agoda-734945": "saukabu",
+  "agoda-513608": "romblon", // the coastline has only Tablas beside it
+  "area-nusa-ceningan": "nusa-lembongan", // by the yellow bridge
+  "area-mulu": "mulu", MZV: "mulu", // on Borneo, but no road goes there
+  "area-sipaway-island": "sipaway-island", "area-daracotan-island": "daracotan-island", "area-cabilao-island": "cabilao-island",
+  "area-cagnipa-island": "cagnipa-island", "area-talim-island": "talim-island", "area-sumilon-island": "sumilon-island",
+  "area-nalusuan-island": "nalusuan-island", "area-lagen-island": "lagen-island", "area-miniloc-island": "miniloc-island",
+  "area-pangulasian-island": "pangulasian-island", "area-badian-island": "badian-island", "area-arena-island": "arena-island",
+  "area-arreceffi-island": "arreceffi-island", "area-apo-island": "apo-island", "area-hundred-islands": "hundred-islands",
+  "area-floral-island": "floral-island", "area-noanoa-island": "noanoa-island", "area-flower-island": "flower-island",
+  "area-cauayan-island": "cauayan-island", "area-dimakya-island": "dimakya-island", "area-sangat-island": "sangat-island",
+  "area-discovery-island-decanituan": "decanituan", "area-chindonan-island": "chindonan-island", "area-naglayan-island": "naglayan-island",
+  "area-bulalacao-island-coron": "bulalacao-island-coron", "area-borawan-island": "borawan-island", "area-kalanggaman-island": "kalanggaman-island",
+  "area-koh-larn": "koh-larn", "area-koh-si-chang": "koh-si-chang", "area-koh-mook": "koh-mook",
+  "area-bunaken": "bunaken", "area-don-det": "don-det", "area-digyo-island": "cuatro-islas",
+  "area-cuatro-islas": "cuatro-islas", "area-olango-island": "olango-island",
 };
 
 const inRing = (ring, x, y) => {

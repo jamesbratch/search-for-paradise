@@ -2,7 +2,7 @@
 //
 //   npm run build:places -- /path/to/agoda-hotels.csv
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { COUNTRIES, csvPathFromArgs, distanceKm, isMisfiled, readHotelRows } from "./agoda-csv.mjs";
@@ -465,7 +465,10 @@ async function main() {
   const outDir = fileURLToPath(new URL("../src/data/", import.meta.url));
   await mkdir(outDir, { recursive: true });
   await writeFile(path.join(outDir, "places.json"), toJson(places));
-  await writeFile(path.join(outDir, "areas.json"), toJson(areas));
+  // Those picked by hand are build:picked-areas' (hotelIds or noHotels): kept as they are.
+  const current = JSON.parse(await readFile(path.join(outDir, "areas.json"), "utf8"));
+  const picked = current.filter((a) => a.hotelIds || a.noHotels);
+  await writeFile(path.join(outDir, "areas.json"), toJson([...areas, ...picked]));
 
   console.log(`Places with at least ${MIN_LISTINGS} listings:`);
   console.table(summary);

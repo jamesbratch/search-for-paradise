@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdviceWarning } from "@/components/AdviceWarning";
+import { DayTrips } from "@/components/DayTrips";
 import { PierNote } from "@/components/PierNote";
 import { pierNote } from "@/lib/piers";
 import { SiteFooter } from "@/components/PrivacyLink";
@@ -10,6 +11,7 @@ import { SaveTrip } from "@/components/SaveTrip";
 import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
 import { readTrip } from "@/lib/accounts/paths";
+import { dayTripsFor } from "@/lib/day-trips";
 import { formatDates, formatDatesWithYear, formatNights } from "@/lib/format";
 import { getPlace } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
@@ -33,6 +35,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
   const session = await pageSession();
   const ownId = session && (await platform.accounts!.trips.ownShared(session.userId, token));
   const text = serializeTrip(trip);
+  const dayTrips = dayTripsFor(trip.dayTripIds, trip.stops.map((s) => s.destinationId));
   const dates = stopDates(trip.startDate, trip.stops);
   const planner = `/trip?${text}${ownId ? `&saved=${ownId}` : "&copy=1"}`;
   return (
@@ -55,6 +58,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
                 {formatNights(stop.nights)} · {formatDates(dates[index].checkIn, dates[index].checkOut)}
               </span>
             </div>
+            <DayTrips trips={dayTrips.filter((d) => d.baseId === stop.destinationId)} baseName={getPlace(stop.destinationId)!.name} className="mt-2" />
             <AdviceWarning place={getPlace(stop.destinationId)!} className="mt-2" />
             <PierNote note={pierNote(getPlace(stop.destinationId)!)} className="mt-2 text-sm" />
           </li>

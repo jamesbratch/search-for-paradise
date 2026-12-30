@@ -12,8 +12,8 @@ import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
 import { type Box, fitStops, namesThatFit, placeExtraPins, spread } from "@/lib/pin-layout";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
-import type { Place } from "@/lib/types";
-import { createAddPin, createModeIcon, createStopPin, createTether } from "./map-pins";
+import type { DayTrip, Place } from "@/lib/types";
+import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether } from "./map-pins";
 import { addRouteArcs, setRouteArcs } from "./route-layers";
 import type { FullScreen } from "./use-full-screen";
 
@@ -38,12 +38,14 @@ const NAME_ROOM = 28;
 const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
 
 const NONE: Place[] = [];
+const NO_DAY_TRIPS: DayTrip[] = [];
 
 export default function RouteMap({
   stops,
   coveredHeight,
   showNames,
   suggestions = NONE,
+  dayTrips = NO_DAY_TRIPS,
   onAdd,
   onStopTap,
   fullScreen,
@@ -56,6 +58,8 @@ export default function RouteMap({
   showNames: boolean;
   /** Places to offer as "+" pins, the nearest first. */
   suggestions?: Place[];
+  /** Day trips from the stops: a small mark each, for those whose position we know. */
+  dayTrips?: DayTrip[];
   /** Without it, the map shows only the route, with no pins to add places. */
   onAdd?: (placeId: string) => void;
   /** Tapping a stop's pin shows its name, and calls this. */
@@ -155,6 +159,10 @@ export default function RouteMap({
       .filter((place) => canAdd && !stops.some((s) => s.id === place.id))
       .map((place) => ({ place, marker: addMarker(place, createAddPin(place.name, () => onAdd?.(place.id))) }));
     const added = addPinsRef.current.map((pin) => pin.marker);
+    for (const { name, lat, lng } of dayTrips) {
+      if (lat === undefined || lng === undefined) continue;
+      added.push(new Marker({ element: createDayTripPin(name) }).setLngLat([lng, lat]).addTo(map));
+    }
     // Before the pins, so that every line runs under them.
     const tethers = stops.map(() => createTether());
     added.push(...stops.map((place, i) => addMarker(place, tethers[i].element)));
@@ -172,7 +180,7 @@ export default function RouteMap({
       pinsRef.current = [];
       addPinsRef.current = [];
     };
-  }, [stops, suggestions, onAdd, onStopTap, isOpen, layOut]);
+  }, [stops, suggestions, dayTrips, onAdd, onStopTap, isOpen, layOut]);
 
   useEffect(() => {
     const map = mapRef.current;

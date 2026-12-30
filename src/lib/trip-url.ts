@@ -1,3 +1,4 @@
+import { dayTripsFor } from "./day-trips";
 import { currentPlaceId } from "./regions";
 import { tripSchema } from "./schemas";
 import { MAX_TRIP_NIGHTS, nightsBetween } from "./trip-logic";
@@ -59,7 +60,10 @@ export function parseTripParams(
     ids.every(isKnownPlace) &&
     new Set(ids).size === ids.length &&
     trip.stops.every((s) => s.nights >= 1 && s.nights <= MAX_TRIP_NIGHTS);
-  return valid ? { ...trip, startDate, endDate } : null;
+  if (!valid) return null;
+  // One we don't know, or whose base isn't a stop, is left out: the rest of the trip still opens.
+  const dayTripIds = dayTripsFor(params.get("days")?.split(","), ids).map((d) => d.id);
+  return { ...trip, startDate, endDate, ...(dayTripIds.length && { dayTripIds }) };
 }
 
 /**
@@ -82,12 +86,16 @@ function mergeMoved(stops: { id: string | undefined; nights: number }[]) {
   return merged.map(({ destinationId, nights }) => ({ destinationId, nights }));
 }
 
-/** Built by hand because URLSearchParams would escape ":" and ",". */
+/**
+ * Built by hand because URLSearchParams would escape ":" and ",". A day trip whose base is no
+ * longer a stop goes with it.
+ */
 export function serializeTrip(trip: Omit<PlannedTrip, "id">): string {
   const stops = trip.stops
     .map((s) => `${s.destinationId}:${s.nights}`)
     .join(",");
-  return `start=${trip.startDate}&end=${trip.endDate}&stops=${stops}&adults=${trip.adults}&currency=${trip.currency}`;
+  const days = dayTripsFor(trip.dayTripIds, trip.stops.map((s) => s.destinationId)).map((d) => d.id).join(",");
+  return `start=${trip.startDate}&end=${trip.endDate}&stops=${stops}&adults=${trip.adults}&currency=${trip.currency}${days && `&days=${days}`}`;
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -108,6 +116,10 @@ export function keptParams(params: URLSearchParams): { savedId: string | null; c
 /** The hotels screen for one stop, numbered from 1 as on the map. `kept` is keptParams' text. */
 export const hotelsPath = (trip: PlannedTrip, stopNumber: number, kept = "") =>
   `/trip/hotels?${serializeTrip(trip)}&stop=${stopNumber}${kept}`;
+
+/** The same screen with another place's hotels, for a stop that has none: `baseId` is its nearest base. */
+export const baseHotelsPath = (trip: PlannedTrip, stopNumber: number, baseId: string, kept = "") =>
+  `${hotelsPath(trip, stopNumber, kept)}&base=${baseId}`;
 
 /** The stop in a hotels link; anything missing or out of range means the first. */
 export function parseStopNumber(
