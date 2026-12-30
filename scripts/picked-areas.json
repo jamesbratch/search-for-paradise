@@ -167,5 +167,9 @@
   {"id": "area-calayan-island", "name": "Calayan Island", "countryCode": "PH", "pin": [19.3346, 121.4565], "noHotels": {"baseId": "area-pagudpud", "camping": true}},
   {"id": "area-lubang-island", "name": "Lubang Island", "countryCode": "PH", "pin": [13.7791, 120.1953], "noHotels": {"baseId": "area-calatagan", "camping": true}},
   {"id": "area-banton-island", "name": "Banton Island", "countryCode": "PH", "pin": [12.9321, 122.0728], "noHotels": {"baseId": "agoda-513608", "camping": true}},
-  {"id": "area-ambulong-island", "name": "Ambulong Island", "countryCode": "PH", "pin": [12.2149, 121.0167], "noHotels": {"baseId": "agoda-702158"}}
+  {"id": "area-ambulong-island", "name": "Ambulong Island", "countryCode": "PH", "pin": [12.2149, 121.0167], "noHotels": {"baseId": "agoda-702158"}},
+  {"id": "area-alibijaban-island", "name": "Alibijaban Island", "countryCode": "PH", "pin": [13.3447, 122.7189], "noHotels": {"baseId": "agoda-177217", "camping": true}},
+  {"id": "area-camiguin-de-babuyanes", "name": "Camiguin de Babuyanes", "countryCode": "PH", "pin": [18.9267, 121.91], "noHotels": {"baseId": "agoda-702299", "camping": true}},
+  {"id": "area-fuga-island", "name": "Fuga Island", "countryCode": "PH", "pin": [18.8687, 121.3624], "noHotels": {"baseId": "area-pagudpud", "camping": true}},
+  {"id": "area-sombrero-island-masbate", "name": "Sombrero Island (Masbate)", "countryCode": "PH", "pin": [13.1422, 122.8453], "noHotels": {"baseId": "agoda-177217", "camping": true}}
 ]

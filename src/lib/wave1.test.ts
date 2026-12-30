@@ -105,9 +105,10 @@ describe("stops without hotels", () => {
     }
   });
 
-  it("are marked for camping and homestays where people do stay: the eight approved", () => {
+  it("are marked for camping and homestays where people do stay: the approved ones", () => {
     expect(without.filter((a) => a.noHotels!.camping).map((a) => a.name).toSorted()).toEqual([
-      "Apo Island", "Banton Island", "Calayan Island", "Hundred Islands", "Jomalig Island", "Kalanggaman Island", "Limasawa Island", "Lubang Island",
+      "Alibijaban Island", "Apo Island", "Banton Island", "Calayan Island", "Camiguin de Babuyanes", "Fuga Island", "Hundred Islands",
+      "Jomalig Island", "Kalanggaman Island", "Limasawa Island", "Lubang Island", "Sombrero Island (Masbate)",
     ]);
   });
 
@@ -140,7 +141,7 @@ describe("stops without hotels", () => {
 
 describe("day trips", () => {
   it("are each from a known place with hotels, not held back, and none is also a stop", async () => {
-    expect(dayTripsSchema.parse(rawDayTrips)).toHaveLength(144);
+    expect(dayTripsSchema.parse(rawDayTrips)).toHaveLength(139);
     expect(new Set(dayTrips.map((d) => d.id)).size).toBe(dayTrips.length);
     const stopNames = new Set(placeEntries.map((e) => e.place.name));
     for (const { name, baseId } of dayTrips) {
@@ -148,6 +149,11 @@ describe("day trips", () => {
       expect(heldBackIds.includes(baseId), name).toBe(false);
       expect(stopNames.has(name), name).toBe(false);
     }
+  });
+
+  it("are at most about 55 km from their base", () => {
+    const far = dayTrips.filter((d) => d.lat !== undefined && distanceKm({ lat: d.lat!, lng: d.lng! }, getPlace(d.baseId)!) > 56); // Linapacan is 55.5
+    expect(far.map((d) => d.name)).toEqual([]);
   });
 
   it("have no position until it is confirmed", () => {

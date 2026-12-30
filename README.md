@@ -80,7 +80,8 @@ hotels in its `hotelIds`, and no other area lists those. A stop with none (`noHo
 approved tags are in `scripts/wave1-tags.json` (`npm run build:place-tags`). Positions given
 as `pin` are from GeoNames. **Hidden towns** (`src/lib/hidden-towns.ts`) can be found and added
 but are never suggested. **Day trips** (`src/data/day-trips.json`) have no nights: adding one adds
-its base as a stop, and it is kept in the trip's link as `days=`. One without a position isn't
+its base as a stop, and it is kept in the trip's link as `days=`. Each is at most about 55 km from
+its base: farther ones are stops, if people do stay there, or left out. One without a position isn't
 confirmed, so it is on no map. After adding places also run `build:airports`, `build:landmasses`
 and `npm run cf:setup`.
 

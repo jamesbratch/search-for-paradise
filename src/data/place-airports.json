@@ -3379,6 +3379,11 @@
   "name": "Mactan Cebu International Airport",
   "distanceKm": 91
  },
+ "area-alibijaban-island": {
+  "iata": "WNP",
+  "name": "Naga Airport",
+  "distanceKm": 65
+ },
  "area-allen-northern-samar": {
   "iata": "CRM",
   "name": "Catarman National Airport",
@@ -4208,6 +4213,11 @@
   "iata": "BCD",
   "name": "Bacolod-Silay International Airport",
   "distanceKm": 58
+ },
+ "area-sombrero-island-masbate": {
+  "iata": "WNP",
+  "name": "Naga Airport",
+  "distanceKm": 67
  },
  "area-sumilon-island": {
   "iata": "DGT",
