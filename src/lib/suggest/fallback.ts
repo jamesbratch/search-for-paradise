@@ -26,12 +26,32 @@ const TOO_CLOSE = 2;
 const FILLER = 3;
 
 /**
- * Where a country is best known for an interest, for when tags and hotels can't tell: Phuket and
- * Krabi are tagged for diving too. A route for that interest has one of these, if in reach.
+ * Where a country is best known for an interest, chosen by us, for when tags and hotels can't tell:
+ * Phuket and Krabi are tagged for diving too. A route for that interest has at least one of these,
+ * as far as its number of stops and the distance rule allow. Each must be tagged for the interest.
  */
 export const BEST_KNOWN: Partial<Record<CountryCode, Partial<Record<Interest, readonly string[]>>>> = {
-  // Koh Tao, and Khao Lak for the Similan Islands.
-  TH: { diving: ["agoda-17389", "agoda-17191"] },
+  PH: {
+    beaches: ["agoda-15903", "area-el-nido"], // Boracay
+    diving: ["area-moalboal", "area-coron", "area-malapascua"],
+    surf: ["agoda-18041"], // Siargao
+    // Banaue, and Loboc for Bohol, which is a region and never a stop itself.
+    nature: ["agoda-19476", "area-loboc"],
+  },
+  TH: {
+    beaches: ["koh-phi-phi", "krabi-ao-nang", "area-railay", "agoda-17198"], // Koh Samui
+    diving: ["agoda-17389", "agoda-17191"], // Koh Tao, and Khao Lak for the Similan Islands
+    nature: ["agoda-7401", "agoda-105996"], // Chiang Mai, Khao Sok
+    culture: ["agoda-7401", "agoda-17704"], // Chiang Mai, Ayutthaya
+  },
+  ID: {
+    beaches: ["area-gili-trawangan", "area-nusa-lembongan"],
+    diving: ["area-gili-trawangan", "area-nusa-penida", "area-nusa-lembongan"],
+    surf: ["area-uluwatu", "area-kuta-lombok"],
+    nature: ["area-ubud", "agoda-716194"], // Bromo
+    culture: ["area-ubud", "agoda-14018"], // Yogyakarta
+  },
+  VN: { culture: ["agoda-16552", "agoda-3738"] }, // Hoi An, Hue
 };
 
 type Candidate = {
@@ -94,6 +114,9 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
     return ids ? [ids] : [];
   });
 
+  /** Of the chosen interests with best-known places, those that none of these is one for. */
+  const missingFrom = (route: Candidate[]) => bestKnown.filter((ids) => !route.some((s) => ids.includes(s.place.id)));
+
   /** Grown from one place, adding the best next one each time: first, one best known for each interest. */
   function grow(first: Candidate) {
     const route = [first];
@@ -112,8 +135,9 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
         .filter(({ c }) => suits(c) || route.length < stops.min)
         .sort((a, b) => Number(suits(b.c)) - Number(suits(a.c)) || b.points - a.points);
       if (!options.length) break;
-      const missing = bestKnown.filter((ids) => !route.some((s) => ids.includes(s.place.id))).flat();
-      route.push((options.find(({ c }) => missing.includes(c.place.id)) ?? options[0]).c);
+      const missing = missingFrom(route);
+      const fills = (c: Candidate) => missing.filter((ids) => ids.includes(c.place.id)).length;
+      route.push(options.reduce((a, b) => (fills(b.c) > fills(a.c) ? b : a)).c);
     }
     return route;
   }
@@ -121,7 +145,13 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
   // Outward from the strongest place that has another within reach: most interests met, then most hotels.
   const matched = (c: Candidate) => c.met.length + Number(hopping && c.island !== null);
   const ranked = candidates.toSorted((a, b) => matched(b) - matched(a) || b.hotelCount - a.hotelCount);
-  const best = ranked.values().map(grow).find((route) => route.length >= 2);
+  // From the next strongest only where that one leaves out more of the best-known places.
+  let best: Candidate[] | undefined;
+  for (const first of ranked) {
+    const route = grow(first);
+    if (route.length >= 2 && (!best || missingFrom(route).length < missingFrom(best).length)) best = route;
+    if (best && !missingFrom(best).length) break;
+  }
   if (!best) return null;
   const biggest = candidates.reduce((a, b) => (b.hotelCount > a.hotelCount ? b : a)).place;
   const ordered = inShortestOrder(best, biggest);

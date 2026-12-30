@@ -540,8 +540,9 @@ from our own list instead (`src/lib/suggest/fallback.ts`), labelled as ours, wit
 again". It uses only places with tags and with hotels. It starts from the strongest place, the one
 meeting most of the chosen interests and then with most hotels, and adds stops outward from it,
 counting each interest once and keeping them near each other. Where tags can't tell which place a
-country is best known for, `BEST_KNOWN` in that file does: a diving route in Thailand has Koh Tao or
-Khao Lak (for the Similans). It sets the number of stops by the pace, and gives the leg cards' rough guides, never a time. Island hopping is met by
+country is best known for, our own list `BEST_KNOWN` in that file does: a beach route in the
+Philippines has Boracay or El Nido, and so on by country and interest, as far as the number of stops
+and the distance rule allow. Each place on it must be tagged for the interest. It sets the number of stops by the pace, and gives the leg cards' rough guides, never a time. Island hopping is met by
 stops on two islands or more; there is no data for Budget and Luxury, so the route says they
 aren't matched. It counts towards none of the limits below and isn't cached. Neurons are still
 counted: a request that timed out may have used them. Where our list has fewer than two places

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isHeldBack } from "../held-back";
 import { placeEntries } from "../place-index";
 import { transportFor } from "../transport";
 import { BEST_KNOWN, fallbackRoute } from "./fallback";
@@ -23,22 +24,22 @@ const option = (place: Place) => ({ place, hotelCount: hotels.get(place.id)! });
 
 describe("the Philippines, 2 to 30 January, for diving, island hopping, nature and surf", () => {
   it("relaxed: 3 longer stops", () => {
-    expect(stopsOf({ pace: "relaxed" })).toEqual([["Siquijor Island", 10], ["Camiguin", 9], ["Siargao Island", 9]]);
+    expect(stopsOf({ pace: "relaxed" })).toEqual([["Moalboal", 10], ["Loboc", 8], ["Siargao Island", 10]]);
   });
 
   it("balanced: 4 stops on 4 islands, each next to the one before", () => {
-    expect(stopsOf()).toEqual([["Moalboal", 7], ["Siquijor Island", 7], ["Camiguin", 7], ["Siargao Island", 7]]);
+    expect(stopsOf()).toEqual([["Moalboal", 8], ["Siquijor Island", 7], ["Loboc", 6], ["Siargao Island", 7]]);
     expect(route()).toMatchObject({
       title: "Moalboal to Siargao Island",
       chips: ["Diving & snorkelling", "Island hopping", "Nature & hiking", "Surf"],
       summary:
-        "Diving & snorkelling: Moalboal, Siquijor Island and Camiguin. Island hopping: stops on 4 islands. Nature & hiking: every stop. Surf: Siargao Island.",
+        "Diving & snorkelling: Moalboal and Siquijor Island. Island hopping: stops on 4 islands. Nature & hiking: every stop. Surf: Siargao Island.",
     });
   });
 
   it("packed: 6 stops", () => {
     expect(stopsOf({ pace: "packed" })).toEqual([
-      ["Malapascua", 4], ["Moalboal", 5], ["Panglao", 4], ["Siquijor Island", 5], ["Camiguin", 5], ["Siargao Island", 5],
+      ["Moalboal", 5], ["Siquijor Island", 5], ["Panglao", 4], ["Loboc", 4], ["Camiguin", 5], ["Siargao Island", 5],
     ]);
   });
 
@@ -80,12 +81,41 @@ describe("the strongest place for the interests", () => {
     expect(Math.max(...stops.map((s) => met(s.place.id)))).toBe(2);
   });
 
-  it("best-known places are real, in their country, and tagged for the interest", () => {
+  it("has Boracay or El Nido with it for beaches in the Philippines", () => {
+    expect(stopsOf({ interests: ["beaches"], pace: "relaxed" })).toEqual([["Boracay Island", 10], ["Mactan (Lapu-Lapu)", 9], ["Camotes Islands", 9]]);
+    expect(stopsOf({ interests: ["beaches"] })).toEqual([["Boracay Island", 7], ["Camotes Islands", 7], ["Mactan (Lapu-Lapu)", 7], ["Panglao", 7]]);
+    expect(stopsOf({ interests: ["beaches"], pace: "packed" })).toEqual([
+      ["Boracay Island", 5], ["Bantayan Island", 5], ["Camotes Islands", 5], ["Mactan (Lapu-Lapu)", 5], ["Panglao", 4], ["Siquijor Island", 4],
+    ]);
+  });
+
+  it("has a best-known place for each interest, alone or with another, at every pace and length", () => {
+    const interests = Object.keys(INTERESTS) as Interest[];
+    const pairs = interests.flatMap((a, n) => interests.slice(n).map((b) => [...new Set([a, b])]));
+    const without: string[] = [];
+    for (const countryCode of Object.keys(BEST_KNOWN) as (keyof typeof BEST_KNOWN)[]) {
+      for (const pace of PACE_IDS) {
+        for (const endDate of ["2027-01-04", "2027-01-12", "2027-01-30"]) {
+          for (const chosen of pairs) {
+            const ids = route({ countryCode, interests: chosen, pace, endDate })!.stops.map((s) => s.place.id);
+            for (const i of chosen) {
+              const best = BEST_KNOWN[countryCode]![i];
+              if (best && !best.some((id) => ids.includes(id))) without.push(`${countryCode} ${pace} ${endDate} ${chosen}: ${i}`);
+            }
+          }
+        }
+      }
+    }
+    expect(without).toEqual([]);
+  }, 20_000);
+
+  it("best-known places are real, not held back, in their country, and tagged for the interest", () => {
     for (const [country, byInterest] of Object.entries(BEST_KNOWN)) {
       for (const [interest, ids] of Object.entries(byInterest)) {
         for (const id of ids) {
           expect(placeEntries.find((e) => e.place.id === id)?.place.countryCode).toBe(country);
-          expect(meets(id, [interest as Interest])).toEqual([interest]);
+          expect(isHeldBack(id), id).toBe(false);
+          expect(meets(id, [interest as Interest]), id).toEqual([interest]);
         }
       }
     }
