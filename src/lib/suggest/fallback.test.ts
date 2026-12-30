@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { placeEntries } from "../place-index";
 import { transportFor } from "../transport";
-import { fallbackRoute } from "./fallback";
+import { BEST_KNOWN, fallbackRoute } from "./fallback";
+import { meets } from "./interest-tags";
 import { type Interest, INTERESTS, maxNightsAStop, PACES, type Pace, type SuggestRequest } from "./options";
 import { isSameStay } from "./near-stops";
 import { tagsOf } from "./place-tags";
@@ -43,6 +44,51 @@ describe("the Philippines, 2 to 30 January, for diving, island hopping, nature a
 
   it("gives the leg cards' own guide between stops, not a time", () => {
     expect(route()!.stops.map((s) => s.travel)).toEqual([undefined, ...Array(3).fill("Usually ferry, boat, bus or van")]);
+  });
+});
+
+describe("the strongest place for the interests", () => {
+  const PACE_IDS = Object.keys(PACES) as Pace[];
+  const names = (change: Partial<SuggestRequest>) => route(change)!.stops.map((s) => s.place.name);
+
+  it("is on the route: Siargao for surf in the Philippines", () => {
+    for (const pace of PACE_IDS) expect(names({ interests: ["surf"], pace }), pace).toContain("Siargao Island");
+    expect(stopsOf({ interests: ["surf"] })).toEqual([["La Union", 7], ["Baler", 7], ["Catanduanes", 7], ["Siargao Island", 7]]);
+  });
+
+  it("is on the route: Canggu and Uluwatu for surf in Indonesia", () => {
+    for (const pace of PACE_IDS) expect(names({ countryCode: "ID", interests: ["surf"], pace }), pace).toEqual(expect.arrayContaining(["Canggu", "Uluwatu"]));
+  });
+
+  it("has Koh Tao or Khao Lak with it for diving in Thailand, on short trips and with other interests too", () => {
+    for (const pace of PACE_IDS) {
+      for (const endDate of ["2027-01-04", "2027-01-12", "2027-01-30"]) {
+        for (const interests of [["diving"], ["diving", "beaches"], ["diving", "island-hopping"], ["diving", "food"], ["diving", "culture"]] as Interest[][]) {
+          const stops = route({ countryCode: "TH", interests, pace, endDate })!.stops.map((s) => s.place.id);
+          expect(stops.some((id) => BEST_KNOWN.TH!.diving!.includes(id)), `${pace} ${endDate} ${interests}: ${stops}`).toBe(true);
+        }
+      }
+    }
+    expect(names({ countryCode: "TH", interests: ["diving"] })).toContain("Phuket");
+  });
+
+  it("is the one meeting most interests, and only then the one with most hotels", () => {
+    // Phuket has the most hotels, but meets only one.
+    expect(meets("phuket", ["nature", "beaches"])).toEqual(["beaches"]);
+    const stops = route({ countryCode: "TH", interests: ["nature", "beaches"], pace: "relaxed" })!.stops;
+    const met = (id: string) => ["beaches", "nature"].filter((i) => meets(id, [i as Interest]).length).length;
+    expect(Math.max(...stops.map((s) => met(s.place.id)))).toBe(2);
+  });
+
+  it("best-known places are real, in their country, and tagged for the interest", () => {
+    for (const [country, byInterest] of Object.entries(BEST_KNOWN)) {
+      for (const [interest, ids] of Object.entries(byInterest)) {
+        for (const id of ids) {
+          expect(placeEntries.find((e) => e.place.id === id)?.place.countryCode).toBe(country);
+          expect(meets(id, [interest as Interest])).toEqual([interest]);
+        }
+      }
+    }
   });
 });
 

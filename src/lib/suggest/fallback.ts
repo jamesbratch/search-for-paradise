@@ -5,7 +5,7 @@ import { buildLeg, legHint } from "../legs";
 import type { SearchEntry } from "../place-search";
 import { transportFor } from "../transport";
 import { nightsBetween, splitNightsByWeight } from "../trip-logic";
-import type { Place } from "../types";
+import type { CountryCode, Place } from "../types";
 import { coveredBy, HOPPING, meets, summaryOf } from "./interest-tags";
 import { type Interest, INTERESTS, type Pace, stopRange, type SuggestRequest } from "./options";
 import { isSameStay, resortFor } from "./near-stops";
@@ -24,6 +24,15 @@ const TOO_CLOSE_KM = 15;
 const TOO_CLOSE = 2;
 /** For a stop that meets none of the interests. */
 const FILLER = 3;
+
+/**
+ * Where a country is best known for an interest, for when tags and hotels can't tell: Phuket and
+ * Krabi are tagged for diving too. A route for that interest has one of these, if in reach.
+ */
+export const BEST_KNOWN: Partial<Record<CountryCode, Partial<Record<Interest, readonly string[]>>>> = {
+  // Koh Tao, and Khao Lak for the Similan Islands.
+  TH: { diving: ["agoda-17389", "agoda-17191"] },
+};
 
 type Candidate = {
   place: Place;
@@ -80,10 +89,14 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
     );
   };
 
-  /** Grown from one place, adding the best next one each time. */
+  const bestKnown = interests.flatMap((i) => {
+    const ids = BEST_KNOWN[request.countryCode]?.[i];
+    return ids ? [ids] : [];
+  });
+
+  /** Grown from one place, adding the best next one each time: first, one best known for each interest. */
   function grow(first: Candidate) {
     const route = [first];
-    let points = worth([], first);
     while (route.length < wantedStops) {
       const options = candidates
         .filter((c) => !route.some((s) => isSameStay(s, c)))
@@ -99,16 +112,19 @@ export function fallbackRoute(request: SuggestRequest, entries: SearchEntry[]): 
         .filter(({ c }) => suits(c) || route.length < stops.min)
         .sort((a, b) => Number(suits(b.c)) - Number(suits(a.c)) || b.points - a.points);
       if (!options.length) break;
-      route.push(options[0].c);
-      points += options[0].points;
+      const missing = bestKnown.filter((ids) => !route.some((s) => ids.includes(s.place.id))).flat();
+      route.push((options.find(({ c }) => missing.includes(c.place.id)) ?? options[0]).c);
     }
-    return { route, points: points + (hopping && islandsIn(route).size >= 2 ? NEW_INTEREST : 0) };
+    return route;
   }
 
-  const [best] = candidates.map(grow).filter(({ route }) => route.length >= 2).sort((a, b) => b.points - a.points);
+  // Outward from the strongest place that has another within reach: most interests met, then most hotels.
+  const matched = (c: Candidate) => c.met.length + Number(hopping && c.island !== null);
+  const ranked = candidates.toSorted((a, b) => matched(b) - matched(a) || b.hotelCount - a.hotelCount);
+  const best = ranked.values().map(grow).find((route) => route.length >= 2);
   if (!best) return null;
   const biggest = candidates.reduce((a, b) => (b.hotelCount > a.hotelCount ? b : a)).place;
-  const ordered = inShortestOrder(best.route, biggest);
+  const ordered = inShortestOrder(best, biggest);
   // A little longer where more of the interests are met; two stops share the nights evenly, so neither has over half.
   const split = splitNightsByWeight(nights, ordered.map((s) => (ordered.length === 2 ? 1 : 4 + s.met.length)));
   if (!split.ok) return null;
