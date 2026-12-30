@@ -152,7 +152,7 @@ describe("StopCard: things to do", () => {
       klook: { placeId: "phuket", klookId: 7, kind: "city", slug: "phuket", sourceUrl: "https://www.klook.com/destination/c7-phuket/" },
     });
     expect(html).toContain("Things to do in Phuket on Klook");
-    expect(html).toContain('href="https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=111906"');
+    expect(html).toContain('href="https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=151376"');
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="sponsored noopener noreferrer"');
     expect(html).toMatch(/on Klook.*>Affiliate<\/span>/);
@@ -162,7 +162,7 @@ describe("StopCard: things to do", () => {
   it("searches Klook for a place without an id", () => {
     const html = card("area-malapascua");
     expect(html).toContain("Things to do in Malapascua on Klook");
-    expect(html).toContain('href="https://www.klook.com/search/result/?query=Malapascua&amp;aid=111906"');
+    expect(html).toContain('href="https://www.klook.com/search/result/?query=Malapascua&amp;aid=151376"');
   });
 
   it("links each Gili island to the Gili Islands page, and says so", () => {
@@ -170,7 +170,7 @@ describe("StopCard: things to do", () => {
       const html = card(id, { klook: klookDestinationsFor([id])[id] });
       expect(html, id).toContain("Things to do in the Gili Islands on Klook");
       expect(html, id).toContain(
-        'href="https://www.klook.com/destination/p50292740-gili-islands/1-things-to-do/?aid=111906"',
+        'href="https://www.klook.com/destination/p50292740-gili-islands/1-things-to-do/?aid=151376"',
       );
     }
   });

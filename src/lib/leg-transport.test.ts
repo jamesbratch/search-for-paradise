@@ -96,7 +96,7 @@ describe("Klook's private transfers", () => {
   it("are offered once, at the end that is an airport town or a hub", () => {
     expect(legTransport({ leg: leg(LOBOC, PANGLAO) }).secondaryCta).toEqual({
       provider: "klook",
-      href: "https://www.klook.com/search/result/?query=Panglao+private+transfer&aid=111906",
+      href: "https://www.klook.com/search/result/?query=Panglao+private+transfer&aid=151376",
       label: "Private transfers on Klook",
     });
     expect(legTransport({ leg: leg(PANGLAO, LOBOC) }).secondaryCta?.href).toContain("query=Panglao+");

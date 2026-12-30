@@ -1,7 +1,7 @@
 // Klook affiliate links for "Things to do". Plain functions, safe for the browser.
 // Links only: no Klook widget or script, and no Klook content is stored or copied.
 
-export const KLOOK_AID = "111906";
+export const KLOOK_AID = "151376";
 export const KLOOK_REL = "sponsored noopener noreferrer";
 
 /**
@@ -27,7 +27,7 @@ const KLOOK = "https://www.klook.com";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
- * "https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=111906", or
+ * "https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=151376", or
  * null if the id or slug could not make a valid address.
  */
 export function klookDestinationUrl({

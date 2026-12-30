@@ -36,13 +36,13 @@ function expectAffiliateLink(href: string) {
 describe("klookDestinationUrl", () => {
   it("builds a city's things-to-do page from a c id", () => {
     expect(klookDestinationUrl(phuket)).toBe(
-      "https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=111906",
+      "https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=151376",
     );
   });
 
   it("builds a place's page from a p id", () => {
     expect(klookDestinationUrl(kohLanta)).toBe(
-      "https://www.klook.com/destination/p60271758-koh-lanta/1-things-to-do/?aid=111906",
+      "https://www.klook.com/destination/p60271758-koh-lanta/1-things-to-do/?aid=151376",
     );
   });
 
@@ -73,11 +73,11 @@ describe("klookSearchUrl", () => {
 describe("klookLink", () => {
   it("goes to the destination page when there is an id, else to the search", () => {
     expect(klookLink("Phuket", phuket)).toEqual({
-      href: "https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=111906",
+      href: "https://www.klook.com/destination/c7-phuket/1-things-to-do/?aid=151376",
       source: "destination",
     });
     expect(klookLink("Gili Air")).toEqual({
-      href: "https://www.klook.com/search/result/?query=Gili+Air&aid=111906",
+      href: "https://www.klook.com/search/result/?query=Gili+Air&aid=151376",
       source: "search",
     });
     expect(klookLink("Phuket", { ...phuket, slug: "" }).source).toBe("search");

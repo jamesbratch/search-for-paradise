@@ -15,7 +15,7 @@ const render = (klook?: KlookDestination) =>
 it("has a working Klook link when we have no Klook page for the place, or a bad one", () => {
   const broken = { placeId: place.id, klookId: 0, kind: "city", slug: "Not a slug", sourceUrl: "" } as KlookDestination;
   for (const html of [render(), render(broken)]) {
-    expect(html).toContain('href="https://www.klook.com/search/result/?query=Koh+Samui&amp;aid=111906"');
+    expect(html).toContain('href="https://www.klook.com/search/result/?query=Koh+Samui&amp;aid=151376"');
     expect(html).toContain("Things to do in Koh Samui on Klook");
   }
 });

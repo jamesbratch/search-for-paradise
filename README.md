@@ -316,7 +316,7 @@ Endpoints (`src/lib/flights/service.ts`):
 ## Things to do (Klook)
 
 Each stop card links "Things to do in <place> on Klook", with our affiliate id
-`aid=111906` on every link (always `www.klook.com`, never `s.klook.com`), in a new tab
+`aid=151376` on every link (always `www.klook.com`, never `s.klook.com`), in a new tab
 with `rel="sponsored noopener noreferrer"` and the "Affiliate" tag. A place listed in `data/klook-destinations.json`
 goes to its destination page (`/destination/c7-phuket/1-things-to-do/` for a Klook city,
 `p…` for a Klook place); any other goes to Klook's search for its name. The ids come
