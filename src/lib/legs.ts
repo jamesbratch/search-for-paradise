@@ -97,8 +97,8 @@ export function legHint(leg: Leg): string {
   return leg.guide === "flight" ? LEG_GUIDE_TEXT.long : LEG_GUIDE_TEXT[leg.guide];
 }
 
-/** 12Go, as our affiliate link. No place names or dates in it: we keep none of 12Go's. */
-export const TWELVE_GO_HOME = `https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}`;
+/** 12Go, as our affiliate link, for a day of travel (YYYY-MM-DD). No place names in it: we keep none of 12Go's. */
+export const twelveGoLink = (date: string) => `https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}&date=${date}`;
 
 export type Leg = {
   from: Place;

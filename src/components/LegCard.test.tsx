@@ -44,9 +44,11 @@ describe("LegCardView", () => {
     ]) {
       const html = render(from, to);
       expect(html.match(/<a [^>]*12go\.asia[^>]*>/g)).toEqual([
-        expect.stringContaining('href="https://12go.asia/?z=17995494&amp;sub_id=sfp-deeplink" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"'),
+        expect.stringContaining('href="https://12go.asia/?z=17995494&amp;sub_id=sfp-deeplink&amp;date=2027-01-05" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"'),
       ]);
       expect(html).toContain(words);
+      // Our own words, just before the link.
+      expect(html).toContain('<p class="mt-1">Your travel day for this leg: Tue 5 Jan 2027</p><a ');
       expect(html).not.toMatch(/typical|timetable|checking 12Go|unavailable|<button|<iframe/i);
     }
   });

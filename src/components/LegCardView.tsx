@@ -13,6 +13,7 @@ import {
   replacedAirportLines,
   ticketAirportsText,
 } from "@/lib/flights/preview";
+import { formatTravelDayWithYear } from "@/lib/format";
 import { boatTierText, type LegTransport, type PartnerCta, roadTierText } from "@/lib/leg-transport";
 import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
 import { legPierNote } from "@/lib/piers";
@@ -71,6 +72,7 @@ export function LegCardView({
         <FlightLines leg={leg} flight={flight} flights={flights} checking={flightsChecking} cta={secondaryCta} />
       )}
       <PierNote note={legPierNote(from, to)} className="my-1.5" />
+      <p className="mt-1">Your travel day for this leg: {formatTravelDayWithYear(leg.date)}</p>
       <PartnerLink
         cta={{ ...primaryCta, label: isFlight ? QUIET_SEARCH_ACTION : SEARCH_LABEL }}
         leg={leg}

@@ -191,8 +191,9 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
   request to 12Go from our server or scripts, and none of their data stored**: no timetables,
   prices, times or place names (`src/lib/twelve-go.test.ts` checks). Until the dashboard's own
   link format and widgets are added (`docs/12go-official-widgets.md`), every 12Go link is
-  `https://12go.asia/?z=17995494&sub_id=sfp-deeplink`, without places or dates: we never guess
-  12Go's name for a place.
+  `https://12go.asia/?z=17995494&sub_id=sfp-deeplink&date=YYYY-MM-DD` with the leg's day, without
+  places: we never guess 12Go's name for one. The card says that day in our own words beside it
+  ("Your travel day for this leg: Tue 5 Jan 2027"); the date is never passed into 12Go's form code.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`, and have the "Affiliate" tag, as Aviasales' and
   Klook's do; the route list ends with one sentence saying what it means

@@ -1,7 +1,7 @@
 import { FLIGHT_BUTTON } from "./flights/preview";
 import { needsRoadToHarbour } from "./harbours";
 import { klookSearchUrl } from "./klook";
-import { isFlightLeg, type Leg, TWELVE_GO_HOME } from "./legs";
+import { isFlightLeg, type Leg, twelveGoLink } from "./legs";
 
 // What one leg's card shows, as one object. Nothing here is estimated: road distances are
 // only ever a routing provider's, and nothing comes from 12Go, which is only linked to.
@@ -99,7 +99,7 @@ export function legTransport({
     modes: modesOf[tier](),
     ...(tier === "road" && road && { roadDistanceKm: road.distanceKm, ...(road.driveTimeMin && { driveTimeMin: road.driveTimeMin }) }),
     local,
-    primaryCta: { provider: "12go", href: TWELVE_GO_HOME },
+    primaryCta: { provider: "12go", href: twelveGoLink(leg.date) },
     ...(secondaryCta && { secondaryCta }),
   };
 }

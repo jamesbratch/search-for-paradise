@@ -33,6 +33,9 @@ export const formatDatesWithYear = (start: string, end: string) =>
 /** "Fri 5 Feb" */
 export const formatTravelDay = (isoDate: string) => weekdayDayMonth.format(toDate(isoDate));
 
+/** "Fri 5 Feb 2027" */
+export const formatTravelDayWithYear = (isoDate: string) => `${formatTravelDay(isoDate)} ${isoDate.slice(0, 4)}`;
+
 /** "1 night", "4 nights" */
 export const formatNights = (nights: number) =>
   `${nights} ${nights === 1 ? "night" : "nights"}`;

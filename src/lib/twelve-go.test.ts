@@ -17,8 +17,7 @@ it("nothing of ours names a 12Go address but the affiliate link, or keeps a file
     [...readFileSync(file, "utf8").matchAll(/https?:\/\/[\w.-]*(?:12go|trainbusferry)\.[^\s"'`]*/gi)].map(([url]) => `${file}: ${url}`),
   );
   expect(addresses).toEqual([
-    "src/lib/legs.ts: https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}",
-    "scripts/mobile-checks.mjs: https://12go.asia/?z=17995494&sub_id=sfp-deeplink",
+    "src/lib/legs.ts: https://12go.asia/?z=${TWELVE_GO_AFFILIATE_ID}&sub_id=${DEEPLINK_SUB_ID}&date=${date}",
   ]);
   expect(readdirSync("data").filter((name) => /12go/i.test(name))).toEqual([]);
 });

@@ -216,7 +216,9 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         assert.deepEqual(await page.run(covered), [], `${height} px high`);
         // Only links lead to 12Go and nothing frames it.
         assert.ok(await page.run(`document.querySelector("iframe") === null && ![...document.querySelectorAll("button")].some((b) => b.textContent.includes("on 12Go"))`));
-        assert.ok(await page.run(`[...document.querySelectorAll('a[data-link-source="12go"]')].every((a) => a.target === "_blank" && a.href === "https://12go.asia/?z=17995494&sub_id=sfp-deeplink")`));
+        assert.ok(await page.run(`[...document.querySelectorAll('a[data-link-source="12go"]')].every((a) => a.target === "_blank" && /^https:\\/\\/12go\\.asia\\/\\?z=17995494&sub_id=sfp-deeplink&date=\\d{4}-\\d\\d-\\d\\d$/.test(a.href))`));
+        // One per leg, each with its own day.
+        assert.equal(await page.run(`new Set([...document.querySelectorAll('a[data-link-source="12go"]')].map((a) => a.href)).size`), stops.length - 1);
         await page.shot(`trip-bottom-bar-${height}`);
         // The very end of the list clears the bar too.
         const end = await page.run(`(() => { const list = document.querySelector('[aria-label="Itinerary"] > div'); list.scrollTop = list.scrollHeight; return [list.lastElementChild.getBoundingClientRect().bottom, list.parentElement.querySelector(":scope > footer").getBoundingClientRect().top]; })()`);

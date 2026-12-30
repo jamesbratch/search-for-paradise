@@ -21,7 +21,7 @@ const [KOH_RONG, KEP] = ["agoda-711920", "agoda-18910"];
 const [CEBU, SIARGAO] = ["agoda-4001", "agoda-18041"];
 const [SIDEMEN, LOVINA] = ["area-sidemen", "area-lovina"];
 
-const TWELVE_GO = { provider: "12go", href: "https://12go.asia/?z=17995494&sub_id=sfp-deeplink" };
+const TWELVE_GO = { provider: "12go", href: "https://12go.asia/?z=17995494&sub_id=sfp-deeplink&date=2027-02-06" };
 
 describe("flight legs", () => {
   const aviasales = { provider: "aviasales", href: LIVE, label: "See live flights" };
