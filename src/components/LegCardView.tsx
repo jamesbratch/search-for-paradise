@@ -18,6 +18,8 @@ import {
 import { boatNote, crossesWater } from "@/lib/islands";
 import { boatTierText, type LegTransport, type PartnerCta, roadTierText } from "@/lib/leg-transport";
 import { flightAirportsText, guideText, isFlightLeg, type Leg } from "@/lib/legs";
+import { legPierNote } from "@/lib/piers";
+import { PierNote } from "./PierNote";
 import {
   boatsFirst,
   formatDurationRange,
@@ -116,6 +118,7 @@ export function LegCardView({
       {isFlight && (
         <FlightLines leg={leg} flight={flight} flights={flights} checking={flightsChecking} cta={secondaryCta} />
       )}
+      <PierNote note={legPierNote(from, to)} className="my-1.5" />
       {status && (
         <p role="status" className="mt-0.5 text-slate-600">
           {status}

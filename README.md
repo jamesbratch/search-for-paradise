@@ -513,6 +513,12 @@ GOV.UK by itself. Nor are they among the chips or the map's places to add. Peopl
 for them and add them: they then carry a warning with a link to the country's GOV.UK page, in the
 search, the list of places, the trip card, the hotels page and a shared trip.
 
+An island may itself be outside such an area while its boats leave from inside one. `src/lib/piers.ts`
+has the mainland piers for Koh Chang, Koh Mak and Koh Kood, with where each position is from and how
+far it is from the Thailand–Cambodia land border (Natural Earth). Laem Sok, the pier for Koh Kood and
+for some boats to Koh Mak, is 15.9 km from it, inside GOV.UK's 20 km: those two islands' trip cards,
+leg cards to and from the mainland, and shared trips say so. They are still suggested as before.
+
 **Order.** Every route's stops, the AI's and ours, are put in the shortest order in a straight line,
 finishing an island before leaving it (`src/lib/suggest/route-order.ts`). The distance rule: a route
 is dropped if any stop is more than 700 km from every other stop on it.

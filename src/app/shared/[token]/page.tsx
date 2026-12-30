@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdviceWarning } from "@/components/AdviceWarning";
+import { PierNote } from "@/components/PierNote";
+import { pierNote } from "@/lib/piers";
 import { SiteFooter } from "@/components/PrivacyLink";
 import { RoutePreview } from "@/components/RoutePreview";
 import { SaveTrip } from "@/components/SaveTrip";
@@ -54,6 +56,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
               </span>
             </div>
             <AdviceWarning place={getPlace(stop.destinationId)!} className="mt-2" />
+            <PierNote note={pierNote(getPlace(stop.destinationId)!)} className="mt-2 text-sm" />
           </li>
         ))}
       </ol>
