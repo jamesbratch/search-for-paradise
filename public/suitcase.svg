@@ -1,0 +1,6 @@
+<!-- brand/favicon.png's suitcase as shapes, for the sign-in page: checked against it pixel by pixel, with its straight sides carried on
+     below the picture's edge (y = 512). Its bottom is open on purpose: the panel's edge cuts it off. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="614" viewBox="0 0 512 614">
+  <path d="M15.7 640V342.8a86.5 86.5 0 0 1 86.5-86.5h308.4a86.5 86.5 0 0 1 86.5 86.5V640" fill="#f5a6e6" stroke="#000" stroke-width="31"/>
+  <path d="M106.1 640V71.6a56 56 0 0 1 56-56H351.1a56 56 0 0 1 56 56V640M166.3 640V256M346.9 640V256" fill="none" stroke="#000" stroke-width="31"/>
+</svg>

@@ -19,7 +19,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   return (
     <>
       <main className="flex-1 md:grid md:grid-cols-2">
-        <div className="bg-linear-to-b from-pink to-white px-4 pt-2 md:flex md:flex-col md:to-pink/30 md:px-6 md:pt-8 md:pb-12 lg:px-12">
+        <div className="bg-linear-to-b from-pink to-white px-4 pt-2 md:flex md:flex-col md:to-pink/30 md:px-6 md:pt-8 lg:px-12">
           <div className="mx-auto w-full max-w-md">
             <SiteHeader />
             <h1 className="mt-1 text-2xl font-semibold md:mt-14 md:text-4xl">Save your trips</h1>
@@ -27,11 +27,11 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
               Keep your trips, open them on any device, and share them with whoever you’re travelling with.
             </p>
           </div>
-          {/* The logo's own suitcase: about half the panel's height, or what the text leaves on a short window.
-              Lazy, so phones don't load it. */}
+          {/* The favicon's suitcase, cut off by the panel's bottom edge: 400px wide, or as large as the text
+              leaves room for. Lazy, so phones don't load it. */}
           <div className="relative mt-8 hidden min-h-40 flex-1 md:block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/suitcase.webp" alt="" loading="lazy" width={456} height={900} className="absolute inset-x-0 bottom-0 mx-auto h-[min(42vh,30rem)] max-h-full w-auto" />
+            <img src="/suitcase.svg" alt="" loading="lazy" width={512} height={614} className="absolute inset-x-0 bottom-0 mx-auto h-full max-h-[30rem] w-full object-contain object-bottom" />
           </div>
         </div>
         {/* From md up, the space above puts this heading level with the other one. */}

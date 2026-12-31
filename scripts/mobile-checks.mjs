@@ -449,7 +449,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         const seen = await page.run(`(() => {
           const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, width: r.width, middle: (r.left + r.right) / 2 }; };
           const button = (text) => box([...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === text));
-          const suitcase = document.querySelector('img[src="/suitcase.webp"]');
+          const suitcase = document.querySelector('img[src="/suitcase.svg"]');
           return { google: button("Continue with Google"), email: button("Email me a sign-in link"), left: box(document.querySelector("h1")), right: box(document.querySelector("h2")), suitcase: box(suitcase), text: box(document.querySelector("h1 + p")), panel: box(suitcase.parentElement.parentElement), wide: document.documentElement.scrollWidth };
         })()`);
         const at = `${width}×${height}: ${JSON.stringify(seen)}`;
@@ -458,10 +458,13 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         if (width >= 768) {
           assert.ok(Math.abs(seen.left.top - seen.right.top) < 1, `the headings aren't level at ${at}`);
           const { suitcase, panel, text } = seen;
-          assert.ok(panel.bottom - suitcase.bottom >= 32 && suitcase.top - text.bottom >= 24 && Math.abs(suitcase.width / suitcase.height - 456 / 900) < 0.01, `the suitcase is cut off, squashed or on the text at ${at}`);
+          // Drawn whole in its box, standing on the box's bottom edge.
+          const drawn = Math.min(suitcase.width, (suitcase.height * 512) / 614);
+          const top = suitcase.bottom - (drawn * 614) / 512;
+          assert.ok(Math.abs(panel.bottom - suitcase.bottom) < 0.5, `a gap under the suitcase at ${at}`);
+          assert.ok(top - text.bottom >= 24, `the suitcase is on the text at ${at}`);
           assert.ok(Math.abs(suitcase.middle - panel.middle) < 1, `the suitcase isn't in the middle at ${at}`);
-          const share = suitcase.height / panel.height;
-          assert.ok(share >= 0.4 && share <= 0.51, `the suitcase is ${share} of the panel at ${at}`);
+          assert.ok(height >= 900 && width >= 1440 ? Math.abs(drawn - 400) < 2 : drawn >= 240, `the suitcase is ${drawn} px wide at ${at}`);
         } else assert.equal(seen.suitcase.height, 0);
         assert.deepEqual(page.errors, []);
         await page.shot(`sign-in-${width}x${height}`);
