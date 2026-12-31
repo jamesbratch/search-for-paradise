@@ -14,8 +14,9 @@ await mkdir("public", { recursive: true });
 // LOGO_WIDTH in src/components/SiteLogo.tsx, for 1x, 2x and 3x screens.
 for (const scale of [1, 2, 3]) await writeFile(`public/logo-${scale}x.png`, await png(sharp(LOGO).resize(228 * scale)));
 
-// The whole suitcase at the logo's right end, for the sign-in page (the favicon's is cut off): cropped, nothing else.
-await writeFile("public/suitcase.png", await png(sharp(LOGO).extract({ left: 1892, top: 195, width: 151, height: 298 })));
+// The whole suitcase at the logo's right end, for the sign-in page (the favicon's is cut off): cropped, and enlarged for sharp
+// screens, as the original is only 295 pixels tall.
+await writeFile("public/suitcase.webp", await sharp(LOGO).extract({ left: 1892, top: 195, width: 151, height: 298 }).resize({ height: 900 }).webp({ quality: 88 }).toBuffer());
 
 await writeFile("public/icon.png", await icon(32));
 await writeFile("public/icon-192.png", await icon(192));

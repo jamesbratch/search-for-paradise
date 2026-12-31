@@ -27,10 +27,11 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
               Keep your trips, open them on any device, and share them with whoever you’re travelling with.
             </p>
           </div>
-          {/* The logo's own suitcase. Lazy, so phones don't load it. */}
-          <div className="mx-auto mt-auto hidden w-full max-w-md pt-12 md:block">
+          {/* The logo's own suitcase: about half the panel's height, or what the text leaves on a short window.
+              Lazy, so phones don't load it. */}
+          <div className="relative mt-8 hidden min-h-40 flex-1 md:block">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/suitcase.png" alt="" loading="lazy" width={75} height={148} />
+            <img src="/suitcase.webp" alt="" loading="lazy" width={456} height={900} className="absolute inset-x-0 bottom-0 mx-auto h-[min(42vh,30rem)] max-h-full w-auto" />
           </div>
         </div>
         {/* From md up, the space above puts this heading level with the other one. */}
