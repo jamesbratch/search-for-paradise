@@ -51,7 +51,7 @@ export default async function TotalsPage() {
           </table>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter width="max-w-5xl" />
     </>
   );
 }

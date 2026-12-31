@@ -126,6 +126,48 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         assert.deepEqual(page.errors, []);
       }
     }],
+    ["forms: the main button pinned on phones and under the form on wider screens, and no Budget or Luxury", async () => {
+      const read = `(() => {
+        const form = document.querySelector("main form"); const bar = form.lastElementChild; const button = bar.querySelector("button[type=submit]").getBoundingClientRect();
+        return { position: getComputedStyle(bar).position, gap: button.top - bar.previousElementSibling.getBoundingClientRect().bottom, bottom: innerHeight - bar.getBoundingClientRect().bottom, scrolls: document.documentElement.scrollHeight > innerHeight,
+          interests: [...document.querySelectorAll("button[aria-pressed]")].map((b) => b.textContent) };
+      })()`;
+      for (const [width, height] of [[390, 664], [768, 1024], [1440, 900]]) {
+        const page = await open(width === 390 ? {} : { width, height, touch: false });
+        if (width === 390) await page.setSize(width, height);
+        for (const path of ["/", "/suggest?country=PH&interests=budget,food"]) {
+          await page.goto(path);
+          await page.until(`document.querySelector("main form button[type=submit]") !== null`);
+          await wait(300);
+          const form = await page.run(read);
+          if (width === 390) {
+            // In sight before any scrolling: at the screen's edge where the form is longer than the screen.
+            assert.ok(form.position === "sticky" && form.bottom >= 0 && form.scrolls, `${path} ${JSON.stringify(form)}`);
+            if (path !== "/") assert.equal(Math.round(form.bottom), 0);
+          }
+          else assert.ok(form.position === "static" && form.gap > 0 && form.gap <= 40, `${path} at ${width}: ${JSON.stringify(form)}`);
+          if (path !== "/") assert.deepEqual(form.interests, ["Beaches", "Diving & snorkelling", "Island hopping", "Nightlife", "Food", "Culture & temples", "Nature & hiking", "Surf", "Relaxing"]);
+        }
+        assert.deepEqual(page.errors, []);
+      }
+    }],
+    ["footer: every row centred, within the page content's width, at 1440 and 1920 px", async () => {
+      for (const width of [1440, 1920]) {
+        const page = await open({ width, height: 1000, touch: false });
+        for (const path of ["/", "/suggest?country=PH", "/privacy", "/no-such-page"]) {
+          await page.goto(path);
+          await page.until(`document.querySelector("footer") !== null`);
+          const { main, rows } = await page.run(`(() => {
+            const box = (e) => e.getBoundingClientRect();
+            const rows = new Map();
+            for (const e of document.querySelectorAll("footer p, footer li, footer div > a")) { const r = box(e); const key = Math.round((r.top + r.bottom) / 2); const row = rows.get(key) ?? { left: Infinity, right: 0 }; rows.set(key, { left: Math.min(row.left, r.left), right: Math.max(row.right, r.right) }); }
+            const m = box(document.querySelector("main")); return { main: { left: m.left, right: m.right }, rows: [...rows.values()] };
+          })()`);
+          assert.ok(rows.length >= 2);
+          for (const row of rows) assert.ok(row.left >= main.left && row.right <= main.right && Math.abs(row.left + row.right - main.left - main.right) < 4, `${path} at ${width}: ${JSON.stringify({ main, row })}`);
+        }
+      }
+    }],
     ["trip map: every pin clear of the others, the panel, the label and the header, at all three sizes", async () => {
       const page = await open();
       await page.goto(TRIP);

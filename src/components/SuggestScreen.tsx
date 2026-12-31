@@ -24,6 +24,7 @@ import {
   MAX_REFRESHES,
   MAX_TRIP_NIGHTS,
   MIN_SUGGEST_NIGHTS,
+  OFFERED_INTERESTS,
   PACES,
   type Pace,
 } from "@/lib/suggest/options";
@@ -34,7 +35,7 @@ import type { Currency, Place } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { CoverageLabel } from "./CoverageLabel";
 import { FindingIdeas } from "./FindingIdeas";
-import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
+import { ADULT_OPTIONS, DateField, FORM_BAR_CLASS, SelectField } from "./FormFields";
 import { RegionChoices } from "./RegionChoices";
 
 // MapLibre needs the browser (WebGL, workers), so the maps are never server-rendered.
@@ -310,7 +311,7 @@ export function SuggestScreen({
         </Link>
         <h1 className="text-2xl font-semibold">Route ideas for {countryName}</h1>
         <p className="mt-1 text-sm text-body">
-          AI suggestions from places on our list. You can change everything after.
+          Tell us what you’re into and we’ll suggest a few routes. Tweak anything after.
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
@@ -344,7 +345,7 @@ export function SuggestScreen({
               </span>
             </legend>
             <div className="mt-1 flex flex-wrap gap-x-2">
-              {(Object.keys(INTERESTS) as Interest[]).map((interest) => {
+              {OFFERED_INTERESTS.map((interest) => {
                 const on = interests.includes(interest);
                 return (
                   <button
@@ -387,7 +388,7 @@ export function SuggestScreen({
             </div>
           </fieldset>
 
-          <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className={FORM_BAR_CLASS}>
             {error && (
               <p
                 role={error === "resting" ? "status" : "alert"}
@@ -520,7 +521,7 @@ export function SuggestResults({
           </p>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter width="max-w-5xl" />
     </>
   );
 }

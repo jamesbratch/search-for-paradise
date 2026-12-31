@@ -19,7 +19,7 @@ import {
 import type { Currency, DayTrip, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { ChosenPlaces } from "./ChosenPlaces";
-import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
+import { ADULT_OPTIONS, DateField, FORM_BAR_CLASS, SelectField } from "./FormFields";
 import { PlaceSearch } from "./PlaceSearch";
 import { TripIdeas } from "./TripIdeas";
 
@@ -227,7 +227,7 @@ export function PlacePicker({
         </>
       )}
 
-      <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className={FORM_BAR_CLASS}>
         <button
           type="submit"
           disabled={problem !== null}

@@ -146,7 +146,8 @@ accent only (the route line, places on offer, links' underlines) and pink marks 
 from `src/app/fonts` (OFL).
 
 The home page is one column, with no map. `SiteFooter` is on every page, at the end of the side panel
-where the map fills the screen.
+where the map fills the screen; elsewhere its `width` is the page content's. A form's main button is pinned
+to the bottom of the screen on phones and sits under the form from 768 px (`FORM_BAR_CLASS`).
 
 ## Getting between stops
 
@@ -405,7 +406,8 @@ counting each interest once and keeping them near each other. Where tags can't t
 country is best known for, our own list `BEST_KNOWN` in that file does: a beach route in the
 Philippines has Boracay or El Nido, and so on by country and interest, as far as the number of stops
 and the distance rule allow. Each place on it must be tagged for the interest. It sets the number of stops by the pace, and gives the leg cards' rough guides, never a time. Island hopping is met by
-stops on two islands or more; there is no data for Budget and Luxury, so the route says they
+stops on two islands or more; there is no data for Budget and Luxury, so the form
+hides them (`OFFER_PRICE_INTERESTS` in `src/lib/suggest/options.ts`) and a route asked for with them says they
 aren't matched. It counts towards none of the limits below and isn't cached. Neurons are still
 counted: a request that timed out may have used them. Where our list has fewer than two places
 (Singapore, Brunei, Timor-Leste, Myanmar), and for "Show different ideas", the page says so

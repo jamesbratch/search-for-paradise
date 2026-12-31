@@ -60,8 +60,10 @@ describe("interests and pace in the URL", () => {
       countryCode: "VN", arrive: "", leave: "", adults: 2, currency: "USD", interests: [], pace: "balanced", showRoutes: false,
     });
     expect(parse("country=VN&interests=food,golf,food,surf,beaches,budget,luxury&pace=slow&adults=9&start=x")).toMatchObject({
-      interests: ["food", "surf", "beaches", "budget"], pace: "balanced", adults: 2, arrive: "",
+      interests: ["food", "surf", "beaches"], pace: "balanced", adults: 2, arrive: "",
     });
+    // Not offered for now: nobody could take them away again.
+    expect(parse("country=VN&interests=luxury,budget")?.interests).toEqual([]);
     expect(parse("country=FR")).toBeNull();
     expect(parse("country=VN&interests=hasOwnProperty")?.interests).toEqual([]);
   });

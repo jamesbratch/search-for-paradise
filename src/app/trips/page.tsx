@@ -42,7 +42,7 @@ export default async function MyTripsPage() {
         <h1 className="mt-3 text-3xl font-semibold">My trips</h1>
         <MyTrips email={session.email} trips={trips} serverToday={new Date().toISOString().slice(0, 10)} />
       </main>
-      <SiteFooter />
+      <SiteFooter width="max-w-6xl" />
     </div>
   );
 }

@@ -194,7 +194,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
       </main>
-      <SiteFooter />
+      <SiteFooter width="max-w-2xl" />
     </>
   );
 }

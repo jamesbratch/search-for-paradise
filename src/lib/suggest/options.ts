@@ -19,6 +19,14 @@ export const INTERESTS = {
 export type Interest = keyof typeof INTERESTS;
 export const MAX_INTERESTS = 4;
 
+/** Turn on once we have price data to match Budget and Luxury to places. */
+const OFFER_PRICE_INTERESTS: boolean = false;
+const PRICE_INTERESTS: Interest[] = ["budget", "luxury"];
+/** The interests the form shows. The server still takes them all. */
+export const OFFERED_INTERESTS = (Object.keys(INTERESTS) as Interest[]).filter(
+  (interest) => OFFER_PRICE_INTERESTS || !PRICE_INTERESTS.includes(interest),
+);
+
 export const PACES = {
   relaxed: { label: "Relaxed", hint: "fewer stops", minStops: 2, maxStops: 3 },
   balanced: { label: "Balanced", hint: null, minStops: 3, maxStops: 4 },

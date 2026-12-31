@@ -1,7 +1,7 @@
 import { adultsSchema, currencySchema } from "../schemas";
 import { DEFAULT_ADULTS, DEFAULT_CURRENCY, serializeTrip } from "../trip-url";
 import type { CountryCode, Currency, TripStop } from "../types";
-import { countryCodeSchema, INTERESTS, type Interest, MAX_INTERESTS, PACES, type Pace } from "./options";
+import { countryCodeSchema, type Interest, MAX_INTERESTS, OFFERED_INTERESTS, PACES, type Pace } from "./options";
 
 export type FormValues = { arrive: string; leave: string; adults: number; currency: Currency };
 
@@ -56,7 +56,8 @@ export function parseSuggestParams(params: URLSearchParams): SuggestState | null
     ...new Set(
       (params.get("interests") ?? "")
         .split(",")
-        .filter((i): i is Interest => Object.hasOwn(INTERESTS, i)),
+        // One with no chip could not be taken away again.
+        .filter((i): i is Interest => (OFFERED_INTERESTS as string[]).includes(i)),
     ),
   ].slice(0, MAX_INTERESTS);
   const pace = params.get("pace") ?? "";
