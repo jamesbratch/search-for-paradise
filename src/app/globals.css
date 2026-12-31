@@ -75,6 +75,15 @@
   textarea {
     color: var(--color-heading);
   }
+
+  /* iOS Safari adds the padding and border to its own date box's width, so it is wider than its column. Not to a plain one. */
+  input[type="date"] {
+    appearance: none;
+  }
+  /* As tall as the box inside its border, which centres the date there. */
+  input[type="date"]::-webkit-date-and-time-value {
+    line-height: 2.875rem;
+  }
 }
 
 /* A link in words: deep blue, as the light blue is too light to read, with the light blue under it. */

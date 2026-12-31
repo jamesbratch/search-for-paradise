@@ -195,19 +195,18 @@ export function PlacePicker({
 
       {suggestions.places.length > 0 && (
         <>
-          <h2 className="mt-4 text-sm font-medium">{suggestions.heading}</h2>
-          {/* One scrolling row on phones, so it stays clear of the button below.
-              "relative" keeps its screen-reader text from widening the page. */}
-          <ul className="relative -mx-4 mt-1 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
+          <h2 id="suggested-places" className="mt-4 text-sm font-medium">{suggestions.heading}</h2>
+          {/* "relative" keeps its screen-reader text from widening the page. */}
+          <ul aria-labelledby="suggested-places" className="relative mt-1 mb-4 flex flex-wrap gap-2">
             {suggestions.places.map(({ place, km }) => {
               const added = chosenIds.includes(place.id);
               return (
-                <li key={place.id} className="shrink-0">
+                <li key={place.id}>
                   <button
                     type="button"
                     disabled={added}
                     onClick={() => addPlace(place)}
-                    className="h-11 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-default disabled:bg-pink disabled:text-heading"
+                    className="min-h-11 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-default disabled:bg-pink disabled:text-heading"
                   >
                     <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
                     {place.name}

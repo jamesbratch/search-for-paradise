@@ -19,14 +19,25 @@ export function DateField({
   return (
     <label className="min-w-0 text-sm font-semibold">
       {label}
-      <input
-        type="date"
-        required
-        value={value}
-        min={min}
-        onChange={(event) => onChange(event.target.value)}
-        className={FIELD_CLASS}
-      />
+      <span className="relative block">
+        <input
+          type="date"
+          required
+          value={value}
+          min={min}
+          onChange={(event) => onChange(event.target.value)}
+          className={FIELD_CLASS}
+        />
+        {/* Only on iPhones and iPads, which show an empty date as a blank box. Others show their own "dd/mm/yyyy". */}
+        {value === "" && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 hidden items-center truncate px-[13px] text-base font-normal text-muted supports-[-webkit-touch-callout:none]:flex"
+          >
+            Choose a date
+          </span>
+        )}
+      </span>
     </label>
   );
 }

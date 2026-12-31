@@ -96,7 +96,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     const parts = [document.querySelector("main img"), withText("h1", "Where are you going?"), withText("label", "Where in Southeast Asia?"), withText("h2", "Your places"), withText("label", "Arrive"), withText("label", "Adults"), withText("h2", "Popular in") ?? withText("h2", "Near your places"), withText("button", "Build my route"), document.querySelector("footer")];
     return {
       tops: parts.map(top), maps: document.querySelectorAll(".route-map, canvas").length, wide: document.documentElement.scrollWidth,
-      pills: [...document.querySelectorAll("form li.shrink-0 button")].map((b) => ({ text: b.textContent, colour: getComputedStyle(b).color, border: getComputedStyle(b).borderTopColor, ground: getComputedStyle(b).backgroundColor })),
+      pills: [...document.querySelectorAll("ul[aria-labelledby=suggested-places] button")].map((b) => ({ text: b.textContent, colour: getComputedStyle(b).color, border: getComputedStyle(b).borderTopColor, ground: getComputedStyle(b).backgroundColor })),
       footer: withText("footer p", "Made by James of") !== undefined,
     };
   })()`;
@@ -107,18 +107,18 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       for (const [width, height] of [[390, 844], [1440, 900]]) {
         const page = await open(width === 390 ? {} : { width, height, touch: false });
         await page.goto("/");
-        await page.until(`document.querySelectorAll("form li.shrink-0 button").length === 8`);
+        await page.until(`document.querySelectorAll("ul[aria-labelledby=suggested-places] button").length === 8`);
         const home = await page.run(READ_HOME);
         assert.deepEqual(home.tops, home.tops.toSorted((a, b) => a - b));
         assert.deepEqual([home.maps, home.wide, home.footer], [0, width, true]);
         for (const pill of home.pills) assert.deepEqual([pill.colour, pill.border], [DEEP_BLUE, DEEP_BLUE], pill.text);
         await page.shot(`home-${width}`);
-        await page.run(`document.querySelector("form li.shrink-0 button").click()`);
+        await page.run(`document.querySelector("ul[aria-labelledby=suggested-places] button").click()`);
         await page.until(`document.body.textContent.includes("1 selected") && document.querySelector('button[aria-label="Remove Phuket"]') !== null`);
         await page.until(`[...document.querySelectorAll("form h2")].some((h) => h.textContent === "Near your places")`);
         const one = await page.run(READ_HOME);
         assert.deepEqual([one.tops, one.maps, one.wide], [one.tops.toSorted((a, b) => a - b), 0, width]);
-        await page.run(`document.querySelector("form li.shrink-0 button").click()`);
+        await page.run(`document.querySelector("ul[aria-labelledby=suggested-places] button").click()`);
         await page.until(`document.body.textContent.includes("2 selected")`);
         // The footer's Feedback opens the form.
         await page.run(`[...document.querySelectorAll("footer button")].find((b) => b.textContent === "Feedback").click()`);
@@ -148,6 +148,35 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
           else assert.ok(form.position === "static" && form.gap > 0 && form.gap <= 40, `${path} at ${width}: ${JSON.stringify(form)}`);
           if (path !== "/") assert.deepEqual(form.interests, ["Beaches", "Diving & snorkelling", "Island hopping", "Nightlife", "Food", "Culture & temples", "Nature & hiking", "Surf", "Relaxing"]);
         }
+        assert.deepEqual(page.errors, []);
+      }
+    }],
+    ["every page: nothing to scroll sideways, date boxes inside their columns and no place's name cut off, at 375 and 390 px", async () => {
+      for (const width of [375, 390]) {
+        const page = await open({ width });
+        const paths = ["/", `/?${urlOf(CLOSE)}`, "/suggest?country=PH", "/suggest?country=TH&interests=beaches", TRIP, `/trip/hotels?${urlOf(CLOSE)}&stop=1`, "/trips", `/shared/${token}`, "/privacy", "/no-such-page"];
+        const look = async (path) => {
+          await page.goto(path);
+          await page.until(`document.querySelector("main, h1") !== null`);
+          await wait(400);
+          const seen = await page.run(`(() => {
+            const box = (e) => e.getBoundingClientRect();
+            return {
+              // Not against innerWidth, which grows with a page that is too wide.
+              wide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+              dates: [...document.querySelectorAll("input[type=date]")].map((e) => ({ plain: getComputedStyle(e).appearance === "none", inside: box(e).right <= box(e.closest("label")).right + 0.5 })),
+              cut: [...document.querySelectorAll("ul[aria-labelledby=suggested-places] button")].filter((b) => box(b).left < 16 || box(b).right > ${width} - 16).map((b) => b.textContent),
+            };
+          })()`);
+          assert.ok(seen.wide <= width, `${path} is ${seen.wide} px wide on a ${width} px phone`);
+          // Chrome never has iOS Safari's too-wide date box: "plain" is what prevents it there.
+          assert.ok(seen.dates.every((d) => d.plain && d.inside), `${path} at ${width}: ${JSON.stringify(seen.dates)}`);
+          assert.equal(seen.dates.length, /^\/(\?|$|suggest)/.test(path) ? 2 : 0, path);
+          assert.deepEqual(seen.cut, [], `${path} at ${width}`);
+        };
+        for (const path of paths) await look(path);
+        await page.call("Network.clearBrowserCookies");
+        for (const path of ["/sign-in", "/sign-in/confirm?token=x"]) await look(path);
         assert.deepEqual(page.errors, []);
       }
     }],
