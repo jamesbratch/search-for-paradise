@@ -20,7 +20,7 @@ export function HotelFilterChips({
 }: {
   filters: HotelFilters;
   onChange: (filters: HotelFilters) => void;
-  /** Before the chips, in the same row. */
+  /** Before the chips. */
   children?: ReactNode;
 }) {
   const { minStars, minScore, hotelsOnly } = filters;
@@ -28,7 +28,7 @@ export function HotelFilterChips({
     <div
       role="group"
       aria-label="Sort and filter hotels"
-      className="-mx-4 mt-1 flex gap-x-2 overflow-x-auto px-4 md:flex-wrap"
+      className="mt-1 flex flex-wrap gap-x-2"
     >
       {children}
       <Chip

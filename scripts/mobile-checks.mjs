@@ -151,7 +151,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         assert.deepEqual(page.errors, []);
       }
     }],
-    ["every page: nothing to scroll sideways, date boxes inside their columns and no place's name cut off, at 375 and 390 px", async () => {
+    ["every page: nothing to scroll sideways, date boxes inside their columns and no place or hotel filter cut off, at 375 and 390 px", async () => {
       for (const width of [375, 390]) {
         const page = await open({ width });
         const paths = ["/", `/?${urlOf(CLOSE)}`, "/suggest?country=PH", "/suggest?country=TH&interests=beaches", TRIP, `/trip/hotels?${urlOf(CLOSE)}&stop=1`, "/trips", `/shared/${token}`, "/privacy", "/no-such-page"];
@@ -165,13 +165,15 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
               // Not against innerWidth, which grows with a page that is too wide.
               wide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
               dates: [...document.querySelectorAll("input[type=date]")].map((e) => ({ plain: getComputedStyle(e).appearance === "none", inside: box(e).right <= box(e.closest("label")).right + 0.5 })),
-              cut: [...document.querySelectorAll("ul[aria-labelledby=suggested-places] button")].filter((b) => box(b).left < 16 || box(b).right > ${width} - 16).map((b) => b.textContent),
+              filters: document.querySelectorAll("[aria-label='Sort and filter hotels'] :is(button, select)").length,
+              cut: [...document.querySelectorAll("ul[aria-labelledby=suggested-places] button, [aria-label='Sort and filter hotels'] :is(button, select)")].filter((b) => box(b).left < 16 || box(b).right > ${width} - 16).map((b) => b.textContent),
             };
           })()`);
           assert.ok(seen.wide <= width, `${path} is ${seen.wide} px wide on a ${width} px phone`);
           // Chrome never has iOS Safari's too-wide date box: "plain" is what prevents it there.
           assert.ok(seen.dates.every((d) => d.plain && d.inside), `${path} at ${width}: ${JSON.stringify(seen.dates)}`);
           assert.equal(seen.dates.length, /^\/(\?|$|suggest)/.test(path) ? 2 : 0, path);
+          assert.equal(seen.filters, path.startsWith("/trip/hotels") ? 7 : 0, path);
           assert.deepEqual(seen.cut, [], `${path} at ${width}`);
         };
         for (const path of paths) await look(path);
@@ -375,8 +377,16 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       })()`;
       const before = await page.run(read);
       assert.ok(before.bottom <= before.bar && before.wide <= 390, JSON.stringify(before));
+      assert.ok(before.map >= 200, `the map is only ${before.map} px high`);
       assert.equal(before.list, 208, "the cards take the room kept for them");
       await page.shot("hotels");
+      // On a small iPhone the page scrolls, so that the map keeps its height and covers nothing.
+      await page.setSize(375, 548);
+      await wait(400);
+      const small = await page.run(read);
+      assert.ok(small.map >= 176 && small.bottom <= small.bar && small.list === 208 && small.wide <= 375, JSON.stringify(small));
+      await page.shot("hotels-small-phone");
+      await page.setSize(390, 844);
       await page.run(`(() => { const s = document.querySelector("select"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "value"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       await page.until(`document.body.textContent.includes("Half price, half review score")`);
       await page.shot("hotels-best-value");

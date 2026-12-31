@@ -184,7 +184,8 @@ export function HotelsScreen({
 
   return (
     <>
-    <main className="grid h-dvh shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]">
+    {/* The map takes the room left on the screen, but never less than 11rem: a small phone's page scrolls instead. */}
+    <main className="grid min-h-dvh shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(11rem,1fr)_auto_auto] md:h-dvh md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]">
       <header className="border-b border-line px-4 pb-2 md:border-r">
         <SiteHeader small />
         <div className="flex h-11 items-center justify-between">
