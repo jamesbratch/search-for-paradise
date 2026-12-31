@@ -98,6 +98,6 @@ it("every page has the footer", () => {
   const pages = readdirSync("src/app", { recursive: true, encoding: "utf8" }).filter((f) => /(^|\/)(page|not-found)\.tsx$/.test(f));
   expect(pages.length).toBeGreaterThan(9);
   // Those that leave it to their screen.
-  const screens: Record<string, string> = { "page.tsx": "PlacePicker", "trip/page.tsx": "ItineraryPanel", "trip/hotels/page.tsx": "HotelsScreen", "suggest/page.tsx": "SuggestScreen" };
+  const screens: Record<string, string> = { "trip/page.tsx": "ItineraryPanel", "trip/hotels/page.tsx": "HotelsScreen", "suggest/page.tsx": "SuggestScreen" };
   for (const page of pages) expect(read(screens[page] ? `src/components/${screens[page]}.tsx` : `src/app/${page}`), page).toContain("<SiteFooter");
 });

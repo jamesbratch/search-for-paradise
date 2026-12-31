@@ -89,109 +89,42 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     return page;
   }
 
-  /** What is on the home page's map: places on offer ("Add …") and added ("Stop 1: …"). */
+  /** The home page: each part's top, in the order they should come. */
   const READ_HOME = `(() => {
-    const at = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
-    const pins = [...document.querySelectorAll('.route-map button[aria-label^="Add "], .route-map button[aria-label^="Stop "]')].filter((b) => getComputedStyle(b).display !== "none");
+    const top = (e) => e.getBoundingClientRect().top + scrollY;
+    const withText = (selector, text) => [...document.querySelectorAll(selector)].find((e) => e.textContent.trim().startsWith(text));
+    const parts = [document.querySelector("main img"), withText("h1", "Where are you going?"), withText("label", "Where in Southeast Asia?"), withText("h2", "Your places"), withText("label", "Arrive"), withText("label", "Adults"), withText("h2", "Popular in") ?? withText("h2", "Near your places"), withText("button", "Build my route"), document.querySelector("footer")];
     return {
-      map: at(document.querySelector(".route-map")), search: at(document.querySelector("input[role=combobox]")), form: at(document.querySelector("form")),
-      pins: pins.map((b) => { const r = b.firstElementChild.getBoundingClientRect(); const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]; return { label: b.getAttribute("aria-label"), x, y, colour: getComputedStyle(b.firstElementChild).backgroundColor, onTop: b.contains(document.elementFromPoint(x, y)), name: ((r) => r.width ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null)(b.lastElementChild.getBoundingClientRect()) }; }),
-      steps: ["Your places", "Arrive", "Adults", "Currency", "Build my route"].filter((t) => document.querySelector("form").textContent.includes(t)).length,
-      pills: document.querySelectorAll("form li button").length,
-      ideas: [...document.querySelectorAll('form a[href^="/suggest?country="]')].map((a) => ({ name: a.textContent, height: a.getBoundingClientRect().height })),
-      wide: document.documentElement.scrollWidth,
+      tops: parts.map(top), maps: document.querySelectorAll(".route-map, canvas").length, wide: document.documentElement.scrollWidth,
+      pills: [...document.querySelectorAll("form li.shrink-0 button")].map((b) => ({ text: b.textContent, colour: getComputedStyle(b).color, border: getComputedStyle(b).borderTopColor, ground: getComputedStyle(b).backgroundColor })),
+      footer: withText("footer p", "Made by James of") !== undefined,
     };
   })()`;
-  const PINK = "rgb(234, 169, 226)";
-  const BLUE = "rgb(81, 172, 234)";
-  const isStop = (pin) => pin.label.startsWith("Stop ");
-  function assertHomePins({ map, pins }) {
-    for (const pin of pins) {
-      assert.ok(pin.onTop, `${pin.label} is covered`);
-      assert.ok(pin.x > map.left + 16 && pin.x < map.right - 16 && pin.y > map.top + 16 && pin.y < map.bottom - 16, `${pin.label} is off the map`);
-      assert.equal(pin.colour, isStop(pin) ? PINK : BLUE, pin.label);
-    }
-  }
-
-  /** Before the first place: only the search and the map, where every popular place has its name. */
-  function assertHomeStart(home) {
-    assert.deepEqual([home.steps, home.pills, home.pins.length], [0, 0, 8]);
-    assert.deepEqual(home.ideas.map((i) => i.name), ["Philippines", "Thailand", "Indonesia", "Vietnam", "Malaysia", "Cambodia", "Laos"]);
-    assert.ok(home.ideas.every((i) => i.height >= 44));
-    assertHomePins(home);
-    for (const [i, { label, name }] of home.pins.entries()) {
-      assert.ok(name, `${label} has no name`);
-      assert.ok(name.left >= home.map.left && name.right <= home.map.right && name.top >= home.map.top && name.bottom <= home.map.bottom - 24, `${label}'s name is cut off, or under the map's credit`);
-      for (const other of home.pins) if (other.label !== label) assert.ok(!touches({ ...other, r: 15 }, name), `${label}'s name covers ${other.label}`);
-      for (const { name: b, label: other } of home.pins.slice(i + 1)) assert.ok(!b || name.left >= b.right || b.left >= name.right || name.top >= b.bottom || b.top >= name.bottom, `${label} and ${other}: names overlap`);
-    }
-  }
+  const DEEP_BLUE = "rgb(26, 115, 184)";
 
   const checks = [
-    ["home: the map on top, the search in sight, and popular places that turn pink as they are added", async () => {
-      for (const height of [844, 664]) {
-        const page = await open();
-        await page.setSize(390, height);
+    ["home: the whole form in its order, without a map, and a popular place added at a tap, on a phone and a desktop", async () => {
+      for (const [width, height] of [[390, 844], [1440, 900]]) {
+        const page = await open(width === 390 ? {} : { width, height, touch: false });
         await page.goto("/");
-        await page.until(`document.querySelectorAll('.route-map button[aria-label^="Add "]').length >= 8`);
-        await wait(400);
-        const first = await page.run(READ_HOME);
-        assertHomeStart(first);
-        assert.ok(Math.abs(first.map.bottom - first.map.top - 0.4 * height) < 2 && first.search.bottom < height - 90 && first.wide === 390, JSON.stringify(first));
-        await page.shot(`home-${height}`);
-
-        const tapPin = async (name) => {
-          const pin = (await page.run(READ_HOME)).pins.find((p) => p.label.includes(name));
-          await page.tap(pin.x, pin.y);
-        };
-        await tapPin("Ubud");
-        await page.until(`document.querySelector('.route-map button[aria-label="Stop 1: Ubud"]') !== null && document.body.textContent.includes("1 selected")`);
-        await wait(400);
+        await page.until(`document.querySelectorAll("form li.shrink-0 button").length === 8`);
+        const home = await page.run(READ_HOME);
+        assert.deepEqual(home.tops, home.tops.toSorted((a, b) => a - b));
+        assert.deepEqual([home.maps, home.wide, home.footer], [0, width, true]);
+        for (const pill of home.pills) assert.deepEqual([pill.colour, pill.border], [DEEP_BLUE, DEEP_BLUE], pill.text);
+        await page.shot(`home-${width}`);
+        await page.run(`document.querySelector("form li.shrink-0 button").click()`);
+        await page.until(`document.body.textContent.includes("1 selected") && document.querySelector('button[aria-label="Remove Phuket"]') !== null`);
+        await page.until(`[...document.querySelectorAll("form h2")].some((h) => h.textContent === "Near your places")`);
         const one = await page.run(READ_HOME);
-        const place = ({ pins }, name) => pins.find((p) => p.label.includes(name));
-        assert.ok(Math.abs(place(one, "Hoi An").x - place(first, "Hoi An").x) < 1, "the map stays where it is");
-        assertHomePins(one);
-        assert.equal(one.steps, 5, "the rest of the form comes with the first place");
-        assert.deepEqual(one.ideas, [], "and the route ideas go");
-
-        // On the full screen too, and what was chosen is still there after it.
-        const button = (text) => `[...document.querySelectorAll(".route-map button")].find((b) => b.textContent.trim() === "${text}").getBoundingClientRect().toJSON()`;
-        await page.tapOn(await page.run(button("Expand map")));
-        await page.until(`document.querySelector('[role="dialog"][aria-label="Map of places"]') !== null`);
-        await wait(400);
-        const close = await page.run(button("Close"));
-        await page.run(`document.querySelector('.route-map button[aria-label="Add Gili Trawangan to your trip"]').click()`);
-        await page.until(`document.querySelector('.route-map button[aria-label="Stop 2: Gili Trawangan"]') !== null`);
-        await page.shot(`home-full-screen-${height}`);
-        await page.tapOn(close);
-        await page.until(`document.querySelector('[role="dialog"][aria-label="Map of places"]') === null && document.body.textContent.includes("2 selected")`);
-        await wait(400);
-        const two = await page.run(READ_HOME);
-        assert.deepEqual(two.pins.filter(isStop).map((p) => p.label), ["Stop 1: Ubud", "Stop 2: Gili Trawangan"]);
-        await page.shot(`home-two-${height}`);
+        assert.deepEqual([one.tops, one.maps, one.wide], [one.tops.toSorted((a, b) => a - b), 0, width]);
+        await page.run(`document.querySelector("form li.shrink-0 button").click()`);
+        await page.until(`document.body.textContent.includes("2 selected")`);
+        // The footer's Feedback opens the form.
+        await page.run(`[...document.querySelectorAll("footer button")].find((b) => b.textContent === "Feedback").click()`);
+        await page.until(`document.querySelector("footer dialog[open] textarea") !== null`);
         assert.deepEqual(page.errors, []);
       }
-    }],
-    ["home on a desktop: the panel on the left, the map as tall as the screen, the footer at the panel's end", async () => {
-      const page = await open({ width: 1440, height: 900, touch: false });
-      await page.goto("/");
-      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Add "]').length >= 8`);
-      await wait(400);
-      const home = await page.run(READ_HOME);
-      assert.deepEqual(home.map, { left: 400, top: 0, right: 1440, bottom: 900 });
-      assert.equal(home.form.right <= 400, true);
-      assertHomeStart(home);
-      const footer = await page.run(`(() => { const f = document.querySelector("footer"); f.scrollIntoView({ block: "end" }); const r = f.getBoundingClientRect(); return [r.left, r.right <= 400, r.bottom <= 900, document.documentElement.scrollHeight]; })()`);
-      assert.deepEqual(footer, [0, true, true, 900]);
-      // A country's button opens its route ideas, which it can give.
-      await page.run(`[...document.querySelectorAll("form a")].find((a) => a.textContent === "Laos").click()`);
-      await page.until(`document.querySelector("h1")?.textContent === "Route ideas for Laos" && document.body.textContent.includes("AI suggestions from places on our list")`);
-      await page.goto("/");
-      await page.until(`document.querySelector("footer button") !== null`);
-      // Its Feedback opens the form.
-      await page.run(`[...document.querySelectorAll("footer button")].find((b) => b.textContent === "Feedback").click()`);
-      await page.until(`document.querySelector("footer dialog[open] textarea") !== null`);
-      assert.deepEqual(page.errors, []);
     }],
     ["trip map: every pin clear of the others, the panel, the label and the header, at all three sizes", async () => {
       const page = await open();

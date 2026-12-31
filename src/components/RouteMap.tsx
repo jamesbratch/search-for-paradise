@@ -10,10 +10,10 @@ import { createMap } from "@/lib/create-map";
 import { distanceKm } from "@/lib/geo";
 import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
-import { type Box, fitStops, namesThatFit, placeExtraPins, placeNames, spread } from "@/lib/pin-layout";
+import { type Box, fitStops, namesThatFit, placeExtraPins, spread } from "@/lib/pin-layout";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { DayTrip, Place } from "@/lib/types";
-import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether, markTapped, moveName, nameSize } from "./map-pins";
+import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether, markTapped } from "./map-pins";
 import { addRouteArcs, setRouteArcs } from "./route-layers";
 import type { FullScreen } from "./use-full-screen";
 
@@ -21,8 +21,6 @@ const ROUTE_ID = "route-order";
 
 /** A trip with one stop, or close ones, should still show its surroundings. */
 const MAX_FIT_ZOOM = 10;
-/** While choosing: one place, with those round it to add. */
-const FIRST_PLACE_ZOOM = 7;
 
 /** Below this zoom the "add" pins are hidden: the map then shows whole countries. */
 const ADD_PINS_ZOOM = 6.5;
@@ -49,7 +47,6 @@ export default function RouteMap({
   coveredHeight,
   showNames,
   suggestions = NONE,
-  popular,
   dayTrips = NO_DAY_TRIPS,
   onAdd,
   onStopTap,
@@ -63,11 +60,6 @@ export default function RouteMap({
   showNames: boolean;
   /** Places to offer as "+" pins, the nearest first. */
   suggestions?: Place[];
-  /**
-   * For choosing places (the home page): these always show, at any zoom, and are what the map
-   * shows before there are stops. Adding a place on the map then leaves the map where it is.
-   */
-  popular?: Place[];
   /** Day trips from the stops: a small mark each, for those whose position we know. */
   dayTrips?: DayTrip[];
   /** Without it, the map shows only the route, with no pins to add places. */
@@ -85,9 +77,6 @@ export default function RouteMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const stopsRef = useRef(stops);
-  const choosing = popular !== undefined;
-  /** The place last added by its pin, not in the panel. */
-  const addedHereRef = useRef<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLParagraphElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -100,14 +89,6 @@ export default function RouteMap({
   const withNames = showNames || isOpen;
   const withNamesRef = useRef(withNames);
 
-  /** What lies over the map: our label and button, in its own pixels. */
-  const overlays = useCallback((raisedBy = 0): Box[] => {
-    const { left, top } = wrapperRef.current!.getBoundingClientRect();
-    return [labelRef.current, buttonRef.current].flatMap((element) => {
-      const box = element?.getBoundingClientRect();
-      return box?.width ? [{ left: box.left - left - 4, top: box.top - top - 4 - raisedBy, right: box.right - left + 4, bottom: box.bottom - top + 4 }] : [];
-    });
-  }, []);
   /** The map's credit line. It is empty, with no height, until the map's data has come. */
   const creditHeight = () => Math.max(CREDIT_LINE, wrapperRef.current!.querySelector<HTMLElement>(".maplibregl-ctrl-attrib")?.offsetHeight ?? 0);
 
@@ -118,16 +99,7 @@ export default function RouteMap({
     const pins = pinsRef.current;
     const places = pins.map(({ place }) => map.project(position(place)));
     const spots = spread(places, PIN_GAP);
-    // While choosing, a name goes on whichever side of its pin has room, so that more show.
-    const { clientWidth, clientHeight } = map.getContainer();
-    const boxes = choosing
-      ? placeNames(spots, pins.map(({ marker }) => nameSize(marker.getElement())), {
-          radius: PIN_RADIUS,
-          bounds: { left: 4, top: 4, right: clientWidth - 4, bottom: clientHeight - creditHeight() - 2 },
-          obstacles: overlays(),
-        })
-      : null;
-    const fits = boxes ? boxes.map((box) => box !== null) : namesThatFit(spots, pins.map(({ place }) => place.name), PIN_RADIUS);
+    const fits = namesThatFit(spots, pins.map(({ place }) => place.name), PIN_RADIUS);
     pins.forEach(({ place, marker, tether }, i) => {
       const aside = { x: spots[i].x - places[i].x, y: spots[i].y - places[i].y };
       marker.setOffset([aside.x, aside.y]);
@@ -135,10 +107,7 @@ export default function RouteMap({
       const element = marker.getElement();
       const tapped = tappedRef.current === place.id;
       element.style.zIndex = tapped ? "30" : "";
-      if (boxes) moveName(element, spots[i], boxes[i]);
-      const name = element.querySelector<HTMLElement>("[data-name]");
-      // A place on offer.
-      if (!name) return void (element.dataset.fits = String(withNamesRef.current && fits[i]));
+      const name = element.querySelector<HTMLElement>("[data-name]")!;
       markTapped(element, tapped);
       name.style.display = tapped || (withNamesRef.current && fits[i]) ? "block" : "none";
       // Without room it lies over another pin, which must still take its own taps.
@@ -148,7 +117,6 @@ export default function RouteMap({
     const showing = pins.map(({ place }, i) => ({
       spot: spots[i],
       name: tappedRef.current === place.id || (withNamesRef.current && fits[i]) ? place.name : null,
-      box: boxes?.[i] ?? undefined,
     }));
     const placed = placeExtraPins(showing, extra.map(({ place }) => ({ spot: map.project(position(place)), name: place.name })), { radius: PIN_RADIUS, gap: ADD_PIN_GAP });
     extra.forEach(({ marker }, i) => {
@@ -161,7 +129,7 @@ export default function RouteMap({
       const hidden = spots.some((pin) => Math.hypot(pin.x - at.x, pin.y - at.y) < PIN_RADIUS + ICON_RADIUS);
       icon.getElement().style.display = hidden ? "none" : "";
     }
-  }, [choosing, overlays]);
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -169,8 +137,6 @@ export default function RouteMap({
     mapRef.current = map;
 
     for (const change of ["zoom", "rotate", "pitch"] as const) map.on(change, layOut);
-    // Names keep inside the map's edges.
-    if (choosing) for (const change of ["load", "moveend"] as const) map.on(change, layOut);
     map.on("click", () => {
       tappedRef.current = null;
       layOut();
@@ -184,7 +150,7 @@ export default function RouteMap({
       mapRef.current = null;
       map.remove();
     };
-  }, [layOut, choosing]);
+  }, [layOut]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -197,27 +163,19 @@ export default function RouteMap({
     const addMarker = (place: Place, element: HTMLElement) =>
       new Marker({ element }).setLngLat(position(place)).addTo(map);
 
-    const canAdd = onAdd && (choosing || !isOpen);
-    const add = (place: Place) => {
-      addedHereRef.current = place.id;
-      onAdd?.(place.id);
-    };
-    const isStop = (place: Place) => stops.some((s) => s.id === place.id);
-    const offered = popular?.filter((place) => !isStop(place)) ?? NONE;
+    const canAdd = onAdd && !isOpen;
     addPinsRef.current = suggestions
-      .filter((place) => canAdd && !isStop(place) && !offered.some((o) => o.id === place.id))
-      .map((place) => ({ place, marker: addMarker(place, createAddPin(place.name, () => add(place))) }));
+      .filter((place) => canAdd && !stops.some((s) => s.id === place.id))
+      .map((place) => ({ place, marker: addMarker(place, createAddPin(place.name, () => onAdd?.(place.id))) }));
     const added = addPinsRef.current.map((pin) => pin.marker);
     for (const { name, lat, lng } of dayTrips) {
       if (lat === undefined || lng === undefined) continue;
       added.push(new Marker({ element: createDayTripPin(name) }).setLngLat([lng, lat]).addTo(map));
     }
     // Before the pins, so that every line runs under them.
-    const pinned = [...stops, ...offered];
-    const tethers = pinned.map(() => createTether());
-    added.push(...pinned.map((place, i) => addMarker(place, tethers[i].element)));
-    pinsRef.current = pinned.map((place, i) => {
-      if (i >= stops.length) return { place, tether: tethers[i], marker: addMarker(place, createAddPin(place.name, () => add(place), { popular: true })) };
+    const tethers = stops.map(() => createTether());
+    added.push(...stops.map((place, i) => addMarker(place, tethers[i].element)));
+    pinsRef.current = stops.map((place, i) => {
       const onTap = () => {
         tappedRef.current = place.id;
         layOut();
@@ -231,7 +189,7 @@ export default function RouteMap({
       pinsRef.current = [];
       addPinsRef.current = [];
     };
-  }, [stops, suggestions, popular, choosing, dayTrips, onAdd, onStopTap, isOpen, layOut]);
+  }, [stops, suggestions, dayTrips, onAdd, onStopTap, isOpen, layOut]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -261,9 +219,7 @@ export default function RouteMap({
 
   // Changes only when a stop is added or removed, so that changing nights or the
   // order never moves the map.
-  const stopPositions = JSON.stringify((stops.length ? stops : (popular ?? NONE)).map(position).sort());
-  const lastStop = stops.at(-1)?.id;
-  const fitted = useRef<{ map: MapLibreMap; stops: string; count: number; coveredHeight: number; isOpen: boolean } | null>(null);
+  const stopPositions = JSON.stringify(stops.map(position).sort());
 
   useEffect(() => {
     const map = mapRef.current;
@@ -271,15 +227,8 @@ export default function RouteMap({
     if (!map || !wrapper) return;
     withNamesRef.current = withNames;
     const points: [number, number][] = JSON.parse(stopPositions);
-    const before = fitted.current;
-    fitted.current = { map, stops: stopPositions, count: stops.length, coveredHeight, isOpen };
-    if (choosing && before?.map === map && before.coveredHeight === coveredHeight && before.isOpen === isOpen) {
-      const addedHere = stops.length > before.count && addedHereRef.current === lastStop;
-      const removed = stops.length > 0 && stops.length < before.count;
-      if (addedHere || removed || before.stops === stopPositions) return layOut();
-    }
 
-    if (coveredHeight === 0 && !isOpen && !choosing) {
+    if (coveredHeight === 0 && !isOpen) {
       const bounds = new LngLatBounds();
       for (const lngLat of points) bounds.extend(lngLat);
       map.fitBounds(bounds, {
@@ -293,13 +242,15 @@ export default function RouteMap({
 
     // Going to full screen or back has just changed its size.
     map.resize();
-    const { width, height } = wrapper.getBoundingClientRect();
-    // While choosing, names find their own room: the closer the view, the further apart the pins.
-    const names = withNames && !choosing ? NAME_ROOM : 0;
-    // Raised by a name's height, so that names stay clear of them too.
-    const obstacles = overlays(names);
+    const { left, top, width, height } = wrapper.getBoundingClientRect();
+    const names = withNames ? NAME_ROOM : 0;
+    const obstacles = [labelRef.current, buttonRef.current].flatMap((element): Box[] => {
+      const box = element?.getBoundingClientRect();
+      // Raised by a name's height, so that names stay clear of them too.
+      return box?.width ? [{ left: box.left - left - 4, top: box.top - top - 4 - names, right: box.right - left + 4, bottom: box.bottom - top + 4 }] : [];
+    });
     const credit = creditHeight();
-    const side = withNames && !choosing ? 24 : 6;
+    const side = withNames ? 24 : 6;
     const { center, zoom } = fitStops(
       points.map(([lng, lat]) => ({ lng, lat })),
       {
@@ -309,12 +260,12 @@ export default function RouteMap({
         obstacles,
         radius: PIN_RADIUS,
         gap: PIN_GAP,
-        maxZoom: choosing && points.length === 1 ? FIRST_PLACE_ZOOM : MAX_FIT_ZOOM,
+        maxZoom: MAX_FIT_ZOOM,
       },
     );
     map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
     layOut();
-  }, [stopPositions, stops.length, lastStop, choosing, coveredHeight, withNames, isOpen, layOut, overlays]);
+  }, [stopPositions, coveredHeight, withNames, isOpen, layOut]);
 
   // The keyboard goes with the button that was pressed: to "Close", and back.
   const wasOpen = useRef(false);

@@ -30,6 +30,14 @@ export function ChosenPlaces({
   /** A place dragged to another position. */
   onMove: (id: string, toIndex: number) => void;
 }) {
+  if (!places.length) {
+    return (
+      <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-body">
+        Nothing here yet. Search, or tap a popular place.
+      </p>
+    );
+  }
+
   return (
     <SortableList
       id="your-places"

@@ -1,4 +1,3 @@
-import type { Box, Point } from "@/lib/pin-layout";
 import { TROPICAL as p } from "@/lib/map-style";
 import { LEG_MODE_ICON, type LegMode } from "@/lib/route-arcs";
 
@@ -58,22 +57,6 @@ export function markTapped(pin: HTMLElement, tapped: boolean) {
   (pin.firstElementChild as HTMLElement).style.background = tapped ? p.pinSelected : p.pin;
 }
 
-/** About the room a pin's name takes, hidden or not. A stop's is 14px bold; a place on offer's 12px, or 14px on wider screens. */
-export function nameSize(pin: HTMLElement) {
-  const { textContent } = pin.lastElementChild!;
-  const large = "name" in (pin.lastElementChild as HTMLElement).dataset || window.matchMedia("(min-width: 768px)").matches;
-  return { width: textContent.length * (large ? 8 : 6.8) + 14, height: large ? 24 : 20 };
-}
-
-/** Puts a pin's name at `box` (both on the map), or back below the pin. */
-export function moveName(pin: HTMLElement, spot: Point, box: Box | null) {
-  const label = pin.lastElementChild as HTMLElement;
-  // From the middle of the pin's 44px box. Centred in its room, which is only about its width.
-  Object.assign(label.style, box
-    ? { left: `${(box.left + box.right) / 2 - spot.x + 22}px`, top: `${box.top - spot.y + 22}px`, marginTop: "0" }
-    : { left: "", top: "", marginTop: "" });
-}
-
 /** For a pin moved aside: a dot where the stop really is, and a line to its pin. */
 export function createTether() {
   const tether = document.createElement("span");
@@ -96,9 +79,9 @@ export function createTether() {
 /**
  * A place near the trip's stops that is not in the trip; tapping it adds it. RouteMap hides
  * those without room, and sets data-fits where there is room for the name too: elsewhere
- * it shows on hover or focus. `popular` ones, on the home page, are larger.
+ * it shows on hover or focus.
  */
-export function createAddPin(name: string, onAdd: () => void, { popular = false } = {}) {
+export function createAddPin(name: string, onAdd: () => void) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.setAttribute("aria-label", `Add ${name} to your trip`);
@@ -106,10 +89,10 @@ export function createAddPin(name: string, onAdd: () => void, { popular = false 
     "group/pin relative grid size-11 cursor-pointer place-items-center hover:z-20 focus-visible:z-20";
   const label = createName(
     name,
-    `-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 font-semibold text-heading ${popular ? "text-xs md:text-sm" : "text-xs"}`,
+    "-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-heading",
     "group-hover/pin:block group-focus-visible/pin:block group-data-[fits=true]/pin:block",
   );
-  pin.append(createDot("+", `${popular ? "size-8 text-xl" : "size-6 text-base"} leading-none`), label);
+  pin.append(createDot("+", "size-6 text-base leading-none"), label);
   pin.addEventListener("click", onAdd);
   return pin;
 }

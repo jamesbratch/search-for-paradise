@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeEntries } from "./place-index";
-import { type Box, fitStops, namesThatFit, placeExtraPins, placeNames, type Point, spread, touches } from "./pin-layout";
+import { type Box, fitStops, namesThatFit, placeExtraPins, type Point, spread, touches } from "./pin-layout";
 
 const closest = (pins: Point[]) => Math.min(...pins.flatMap((a, i) => pins.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
 const place = (id: string) => placeEntries.find((e) => e.place.id === id)!.place;
@@ -90,26 +90,4 @@ it("offers another place only where its pin has room", () => {
   expect(place(null, at(39), at(40), at(79), at(300))).toEqual(["hidden", "named", "hidden", "named"]);
   // Under a stop's name; and clear of it, but with a name of its own that would cover it.
   expect(place("Kuta (Lombok)", { x: 45, y: 30 }, { x: 50, y: -10 })).toEqual(["hidden", "pin"]);
-});
-
-describe("names round their pins", () => {
-  const bounds = { left: 0, top: 0, right: 300, bottom: 200 };
-  const size = { width: 80, height: 20 };
-
-  it("go below when there is room", () => {
-    expect(placeNames([{ x: 150, y: 100 }], [size], { radius: 18, bounds })).toEqual([{ left: 110, top: 120, right: 190, bottom: 140 }]);
-  });
-
-  it("move to another side by an edge, an obstacle or another pin", () => {
-    const [atBottom] = placeNames([{ x: 150, y: 180 }], [size], { radius: 18, bounds });
-    expect(atBottom!.bottom).toBeLessThan(180 - 18);
-    const [atEdge] = placeNames([{ x: 280, y: 100 }], [size], { radius: 18, bounds });
-    expect(atEdge!.right).toBeLessThanOrEqual(300);
-    const three = placeNames([{ x: 100, y: 80 }, { x: 144, y: 80 }, { x: 122, y: 118 }], [size, size, size], { radius: 18, bounds });
-    expect(three.every(Boolean)).toBe(true);
-  });
-
-  it("are left out without room", () => {
-    expect(placeNames([{ x: 20, y: 20 }], [size], { radius: 18, bounds: { left: 0, top: 0, right: 40, bottom: 40 } })).toEqual([null]);
-  });
 });

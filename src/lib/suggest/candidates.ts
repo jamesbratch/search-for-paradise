@@ -8,7 +8,6 @@ import { TRAVELLER_PLACE_IDS } from "../suggest-places";
 import { isHiddenTown } from "../hidden-towns";
 import { LATEST_PLACES } from "../traveller-places";
 import type { CountryCode, Place } from "../types";
-import { COUNTRY_CHOICES } from "./countries";
 import { tagsOf } from "./place-tags";
 
 export const MAX_CANDIDATES = 80;
@@ -73,20 +72,4 @@ export function buildCandidates(
   }
 
   return chosen.map(({ place, hotelCount }) => ({ id: place.id, name: place.name, region: region(place), hotelCount }));
-}
-
-/** Whether we know enough places in a country to suggest routes there. */
-export const hasRouteIdeas = (countryCode: CountryCode, entries: SearchEntry[]): boolean =>
-  buildCandidates(countryCode, entries).length >= 2;
-
-/** Those the home page names first; any other follows. */
-const FIRST: CountryCode[] = ["PH", "TH", "ID", "VN", "MY"];
-
-/** The countries with route ideas, for the home page's buttons. */
-export function routeIdeaCountries(entries: SearchEntry[]): { code: CountryCode; name: string }[] {
-  const known = COUNTRY_CHOICES.filter(({ code }) => hasRouteIdeas(code, entries));
-  return [
-    ...FIRST.flatMap((code) => known.filter((c) => c.code === code)),
-    ...known.filter((c) => !FIRST.includes(c.code)),
-  ];
 }
