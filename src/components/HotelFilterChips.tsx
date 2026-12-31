@@ -77,7 +77,7 @@ function Chip({
       onClick={onToggle}
       className="group flex h-11 shrink-0 cursor-pointer items-center"
     >
-      <span className="rounded-full border border-muted px-3 py-1.5 text-sm whitespace-nowrap group-hover:bg-section group-aria-pressed:border-brand group-aria-pressed:bg-accent group-aria-pressed:text-heading">
+      <span className="rounded-full border border-muted px-3 py-1.5 text-sm whitespace-nowrap group-hover:bg-section group-aria-pressed:border-brand group-aria-pressed:bg-pink group-aria-pressed:text-heading">
         {label}
       </span>
     </button>

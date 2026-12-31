@@ -89,7 +89,87 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     return page;
   }
 
+  /** What is on the home page's map: places on offer ("Add …") and added ("Stop 1: …"). */
+  const READ_HOME = `(() => {
+    const at = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+    const pins = [...document.querySelectorAll('.route-map button[aria-label^="Add "], .route-map button[aria-label^="Stop "]')].filter((b) => getComputedStyle(b).display !== "none");
+    return {
+      map: at(document.querySelector(".route-map")), search: at(document.querySelector("input[role=combobox]")), form: at(document.querySelector("form")),
+      pins: pins.map((b) => { const r = b.firstElementChild.getBoundingClientRect(); const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]; return { label: b.getAttribute("aria-label"), x, y, colour: getComputedStyle(b.firstElementChild).backgroundColor, onTop: b.contains(document.elementFromPoint(x, y)) }; }),
+      wide: document.documentElement.scrollWidth,
+    };
+  })()`;
+  const PINK = "rgb(234, 169, 226)";
+  const BLUE = "rgb(81, 172, 234)";
+  const isStop = (pin) => pin.label.startsWith("Stop ");
+  function assertHomePins({ map, pins }) {
+    for (const pin of pins) {
+      assert.ok(pin.onTop, `${pin.label} is covered`);
+      assert.ok(pin.x > map.left + 16 && pin.x < map.right - 16 && pin.y > map.top + 16 && pin.y < map.bottom - 16, `${pin.label} is off the map`);
+      assert.equal(pin.colour, isStop(pin) ? PINK : BLUE, pin.label);
+    }
+  }
+
   const checks = [
+    ["home: the map on top, the search in sight, and popular places that turn pink as they are added", async () => {
+      for (const height of [844, 664]) {
+        const page = await open();
+        await page.setSize(390, height);
+        await page.goto("/");
+        await page.until(`document.querySelectorAll('.route-map button[aria-label^="Add "]').length >= 8`);
+        await wait(400);
+        const first = await page.run(READ_HOME);
+        assert.equal(first.pins.length, 8);
+        assertHomePins(first);
+        assert.ok(Math.abs(first.map.bottom - first.map.top - 0.4 * height) < 2 && first.search.bottom < height - 90 && first.wide === 390, JSON.stringify(first));
+        await page.shot(`home-${height}`);
+
+        const tapPin = async (name) => {
+          const pin = (await page.run(READ_HOME)).pins.find((p) => p.label.includes(name));
+          await page.tap(pin.x, pin.y);
+        };
+        await tapPin("Ubud");
+        await page.until(`document.querySelector('.route-map button[aria-label="Stop 1: Ubud"]') !== null && document.body.textContent.includes("1 selected")`);
+        await wait(400);
+        const one = await page.run(READ_HOME);
+        const place = ({ pins }, name) => pins.find((p) => p.label.includes(name));
+        assert.ok(Math.abs(place(one, "Hoi An").x - place(first, "Hoi An").x) < 1, "the map stays where it is");
+        assertHomePins(one);
+
+        // On the full screen too, and what was chosen is still there after it.
+        const button = (text) => `[...document.querySelectorAll(".route-map button")].find((b) => b.textContent.trim() === "${text}").getBoundingClientRect().toJSON()`;
+        await page.tapOn(await page.run(button("Expand map")));
+        await page.until(`document.querySelector('[role="dialog"][aria-label="Map of places"]') !== null`);
+        await wait(400);
+        const close = await page.run(button("Close"));
+        await page.run(`document.querySelector('.route-map button[aria-label="Add Gili Trawangan to your trip"]').click()`);
+        await page.until(`document.querySelector('.route-map button[aria-label="Stop 2: Gili Trawangan"]') !== null`);
+        await page.shot(`home-full-screen-${height}`);
+        await page.tapOn(close);
+        await page.until(`document.querySelector('[role="dialog"][aria-label="Map of places"]') === null && document.body.textContent.includes("2 selected")`);
+        await wait(400);
+        const two = await page.run(READ_HOME);
+        assert.deepEqual(two.pins.filter(isStop).map((p) => p.label), ["Stop 1: Ubud", "Stop 2: Gili Trawangan"]);
+        await page.shot(`home-two-${height}`);
+        assert.deepEqual(page.errors, []);
+      }
+    }],
+    ["home on a desktop: the panel on the left, the map as tall as the screen, the footer at the panel's end", async () => {
+      const page = await open({ width: 1440, height: 900, touch: false });
+      await page.goto("/");
+      await page.until(`document.querySelectorAll('.route-map button[aria-label^="Add "]').length >= 8`);
+      await wait(400);
+      const home = await page.run(READ_HOME);
+      assert.deepEqual(home.map, { left: 400, top: 0, right: 1440, bottom: 900 });
+      assert.equal(home.form.right <= 400, true);
+      assertHomePins(home);
+      const footer = await page.run(`(() => { const f = document.querySelector("footer"); f.scrollIntoView({ block: "end" }); const r = f.getBoundingClientRect(); return [r.left, r.right <= 400, r.bottom <= 900, document.documentElement.scrollHeight]; })()`);
+      assert.deepEqual(footer, [0, true, true, 900]);
+      // Its Feedback opens the form.
+      await page.run(`[...document.querySelectorAll("footer button")].find((b) => b.textContent === "Feedback").click()`);
+      await page.until(`document.querySelector("footer dialog[open] textarea") !== null`);
+      assert.deepEqual(page.errors, []);
+    }],
     ["trip map: every pin clear of the others, the panel, the label and the header, at all three sizes", async () => {
       const page = await open();
       await page.goto(TRIP);
@@ -263,7 +343,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.until(`document.body.textContent.includes("about US$150")`);
       const read = `(() => {
         const list = document.querySelector("[data-hotel-id]").parentElement;
-        const bar = document.querySelector("footer").getBoundingClientRect();
+        const bar = document.querySelector("[data-price-note]").getBoundingClientRect();
         return { bottom: Math.max(...[...document.querySelectorAll("[data-hotel-id]")].map((c) => c.getBoundingClientRect().bottom)), bar: bar.top, list: list.parentElement.getBoundingClientRect().height, wide: document.documentElement.scrollWidth, map: document.querySelector("main > .isolate").getBoundingClientRect().height };
       })()`;
       const before = await page.run(read);

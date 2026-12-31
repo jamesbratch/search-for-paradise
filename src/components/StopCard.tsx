@@ -63,7 +63,7 @@ export function StopCard({
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-base font-bold text-white"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-pink text-base font-bold text-heading"
         >
           {number}
         </span>

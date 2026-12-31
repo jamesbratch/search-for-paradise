@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body className="bg-white text-body antialiased">
+      <body className="flex min-h-dvh flex-col bg-white text-body antialiased">
         {children}
         <CountClicks />
       </body>

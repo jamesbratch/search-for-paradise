@@ -24,7 +24,7 @@ export function HotelCard({
     <li
       data-hotel-id={hotel.agodaHotelId}
       aria-current={selected}
-      className="flex w-80 shrink-0 snap-center gap-3 rounded-lg border border-line p-2 aria-current:border-orange-600 aria-current:ring-2 aria-current:ring-orange-600 md:w-full"
+      className="flex w-80 shrink-0 snap-center gap-3 rounded-lg border border-line p-2 aria-current:border-brand aria-current:bg-pink-soft aria-current:ring-3 aria-current:ring-pink md:w-full"
     >
       <div className="relative w-24 shrink-0 overflow-hidden rounded bg-line">
         {hotel.photoUrl && (
@@ -84,7 +84,7 @@ export function HotelCard({
                 )}
                 , before taxes and fees
               </p>
-              <p className="text-green-800">
+              <p className="text-brand">
                 Live · Agoda · updated {formatTime(live.fetchedAt)}
               </p>
             </>

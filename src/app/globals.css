@@ -39,21 +39,20 @@
   --font-sans: "Open Sans", "Open Sans Fallback", ui-sans-serif, system-ui, sans-serif;
 
   /* The brand (searchingparadise.com). src/lib/brand.ts says what each is for, and checks their contrast. */
-  --color-brand: #1f5f5b;
-  --color-brand-dark: #143f3c;
-  --color-brand-soft: #e9f1f0;
-  --color-accent: #13aff0;
-  --color-accent-soft: #e3f5fd;
+  --color-brand: #1a73b8;
+  --color-brand-dark: #145a91;
+  --color-brand-soft: #f1f8fd;
+  --color-accent: #51acea;
+  --color-accent-soft: #eaf5fd;
+  --color-pink: #eaa9e2;
+  --color-pink-dark: #cf96c8;
+  --color-pink-soft: #fcf0fa;
+  --color-navy: #0b3556;
   --color-heading: #0a0a0a;
   --color-body: #4a4a4a;
   --color-muted: #6b6b6b;
   --color-line: #d9d9d9;
   --color-section: #f6f6f6;
-  --color-warm: #faf5f2;
-  --color-dark: #222222;
-
-  /* The logo's suitcase. A background only: too light for text or borders that matter. */
-  --color-suitcase: #fdc1e2;
 
   /* A short bar going to and fro in its track: something is being worked on. */
   --animate-drift: drift 2.4s ease-in-out infinite alternate;
@@ -78,7 +77,7 @@
   }
 }
 
-/* A link in words: deep teal, as sky blue is too light to read, with the sky blue under it. */
+/* A link in words: deep blue, as the light blue is too light to read, with the light blue under it. */
 @utility brand-link {
   color: var(--color-brand);
   font-weight: 600;
@@ -91,7 +90,7 @@
 
 /* The account pages' soft pink top, fading to white behind the heading. */
 @utility brand-top {
-  background: linear-gradient(var(--color-suitcase), white) top / 100% 13rem no-repeat white;
+  background: linear-gradient(var(--color-pink), white) top / 100% 13rem no-repeat white;
 }
 
 /* MapLibre gives its markers a font of its own. */

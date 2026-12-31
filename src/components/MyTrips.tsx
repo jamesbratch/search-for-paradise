@@ -164,7 +164,7 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
       <div className="flex flex-1 flex-col p-4">
         <div className="flex min-h-6 items-center justify-between gap-2 text-sm">
           {route && <Status {...tripStatus(route, today)} />}
-          {trip.shareToken && <span className="ml-auto rounded-full bg-suitcase px-2.5 py-0.5 font-medium text-heading">Shared</span>}
+          {trip.shareToken && <span className="ml-auto rounded-full bg-pink px-2.5 py-0.5 font-medium text-heading">Shared</span>}
         </div>
         {panel === "rename" ? (
           <form onSubmit={rename} className="mt-1 mb-2">

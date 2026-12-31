@@ -9,7 +9,7 @@ const LOGO_WIDTH = 228;
  */
 export function SiteLogo({ small = false }: { small?: boolean }) {
   return (
-    <Link href="/" prefetch={false} className={`flex w-fit shrink-0 items-center ${small ? "h-10" : "h-11"}`}>
+    <Link href="/" prefetch={false} className="flex h-11 w-fit shrink-0 items-center">
       {/* Made ready in each size, so there is nothing for next/image to do. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

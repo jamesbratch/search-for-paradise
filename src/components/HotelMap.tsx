@@ -55,9 +55,9 @@ function addHotelLayers(map: MapLibreMap) {
     source: HOTELS,
     filter: ["has", "point_count"],
     paint: {
-      "circle-color": BRAND.brand,
+      "circle-color": BRAND.accent,
       "circle-radius": ["step", ["get", "point_count"], 14, 10, 17, 50, 21],
-      "circle-stroke-color": "#ffffff",
+      "circle-stroke-color": BRAND.navy,
       "circle-stroke-width": 2,
     },
   });
@@ -72,7 +72,7 @@ function addHotelLayers(map: MapLibreMap) {
       "text-size": 12,
       "text-allow-overlap": true,
     },
-    paint: { "text-color": "#ffffff" },
+    paint: { "text-color": BRAND.heading },
   });
   map.addLayer({
     id: PINS,
@@ -80,9 +80,9 @@ function addHotelLayers(map: MapLibreMap) {
     source: HOTELS,
     filter: ["!", ["has", "point_count"]],
     paint: {
-      "circle-color": BRAND.brand,
+      "circle-color": BRAND.accent,
       "circle-radius": 7,
-      "circle-stroke-color": "#ffffff",
+      "circle-stroke-color": BRAND.navy,
       "circle-stroke-width": 2,
     },
   });
@@ -93,9 +93,9 @@ function addHotelLayers(map: MapLibreMap) {
     type: "circle",
     source: SELECTED,
     paint: {
-      "circle-color": "#ea580c",
+      "circle-color": BRAND.pink,
       "circle-radius": 10,
-      "circle-stroke-color": "#ffffff",
+      "circle-stroke-color": BRAND.navy,
       "circle-stroke-width": 3,
     },
   });

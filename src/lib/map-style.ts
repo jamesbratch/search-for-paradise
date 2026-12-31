@@ -26,8 +26,14 @@ export type Palette = {
   relief: number;
   route: string;
   routeCasing: string;
+  /** A stop, or a place the traveller added; and the one tapped last. */
   pin: string;
+  pinSelected: string;
   pinText: string;
+  /** A place on offer, with pinText on it. */
+  placePin: string;
+  /** Round every pin. */
+  pinRing: string;
   pinLabelBg: string;
   pinLabelText: string;
   iconBg: string;
@@ -35,32 +41,35 @@ export type Palette = {
 };
 
 /**
- * Warm sand, a soft turquoise sea, and the brand's sky blue route in a dark teal casing, which
- * is what stands out from the map. The sea is halfway between the
- * preview's turquoise (#7fd8d4) and its soft blue (#cfe1f2).
+ * Warm sand, a light blue sea and the brand's light blue route in a navy casing, which is what
+ * stands out from the map. Places the traveller added are pink, places on offer light blue.
+ * Nothing on it is green: parks and woods are deeper sand.
  */
 export const TROPICAL: Palette = {
   land: "#f5e9c9",
-  water: "#a7dde3",
-  waterLine: "#89ccd7",
-  park: "#cfe5b4",
-  wood: "#c3deaa",
+  water: "#b9ddf5",
+  waterLine: "#93c8ec",
+  park: "#eedfb3",
+  wood: "#e8d7a6",
   sand: "#f7e2b0",
   built: "#efdcb9",
   boundary: "#b79a6a",
   road: null,
   labelText: "#4a3b22",
   labelHalo: "#fbf4e2",
-  waterLabel: "#0b5f63",
+  waterLabel: BRAND.navy,
   relief: 0.15,
   route: BRAND.accent,
-  routeCasing: BRAND.brandDark,
-  pin: BRAND.brand,
-  pinText: "#ffffff",
+  routeCasing: BRAND.navy,
+  pin: BRAND.pink,
+  pinSelected: BRAND.pinkDark,
+  pinText: BRAND.heading,
+  placePin: BRAND.accent,
+  pinRing: BRAND.navy,
   pinLabelBg: "#fffaf0",
   pinLabelText: BRAND.heading,
   iconBg: "#fffaf0",
-  iconBorder: BRAND.brandDark,
+  iconBorder: BRAND.navy,
 };
 
 /** Labels and POIs travellers don't need on a route map. */
@@ -114,11 +123,17 @@ export function adjustStyle(liberty: StyleSpecification, p: Palette = TROPICAL):
     const sourceLayer = "source-layer" in layer ? layer["source-layer"] : undefined;
 
     if (layer.type === "background") paint["background-color"] = p.land;
-    else if (layer.type === "raster") paint["raster-opacity"] = p.relief;
-    else if (id === "water") paint["fill-color"] = p.water;
+    else if (layer.type === "raster") {
+      paint["raster-opacity"] = p.relief;
+      // Its shading only: the picture itself is green.
+      paint["raster-saturation"] = -1;
+    } else if (id === "water") paint["fill-color"] = p.water;
     else if (id.startsWith("waterway")) paint["line-color"] = p.waterLine;
-    else if (id === "park") paint["fill-color"] = p.park;
-    else if (id === "park_outline") paint["line-color"] = p.park;
+    else if (id === "park") {
+      paint["fill-color"] = p.park;
+      // Liberty's is bright green.
+      paint["fill-outline-color"] = p.wood;
+    } else if (id === "park_outline") paint["line-color"] = p.park;
     else if (id === "landcover_wood" || id === "landcover_grass" || id === "landcover_wetland") {
       paint["fill-color"] = p.wood;
       delete paint["fill-pattern"];
@@ -175,6 +190,10 @@ export function contrastChecks(p: Palette = TROPICAL) {
     { what: "sea label on water", ratio: contrast(p.waterLabel, p.water) },
     { what: "pin label", ratio: contrast(p.pinLabelText, p.pinLabelBg) },
     { what: "pin number", ratio: contrast(p.pinText, p.pin) },
+    { what: "tapped pin number", ratio: contrast(p.pinText, p.pinSelected) },
+    { what: "plus on a place on offer", ratio: contrast(p.pinText, p.placePin) },
+    { what: "pin ring on land", ratio: contrast(p.pinRing, p.land) },
+    { what: "pin ring on water", ratio: contrast(p.pinRing, p.water) },
     { what: "mode icon on its disc", ratio: contrast(p.iconBorder, p.iconBg) },
     { what: "mode icon ring on land", ratio: contrast(p.iconBorder, p.land) },
     { what: "mode icon ring on water", ratio: contrast(p.iconBorder, p.water) },

@@ -13,7 +13,7 @@ import { TROPICAL } from "@/lib/map-style";
 import { type Box, fitStops, namesThatFit, placeExtraPins, spread } from "@/lib/pin-layout";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { DayTrip, Place } from "@/lib/types";
-import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether } from "./map-pins";
+import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether, markTapped } from "./map-pins";
 import { addRouteArcs, setRouteArcs } from "./route-layers";
 import type { FullScreen } from "./use-full-screen";
 
@@ -21,6 +21,8 @@ const ROUTE_ID = "route-order";
 
 /** A trip with one stop, or close ones, should still show its surroundings. */
 const MAX_FIT_ZOOM = 10;
+/** While choosing: one place, with those round it to add. */
+const FIRST_PLACE_ZOOM = 7;
 
 /** Below this zoom the "add" pins are hidden: the map then shows whole countries. */
 const ADD_PINS_ZOOM = 6.5;
@@ -45,6 +47,7 @@ export default function RouteMap({
   coveredHeight,
   showNames,
   suggestions = NONE,
+  popular,
   dayTrips = NO_DAY_TRIPS,
   onAdd,
   onStopTap,
@@ -58,6 +61,11 @@ export default function RouteMap({
   showNames: boolean;
   /** Places to offer as "+" pins, the nearest first. */
   suggestions?: Place[];
+  /**
+   * For choosing places (the home page): these always show, at any zoom, and are what the map
+   * shows before there are stops. Adding a place on the map then leaves the map where it is.
+   */
+  popular?: Place[];
   /** Day trips from the stops: a small mark each, for those whose position we know. */
   dayTrips?: DayTrip[];
   /** Without it, the map shows only the route, with no pins to add places. */
@@ -75,6 +83,9 @@ export default function RouteMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const stopsRef = useRef(stops);
+  const choosing = popular !== undefined;
+  /** The place last added by its pin, not in the panel. */
+  const addedHereRef = useRef<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLParagraphElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -102,7 +113,10 @@ export default function RouteMap({
       const element = marker.getElement();
       const tapped = tappedRef.current === place.id;
       element.style.zIndex = tapped ? "30" : "";
-      const name = element.querySelector<HTMLElement>("[data-name]")!;
+      const name = element.querySelector<HTMLElement>("[data-name]");
+      // A place on offer.
+      if (!name) return void (element.dataset.fits = String(withNamesRef.current && fits[i]));
+      markTapped(element, tapped);
       name.style.display = tapped || (withNamesRef.current && fits[i]) ? "block" : "none";
       // Without room it lies over another pin, which must still take its own taps.
       name.style.pointerEvents = fits[i] ? "" : "none";
@@ -157,19 +171,27 @@ export default function RouteMap({
     const addMarker = (place: Place, element: HTMLElement) =>
       new Marker({ element }).setLngLat(position(place)).addTo(map);
 
-    const canAdd = onAdd && !isOpen;
+    const canAdd = onAdd && (choosing || !isOpen);
+    const add = (place: Place) => {
+      addedHereRef.current = place.id;
+      onAdd?.(place.id);
+    };
+    const isStop = (place: Place) => stops.some((s) => s.id === place.id);
+    const offered = popular?.filter((place) => !isStop(place)) ?? NONE;
     addPinsRef.current = suggestions
-      .filter((place) => canAdd && !stops.some((s) => s.id === place.id))
-      .map((place) => ({ place, marker: addMarker(place, createAddPin(place.name, () => onAdd?.(place.id))) }));
+      .filter((place) => canAdd && !isStop(place) && !offered.some((o) => o.id === place.id))
+      .map((place) => ({ place, marker: addMarker(place, createAddPin(place.name, () => add(place))) }));
     const added = addPinsRef.current.map((pin) => pin.marker);
     for (const { name, lat, lng } of dayTrips) {
       if (lat === undefined || lng === undefined) continue;
       added.push(new Marker({ element: createDayTripPin(name) }).setLngLat([lng, lat]).addTo(map));
     }
     // Before the pins, so that every line runs under them.
-    const tethers = stops.map(() => createTether());
-    added.push(...stops.map((place, i) => addMarker(place, tethers[i].element)));
-    pinsRef.current = stops.map((place, i) => {
+    const pinned = [...stops, ...offered];
+    const tethers = pinned.map(() => createTether());
+    added.push(...pinned.map((place, i) => addMarker(place, tethers[i].element)));
+    pinsRef.current = pinned.map((place, i) => {
+      if (i >= stops.length) return { place, tether: tethers[i], marker: addMarker(place, createAddPin(place.name, () => add(place), { popular: true })) };
       const onTap = () => {
         tappedRef.current = place.id;
         layOut();
@@ -183,7 +205,7 @@ export default function RouteMap({
       pinsRef.current = [];
       addPinsRef.current = [];
     };
-  }, [stops, suggestions, dayTrips, onAdd, onStopTap, isOpen, layOut]);
+  }, [stops, suggestions, popular, choosing, dayTrips, onAdd, onStopTap, isOpen, layOut]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -213,7 +235,9 @@ export default function RouteMap({
 
   // Changes only when a stop is added or removed, so that changing nights or the
   // order never moves the map.
-  const stopPositions = JSON.stringify(stops.map(position).sort());
+  const stopPositions = JSON.stringify((stops.length ? stops : (popular ?? NONE)).map(position).sort());
+  const lastStop = stops.at(-1)?.id;
+  const fitted = useRef<{ map: MapLibreMap; stops: string; count: number; coveredHeight: number; isOpen: boolean } | null>(null);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -221,8 +245,15 @@ export default function RouteMap({
     if (!map || !wrapper) return;
     withNamesRef.current = withNames;
     const points: [number, number][] = JSON.parse(stopPositions);
+    const before = fitted.current;
+    fitted.current = { map, stops: stopPositions, count: stops.length, coveredHeight, isOpen };
+    if (choosing && before?.map === map && before.coveredHeight === coveredHeight && before.isOpen === isOpen) {
+      const addedHere = stops.length > before.count && addedHereRef.current === lastStop;
+      const removed = stops.length > 0 && stops.length < before.count;
+      if (addedHere || removed || before.stops === stopPositions) return layOut();
+    }
 
-    if (coveredHeight === 0 && !isOpen) {
+    if (coveredHeight === 0 && !isOpen && !choosing) {
       const bounds = new LngLatBounds();
       for (const lngLat of points) bounds.extend(lngLat);
       map.fitBounds(bounds, {
@@ -244,7 +275,7 @@ export default function RouteMap({
       return box?.width ? [{ left: box.left - left - 4, top: box.top - top - 4 - names, right: box.right - left + 4, bottom: box.bottom - top + 4 }] : [];
     });
     const credit = wrapper.querySelector<HTMLElement>(".maplibregl-ctrl-attrib")?.offsetHeight ?? 24;
-    const side = withNames ? 24 : 6;
+    const side = choosing ? 44 : withNames ? 24 : 6;
     const { center, zoom } = fitStops(
       points.map(([lng, lat]) => ({ lng, lat })),
       {
@@ -254,12 +285,12 @@ export default function RouteMap({
         obstacles,
         radius: PIN_RADIUS,
         gap: PIN_GAP,
-        maxZoom: MAX_FIT_ZOOM,
+        maxZoom: choosing && points.length === 1 ? FIRST_PLACE_ZOOM : MAX_FIT_ZOOM,
       },
     );
     map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
     layOut();
-  }, [stopPositions, coveredHeight, withNames, isOpen, layOut]);
+  }, [stopPositions, stops.length, lastStop, choosing, coveredHeight, withNames, isOpen, layOut]);
 
   // The keyboard goes with the button that was pressed: to "Close", and back.
   const wasOpen = useRef(false);
@@ -286,13 +317,15 @@ export default function RouteMap({
         </svg>
         {isOpen ? "Close" : "Expand map"}
       </button>
-      <p
-        ref={labelRef}
-        className="pointer-events-none absolute bottom-[calc(var(--covered-height)+1.75rem)] left-2 z-10 rounded px-2 py-1 text-xs font-medium shadow-sm"
-        style={{ background: TROPICAL.pinLabelBg, color: TROPICAL.pinLabelText }}
-      >
-        Route order, not a travel path
-      </p>
+      {stops.length > 1 && (
+        <p
+          ref={labelRef}
+          className="pointer-events-none absolute bottom-[calc(var(--covered-height)+1.75rem)] left-2 z-10 rounded px-2 py-1 text-xs font-medium shadow-sm"
+          style={{ background: TROPICAL.pinLabelBg, color: TROPICAL.pinLabelText }}
+        >
+          Route order, not a travel path
+        </p>
+      )}
     </div>
   );
 }

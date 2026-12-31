@@ -140,12 +140,14 @@ Before going live:
 The colours and font are Searching Paradise's, set once in `src/app/globals.css` (`bg-brand`, `text-body`…)
 and repeated in `src/lib/brand.ts` for the maps. `src/lib/brand.test.ts` keeps the two the same, checks
 every text and background pair against WCAG AA (4.5:1), and fails if a page uses a colour from outside
-them. Sky blue is an accent only: never under white text, and never text itself. Links are deep teal
-with a sky blue underline (`brand-link`). Open Sans is served by us from `src/app/fonts` (OFL).
+them, or if any is green. Deep blue is for buttons with white text and for link text. Light blue is an
+accent only (the route line, places on offer, links' underlines) and pink marks what the traveller chose
+(stops, selected chips): both take dark text, never white, and are never text. Open Sans is served by us
+from `src/app/fonts` (OFL).
 
-The home page's photo is made from one of ours by
-`npm run build:hero -- reports/photos/beach.jpg "What it shows"`: WebP crops for phones and wider screens
-in `public/hero/`, and `src/data/hero.json`. Commit both. While that file is `null` a marked placeholder shows.
+The home page is the form beside a map (above it on phones). Popular places are blue pins; tapping one
+adds it, and it turns pink with its number, as on the trip page. `SiteFooter` is on every page, at the end
+of the side panel where the map fills the screen.
 
 ## Getting between stops
 
@@ -221,9 +223,8 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
     without a date. A leg with one shows that link, with `&date=YYYY-MM-DD` for its day, instead of the form.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
   `rel="sponsored noopener noreferrer"`. A leg card says once, above its links, that they are affiliate
-  links; a stop card's Klook link has the "Affiliate" tag; the route list ends with one sentence
-  saying what it means
-  (`src/components/Affiliate.tsx`).
+  links; a stop card's Klook link has the "Affiliate" tag
+  (`src/components/Affiliate.tsx`); and every page's footer has one sentence about them all.
 
 ## Road distances (openrouteservice)
 

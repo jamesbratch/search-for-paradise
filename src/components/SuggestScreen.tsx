@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { SiteFooter } from "@/components/PrivacyLink";
+import { SiteFooter } from "@/components/SiteFooter";
+import { TROPICAL } from "@/lib/map-style";
 import { SiteHeader } from "@/components/SiteHeader";
 import { count } from "@/lib/counts/client";
 import { formatDates, formatNights } from "@/lib/format";
@@ -298,124 +299,126 @@ export function SuggestScreen({
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
-      <SiteHeader />
-      <Link
-        href="/"
-        className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-brand"
-      >
-        <span aria-hidden="true">‹&nbsp;</span>Search
-      </Link>
-      <h1 className="text-2xl font-semibold">Route ideas for {countryName}</h1>
-      <p className="mt-1 text-sm text-body">
-        AI suggestions from places on our list. You can change everything after.
-      </p>
+    <>
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-2">
+        <SiteHeader />
+        <Link
+          href="/"
+          className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-brand"
+        >
+          <span aria-hidden="true">‹&nbsp;</span>Search
+        </Link>
+        <h1 className="text-2xl font-semibold">Route ideas for {countryName}</h1>
+        <p className="mt-1 text-sm text-body">
+          AI suggestions from places on our list. You can change everything after.
+        </p>
 
-      <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
-        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2">
-          <DateField
-            label="Arrive"
-            value={values.arrive}
-            min={today ?? undefined}
-            onChange={(arrive) => set({ arrive })}
-          />
-          <DateField label="Leave" value={values.leave} onChange={(leave) => set({ leave })} />
-          <SelectField
-            label="Adults"
-            value={String(values.adults)}
-            options={ADULT_OPTIONS}
-            onChange={(adults) => set({ adults: Number(adults) })}
-          />
-          <SelectField
-            label="Currency"
-            value={values.currency}
-            options={CURRENCIES}
-            onChange={(currency) => set({ currency: currency as Currency })}
-          />
-        </div>
+        <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
+          <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2">
+            <DateField
+              label="Arrive"
+              value={values.arrive}
+              min={today ?? undefined}
+              onChange={(arrive) => set({ arrive })}
+            />
+            <DateField label="Leave" value={values.leave} onChange={(leave) => set({ leave })} />
+            <SelectField
+              label="Adults"
+              value={String(values.adults)}
+              options={ADULT_OPTIONS}
+              onChange={(adults) => set({ adults: Number(adults) })}
+            />
+            <SelectField
+              label="Currency"
+              value={values.currency}
+              options={CURRENCIES}
+              onChange={(currency) => set({ currency: currency as Currency })}
+            />
+          </div>
 
-        <fieldset className="mt-4">
-          <legend className="text-sm font-medium">
-            Interests{" "}
-            <span className="font-normal text-body">
-              (up to {MAX_INTERESTS}; {interests.length} chosen)
-            </span>
-          </legend>
-          <div className="mt-1 flex flex-wrap gap-x-2">
-            {(Object.keys(INTERESTS) as Interest[]).map((interest) => {
-              const on = interests.includes(interest);
-              return (
-                <button
-                  key={interest}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={!on && interests.length >= MAX_INTERESTS}
-                  onClick={() => toggleInterest(interest)}
-                  className="group flex h-11 cursor-pointer items-center disabled:cursor-not-allowed"
+          <fieldset className="mt-4">
+            <legend className="text-sm font-medium">
+              Interests{" "}
+              <span className="font-normal text-body">
+                (up to {MAX_INTERESTS}; {interests.length} chosen)
+              </span>
+            </legend>
+            <div className="mt-1 flex flex-wrap gap-x-2">
+              {(Object.keys(INTERESTS) as Interest[]).map((interest) => {
+                const on = interests.includes(interest);
+                return (
+                  <button
+                    key={interest}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={!on && interests.length >= MAX_INTERESTS}
+                    onClick={() => toggleInterest(interest)}
+                    className="group flex h-11 cursor-pointer items-center disabled:cursor-not-allowed"
+                  >
+                    <span className="rounded-full border border-muted px-3 py-1.5 text-sm whitespace-nowrap group-hover:bg-section group-disabled:border-line group-disabled:text-muted/60 group-aria-pressed:border-brand group-aria-pressed:bg-pink group-aria-pressed:text-heading">
+                      {INTERESTS[interest]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset className="mt-3 mb-3">
+            <legend className="text-sm font-medium">Pace</legend>
+            <div className="mt-1 grid grid-cols-3 overflow-hidden rounded-lg border border-muted">
+              {(Object.keys(PACES) as Pace[]).map((key) => (
+                <label
+                  key={key}
+                  className="flex min-h-11 cursor-pointer flex-col items-center justify-center border-l border-muted px-1 text-center text-sm first:border-l-0 has-checked:bg-pink has-checked:text-heading has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px] has-focus-visible:outline-brand"
                 >
-                  <span className="rounded-full border border-muted px-3 py-1.5 text-sm whitespace-nowrap group-hover:bg-section group-disabled:border-line group-disabled:text-muted/60 group-aria-pressed:border-brand group-aria-pressed:bg-accent group-aria-pressed:text-heading">
-                    {INTERESTS[interest]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
+                  <input
+                    type="radio"
+                    name="pace"
+                    value={key}
+                    checked={pace === key}
+                    onChange={() => setPace(key)}
+                    className="sr-only"
+                  />
+                  <span className="font-medium">{PACES[key].label}</span>
+                  {PACES[key].hint && <span className="text-xs">({PACES[key].hint})</span>}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-        <fieldset className="mt-3 mb-3">
-          <legend className="text-sm font-medium">Pace</legend>
-          <div className="mt-1 grid grid-cols-3 overflow-hidden rounded-lg border border-muted">
-            {(Object.keys(PACES) as Pace[]).map((key) => (
-              <label
-                key={key}
-                className="flex min-h-11 cursor-pointer flex-col items-center justify-center border-l border-muted px-1 text-center text-sm first:border-l-0 has-checked:bg-accent has-checked:text-heading has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px] has-focus-visible:outline-brand"
+          <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {error && (
+              <p
+                role={error === "resting" ? "status" : "alert"}
+                className={`mb-2 rounded-lg p-3 text-sm ${error === "resting" ? "bg-brand-soft text-heading" : "bg-amber-100 text-amber-950"}`}
               >
-                <input
-                  type="radio"
-                  name="pace"
-                  value={key}
-                  checked={pace === key}
-                  onChange={() => setPace(key)}
-                  className="sr-only"
-                />
-                <span className="font-medium">{PACES[key].label}</span>
-                {PACES[key].hint && <span className="text-xs">({PACES[key].hint})</span>}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {error && (
-            <p
-              role={error === "resting" ? "status" : "alert"}
-              className={`mb-2 rounded-lg p-3 text-sm ${error === "resting" ? "bg-brand-soft text-heading" : "bg-amber-100 text-amber-950"}`}
+                {ERRORS[error]}{" "}
+                <Link href="/" className="font-semibold underline">
+                  Back to search
+                </Link>
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={problem !== null || loading || !canSuggest}
+              aria-describedby="suggest-problem"
+              className="h-12 w-full cursor-pointer rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-body"
             >
-              {ERRORS[error]}{" "}
-              <Link href="/" className="font-semibold underline">
-                Back to search
-              </Link>
+              {loading ? "Suggesting routes…" : "Suggest routes"}
+            </button>
+            <p
+              id="suggest-problem"
+              aria-live="polite"
+              className="mt-1 text-sm text-body empty:hidden"
+            >
+              {loading ? <FindingIdeas first="This usually takes about 10 seconds." /> : canSuggest ? problem : null}
             </p>
-          )}
-          <button
-            type="submit"
-            disabled={problem !== null || loading || !canSuggest}
-            aria-describedby="suggest-problem"
-            className="h-12 w-full cursor-pointer rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-body"
-          >
-            {loading ? "Suggesting routes…" : "Suggest routes"}
-          </button>
-          <p
-            id="suggest-problem"
-            aria-live="polite"
-            className="mt-1 text-sm text-body empty:hidden"
-          >
-            {loading ? <FindingIdeas first="This usually takes about 10 seconds." /> : canSuggest ? problem : null}
-          </p>
-        </div>
-      </form>
+          </div>
+        </form>
+      </main>
       <SiteFooter />
-    </main>
+    </>
   );
 }
 
@@ -449,74 +452,76 @@ export function SuggestResults({
   }
 
   return (
-    <main className="mx-auto min-h-dvh max-w-5xl px-4 pb-6">
-      <header className="pt-2 pb-3">
-        <SiteHeader />
-        <button
-          type="button"
-          onClick={onBack}
-          className="-ml-2 flex h-11 cursor-pointer items-center px-2 font-medium text-brand"
-        >
-          <span aria-hidden="true">‹&nbsp;</span>Change answers
-        </button>
-        <h1 className="text-lg leading-tight font-semibold md:text-2xl">
-          Route ideas for {countryName}
-        </h1>
-        <p className="text-sm text-body">
-          {formatDates(values.arrive, values.leave)} · {formatNights(nights)}
-        </p>
-        {ours ? (
-          <p role="status" className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-sm text-heading">
-            <strong>Here’s a route from our list.</strong> {WHY_OURS[because]} Check transport and
-            weather before booking.
+    <>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-8">
+        <header className="pt-2 pb-3">
+          <SiteHeader />
+          <button
+            type="button"
+            onClick={onBack}
+            className="-ml-2 flex h-11 cursor-pointer items-center px-2 font-medium text-brand"
+          >
+            <span aria-hidden="true">‹&nbsp;</span>Change answers
+          </button>
+          <h1 className="text-lg leading-tight font-semibold md:text-2xl">
+            Route ideas for {countryName}
+          </h1>
+          <p className="text-sm text-body">
+            {formatDates(values.arrive, values.leave)} · {formatNights(nights)}
           </p>
-        ) : (
-          <p className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-xs text-heading">
-            <strong>AI suggestions</strong> · generated by {generatedBy}. Places are
-            from our list; check transport and weather before booking.
-          </p>
-        )}
-      </header>
+          {ours ? (
+            <p role="status" className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-sm text-heading">
+              <strong>Here’s a route from our list.</strong> {WHY_OURS[because]} Check transport and
+              weather before booking.
+            </p>
+          ) : (
+            <p className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-xs text-heading">
+              <strong>AI suggestions</strong> · generated by {generatedBy}. Places are
+              from our list; check transport and weather before booking.
+            </p>
+          )}
+        </header>
 
-      <ol
-        aria-label="Route options"
-        aria-busy={refreshing}
-        className="grid grid-cols-1 gap-3 md:grid-cols-2"
-      >
-        {options.map((option) => (
-          <OptionCard
-            key={`${results.key}:${option.stops.map((s) => s.place.id).join(",")}`}
-            option={option}
-            values={values}
-            ours={ours}
-          />
-        ))}
-      </ol>
-
-      <div className="mt-4 flex flex-col items-center gap-1 text-center">
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={refreshing || (!ours && refreshesLeft <= 0)}
-          className="h-11 w-full cursor-pointer rounded-lg border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted md:w-auto"
+        <ol
+          aria-label="Route options"
+          aria-busy={refreshing}
+          className="grid grid-cols-1 gap-3 md:grid-cols-2"
         >
-          {ours
-            ? refreshing ? "Asking for AI ideas…" : "Try AI ideas again"
-            : refreshing ? "Finding different ideas…" : "Show different ideas"}
-        </button>
-        <p aria-live="polite" className="w-full max-w-60 text-xs text-body">
-          {refreshing ? (
-            <FindingIdeas first="This usually takes about 10 seconds." />
-          ) : refreshError
-            ? REFRESH_ERRORS[refreshError]
-            : ours ? null
-            : refreshesLeft > 0
-              ? `${refreshesLeft} more ${refreshesLeft === 1 ? "set" : "sets"} of ideas this visit`
-              : "That’s all the new ideas for this visit."}
-        </p>
-      </div>
+          {options.map((option) => (
+            <OptionCard
+              key={`${results.key}:${option.stops.map((s) => s.place.id).join(",")}`}
+              option={option}
+              values={values}
+              ours={ours}
+            />
+          ))}
+        </ol>
+
+        <div className="mt-4 flex flex-col items-center gap-1 text-center">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing || (!ours && refreshesLeft <= 0)}
+            className="h-11 w-full cursor-pointer rounded-lg border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted md:w-auto"
+          >
+            {ours
+              ? refreshing ? "Asking for AI ideas…" : "Try AI ideas again"
+              : refreshing ? "Finding different ideas…" : "Show different ideas"}
+          </button>
+          <p aria-live="polite" className="w-full max-w-60 text-xs text-body">
+            {refreshing ? (
+              <FindingIdeas first="This usually takes about 10 seconds." />
+            ) : refreshError
+              ? REFRESH_ERRORS[refreshError]
+              : ours ? null
+              : refreshesLeft > 0
+                ? `${refreshesLeft} more ${refreshesLeft === 1 ? "set" : "sets"} of ideas this visit`
+                : "That’s all the new ideas for this visit."}
+          </p>
+        </div>
+      </main>
       <SiteFooter />
-    </main>
+    </>
   );
 }
 
@@ -539,7 +544,7 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
   );
   return (
     <li className="flex flex-col overflow-hidden rounded-xl border border-line bg-white">
-      <div className="relative h-40 bg-[#a7dde3]">
+      <div className="relative h-40" style={{ background: TROPICAL.water }}>
         <MiniRouteMap stops={places} />
       </div>
       <div className="flex flex-1 flex-col p-3">
@@ -571,7 +576,7 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
             <li key={option.stops[i].place.id} className="flex gap-2 text-sm">
               <span
                 aria-hidden="true"
-                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-bold text-white"
+                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-pink text-[11px] font-bold text-heading"
               >
                 {i + 1}
               </span>

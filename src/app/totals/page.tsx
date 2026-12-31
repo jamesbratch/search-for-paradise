@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { isOwner } from "@/lib/accounts/owner";
 import { pageSession } from "@/lib/accounts/page-session";
@@ -21,34 +22,37 @@ export default async function TotalsPage() {
   if (!isOwner(await pageSession()) || !platform.counts) notFound();
   const { days, all } = await platform.counts.read(DAYS);
   return (
-    <main className="mx-auto min-h-dvh max-w-5xl px-4 pt-2 pb-12">
-      <SiteHeader />
-      <h1 className="mt-3 text-2xl font-semibold">Daily totals</h1>
-      <p className="mt-1 text-sm text-body">
-        The last {DAYS} days, in UTC. Your own visits count too. Places added are single places, not those in a suggested route.
-        12Go clicks are taps on our own links to 12Go.
-      </p>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
-          <thead>
-            <tr className="border-b border-line">
-              <th scope="col" className="py-2 pr-3 text-left">Day</th>
-              {COUNTED_EVENTS.map((event) => (
-                <th key={event} scope="col" className="px-2 py-2">
-                  {COUNTED[event]}
-                </th>
+    <>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2 pb-12">
+        <SiteHeader />
+        <h1 className="mt-3 text-2xl font-semibold">Daily totals</h1>
+        <p className="mt-1 text-sm text-body">
+          The last {DAYS} days, in UTC. Your own visits count too. Places added are single places, not those in a suggested route.
+          12Go clicks are taps on our own links to 12Go.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
+            <thead>
+              <tr className="border-b border-line">
+                <th scope="col" className="py-2 pr-3 text-left">Day</th>
+                {COUNTED_EVENTS.map((event) => (
+                  <th key={event} scope="col" className="px-2 py-2">
+                    {COUNTED[event]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <Row name="All time" totals={all} strong />
+              {days.map(({ day, totals }) => (
+                <Row key={day} name={dayName.format(new Date(day))} totals={totals} />
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            <Row name="All time" totals={all} strong />
-            {days.map(({ day, totals }) => (
-              <Row key={day} name={dayName.format(new Date(day))} totals={totals} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </main>
+            </tbody>
+          </table>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
   );
 }
 

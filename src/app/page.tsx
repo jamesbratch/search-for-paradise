@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { Suspense } from "react";
-import { HomeHero } from "@/components/HomeHero";
-import { PlacePicker } from "@/components/PlacePicker";
-import { SiteFooter } from "@/components/PrivacyLink";
+import { type ReactNode, Suspense } from "react";
+import { HOME_TITLE, PlacePicker } from "@/components/PlacePicker";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
@@ -11,35 +9,37 @@ import { keptParams, parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
 
 type SearchParams = PageProps<"/">["searchParams"];
 
+/** Phones: header, map, panel, on a page that scrolls. Wider: the panel beside a map as tall as the screen. */
 export default function Home({ searchParams }: PageProps<"/">) {
+  const header = (
+    <>
+      {/* The small logo: the larger one leaves no room for both on a phone. */}
+      <SiteHeader small>
+        {platform.accounts && (
+          <Link href="/trips" prefetch={false} className="-my-3 py-3 text-sm whitespace-nowrap brand-link">
+            My trips
+          </Link>
+        )}
+      </SiteHeader>
+      <Suspense fallback={null}>
+        <LinkNotice searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
   return (
-    <div className="flex min-h-dvh flex-col bg-warm">
-      <div className="bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-1.5 md:px-8">
-          {/* The small logo: the larger one leaves no room for both on a phone. */}
-          <SiteHeader small>
-            {platform.accounts && (
-              <Link href="/trips" prefetch={false} className="-my-3 py-3 text-sm whitespace-nowrap brand-link">
-                My trips
-              </Link>
-            )}
-          </SiteHeader>
-          <Suspense fallback={null}>
-            <LinkNotice searchParams={searchParams} />
-          </Suspense>
-        </div>
-      </div>
-      <main className="flex flex-1 flex-col">
-        <HomeHero />
-        {/* Over the photo's edge: a sheet on phones, a card on wider screens. */}
-        <div className="relative -mt-6 flex w-full flex-1 flex-col rounded-t-3xl bg-white px-4 pt-5 md:mx-auto md:-mt-16 md:mb-16 md:max-w-2xl md:flex-none md:rounded-3xl md:px-8 md:pt-8 md:shadow-xl">
-          <Suspense fallback={<p className="pb-6">Loading…</p>}>
-            <Picker searchParams={searchParams} />
-          </Suspense>
-        </div>
-      </main>
-      <SiteFooter dark />
-    </div>
+    <main className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] md:h-dvh md:flex-none md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]">
+      <Suspense
+        fallback={
+          <>
+            <div className="px-4 py-1.5">{header}</div>
+            <h1 className="row-start-3 px-4 pt-4 text-xl font-bold md:row-start-2">{HOME_TITLE}</h1>
+            <div className="row-start-2 h-[40svh] bg-section md:col-start-2 md:row-span-2 md:row-start-1 md:h-auto" />
+          </>
+        }
+      >
+        <Picker searchParams={searchParams} header={header} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -61,7 +61,7 @@ async function LinkNotice({ searchParams }: { searchParams: SearchParams }) {
 }
 
 /** Pre-fills the form when the URL holds a trip, as it does after "Edit". */
-async function Picker({ searchParams }: { searchParams: SearchParams }) {
+async function Picker({ searchParams, header }: { searchParams: SearchParams; header: ReactNode }) {
   const params = toUrlSearchParams(await searchParams);
   const trip = parseTripParams(params, isKnownPlace);
   const tripPlaces = trip?.stops.map((s) => getPlace(s.destinationId)!) ?? [];
@@ -70,6 +70,7 @@ async function Picker({ searchParams }: { searchParams: SearchParams }) {
     // Keyed so that a different trip in the URL always refills the form.
     <PlacePicker
       key={params.toString()}
+      header={header}
       trip={trip}
       kept={trip ? keptParams(params).text : ""}
       tripPlaces={tripPlaces}

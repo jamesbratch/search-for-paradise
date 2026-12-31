@@ -169,7 +169,7 @@ export function PlaceSearch({
 
   return (
     <div>
-      <label htmlFor={`${id}-input`} className="text-xl font-bold text-heading">
+      <label htmlFor={`${id}-input`} className="sr-only">
         Where in Southeast Asia?
       </label>
       <input
@@ -189,9 +189,13 @@ export function PlaceSearch({
         placeholder="Search a place, or describe your trip"
         maxLength={MAX_TEXT}
         value={text}
-        onChange={(event) => updateText(event.target.value)}
+        onChange={({ target }) => {
+          // On phones, to the top of the screen: results need the room above the keyboard.
+          if (!text && window.matchMedia("(max-width: 767px)").matches) target.scrollIntoView({ block: "start", behavior: "smooth" });
+          updateText(target.value);
+        }}
         onKeyDown={handleKeyDown}
-        className="mt-2 block h-14 w-full rounded-lg border-2 border-brand bg-white px-4 text-base placeholder:text-muted"
+        className="block h-14 scroll-mt-3 w-full rounded-lg border-2 border-brand bg-white px-4 text-base placeholder:text-muted"
       />
       <ul
         id={`${id}-list`}

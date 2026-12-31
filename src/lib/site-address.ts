@@ -3,6 +3,7 @@
 
 /** Also in cloudflare.config.ts, with www, as the Worker's custom domains. */
 export const SITE_HOST = "searchforparadise.com";
+export const CONTACT_EMAIL = `hello@${SITE_HOST}`;
 
 /**
  * Where a request belongs instead: from www, the workers.dev address or plain HTTP to the

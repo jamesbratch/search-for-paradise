@@ -7,11 +7,14 @@ import { browserType, MAX_LENGTH, pagePath } from "@/lib/feedback/details";
 import { PRIVACY } from "./PrivacyLink";
 
 const FIELD = "mt-1 block w-full rounded-lg border border-muted bg-white px-3 text-base font-normal";
+/** 36px, in a 44px tap area. */
+const PILL =
+  "relative h-9 shrink-0 cursor-pointer rounded-full border border-muted bg-white px-2 text-sm font-medium text-body after:absolute after:-inset-1 hover:bg-section";
 const problem = (status: number) =>
   status === 429 ? "Too many messages just now. Wait a while, then try again." : status === 400 ? "Check your answers and the email address." : "That didn’t work. Try again.";
 
-/** A small button and its form. What was typed stays until it is sent, even if the form is closed. */
-export function FeedbackButton() {
+/** A small button, or a link's look by `className`, and its form. What was typed stays until it is sent, even if the form is closed. */
+export function FeedbackButton({ className }: { className?: string }) {
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -48,13 +51,12 @@ export function FeedbackButton() {
   const close = () => dialog.current?.close();
   return (
     <>
-      {/* 36px, in a 44px tap area. */}
       <button
         ref={button}
         type="button"
         aria-haspopup="dialog"
         onClick={open}
-        className="relative h-9 shrink-0 cursor-pointer rounded-full border border-muted bg-white px-2 text-sm font-medium text-body after:absolute after:-inset-1 hover:bg-section"
+        className={className ?? PILL}
       >
         Feedback
       </button>
@@ -98,7 +100,7 @@ export function FeedbackButton() {
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label
                     key={n}
-                    className="relative grid size-11 cursor-pointer place-items-center rounded-lg border border-muted font-medium text-heading has-checked:border-brand has-checked:bg-accent has-checked:text-heading has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+                    className="relative grid size-11 cursor-pointer place-items-center rounded-lg border border-muted font-medium text-heading has-checked:border-brand has-checked:bg-pink has-checked:text-heading has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
                   >
                     <input type="radio" name="rating" value={n} aria-label={`${n} out of 5`} className="absolute inset-0 cursor-pointer opacity-0" />
                     {n}

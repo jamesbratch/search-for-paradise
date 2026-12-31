@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { MyTrips, type TripCard } from "@/components/MyTrips";
-import { SiteFooter } from "@/components/PrivacyLink";
+import { SiteFooter } from "@/components/SiteFooter";
 import { RoutePreview } from "@/components/RoutePreview";
 import { SiteHeader } from "@/components/SiteHeader";
 import { pageSession } from "@/lib/accounts/page-session";
@@ -36,13 +36,13 @@ export default async function MyTripsPage() {
     };
   });
   return (
-    <div className="brand-top">
-      <main className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 pt-2">
+    <div className="brand-top flex flex-1 flex-col">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-8">
         <SiteHeader />
         <h1 className="mt-3 text-3xl font-semibold">My trips</h1>
         <MyTrips email={session.email} trips={trips} serverToday={new Date().toISOString().slice(0, 10)} />
-        <SiteFooter />
       </main>
+      <SiteFooter />
     </div>
   );
 }

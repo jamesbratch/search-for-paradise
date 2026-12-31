@@ -11,7 +11,8 @@ function createName(name: string, className: string, visibility: string) {
 
 function createDot(text: string, className: string) {
   const dot = document.createElement("span");
-  dot.className = `grid place-items-center rounded-full border-2 border-white font-semibold text-white shadow-md ${className}`;
+  dot.className = `grid place-items-center rounded-full border-2 font-bold shadow-md ${className}`;
+  Object.assign(dot.style, { background: p.placePin, color: p.pinText, borderColor: p.pinRing });
   dot.textContent = text;
   return dot;
 }
@@ -29,7 +30,7 @@ export function createStopPin(name: string, number: number, { compact = false, o
   Object.assign(dot.style, {
     background: p.pin,
     color: p.pinText,
-    border: `${compact ? 2 : 3}px solid ${p.pinText}`,
+    border: `2px solid ${p.pinRing}`,
   });
   dot.textContent = String(number);
   if (compact) {
@@ -51,11 +52,16 @@ export function createStopPin(name: string, number: number, { compact = false, o
   return pin;
 }
 
+/** The stop tapped last stands out from the others. */
+export function markTapped(pin: HTMLElement, tapped: boolean) {
+  (pin.firstElementChild as HTMLElement).style.background = tapped ? p.pinSelected : p.pin;
+}
+
 /** For a pin moved aside: a dot where the stop really is, and a line to its pin. */
 export function createTether() {
   const tether = document.createElement("span");
   tether.className = "pointer-events-none block size-2.5 rounded-full";
-  Object.assign(tether.style, { background: p.routeCasing, border: `2px solid ${p.pinText}` });
+  Object.assign(tether.style, { background: p.routeCasing, border: `2px solid ${p.iconBg}` });
   const line = document.createElement("span");
   line.className = "absolute top-1/2 left-1/2 h-0.5 origin-left";
   line.style.background = p.routeCasing;
@@ -73,9 +79,9 @@ export function createTether() {
 /**
  * A place near the trip's stops that is not in the trip; tapping it adds it. RouteMap hides
  * those without room, and sets data-fits where there is room for the name too: elsewhere
- * it shows on hover or focus.
+ * it shows on hover or focus. `popular` ones, on the home page, are larger.
  */
-export function createAddPin(name: string, onAdd: () => void) {
+export function createAddPin(name: string, onAdd: () => void, { popular = false } = {}) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.setAttribute("aria-label", `Add ${name} to your trip`);
@@ -86,7 +92,7 @@ export function createAddPin(name: string, onAdd: () => void) {
     "-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-heading",
     "group-hover/pin:block group-focus-visible/pin:block group-data-[fits=true]/pin:block",
   );
-  pin.append(createDot("+", "size-6 bg-muted text-base leading-none"), label);
+  pin.append(createDot("+", `${popular ? "size-8 text-xl" : "size-6 text-base"} leading-none`), label);
   pin.addEventListener("click", onAdd);
   return pin;
 }

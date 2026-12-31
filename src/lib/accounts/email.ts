@@ -2,11 +2,11 @@
 
 import { escapeHtml } from "../escape-html";
 import type { Feedback } from "../feedback/service";
+import { CONTACT_EMAIL } from "../site-address";
 import { LINK_MINUTES } from "./limits";
 
 const FROM = "Search for Paradise <signin@searchforparadise.com>";
 const FEEDBACK_FROM = "Search for Paradise feedback <feedback@searchforparadise.com>";
-export const CONTACT_EMAIL = "hello@searchforparadise.com";
 const TIMEOUT_MS = 10_000;
 
 /** As text and as HTML, saying the same. No pictures and no outside files: they make junk filters warier. */
@@ -23,11 +23,11 @@ export function signInEmail(url: string, code: string) {
     html: `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your Search for Paradise sign-in link</title></head>
-<body style="margin:0;padding:24px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0f172a;background:#ffffff">
+<body style="margin:0;padding:24px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#0a0a0a;background:#ffffff">
 <p>${intro}</p>
 <p style="margin:16px 0;font-size:36px;line-height:1.2;font-weight:bold;letter-spacing:6px">${code}</p>
 <p>${or}</p>
-<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0f766e;color:#ffffff;font-weight:bold;text-decoration:none">Sign in</a></p>
+<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#1a73b8;color:#ffffff;font-weight:bold;text-decoration:none">Sign in</a></p>
 <p>Or copy this address into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>
 <p>${terms}</p>
 <p>${ignore}</p>

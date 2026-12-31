@@ -24,12 +24,11 @@ import type { DayTrip, Place, PlannedTrip, TripStop } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { useDndContext } from "@dnd-kit/core";
 import type { ReactNode } from "react";
-import { AffiliateNote } from "./Affiliate";
 import { LegCard } from "./LegCard";
 import { NightsBadge } from "./NightsBadge";
-import { PrivacyLink } from "./PrivacyLink";
 import { RoadCredit } from "./RoadCredit";
 import { SaveTrip } from "./SaveTrip";
+import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { DRAGGING, SortableList, useSortableRow } from "./SortableList";
 import { StopCard } from "./StopCard";
@@ -160,7 +159,7 @@ export function ItineraryPanel({
       </header>
 
       <div
-        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 ${body}`}
+        className={`min-h-0 flex-1 flex flex-col overflow-y-auto overscroll-contain px-4 pt-3 ${body}`}
       >
         <SuggestOrder
           stops={trip.stops}
@@ -242,11 +241,8 @@ export function ItineraryPanel({
           </ol>
         </SortableList>
         <RoadCredit places={places} />
-        {/* A lone region still to be split has no links out. */}
-        {(trip.stops.length > 1 || !splits[stopIds[0]]) && <AffiliateNote />}
-        <p className="mt-2 text-sm text-body">
-          <PrivacyLink />
-        </p>
+        <div className="h-6 shrink-0" />
+        <SiteFooter className="-mx-4 mt-auto" />
       </div>
 
       <footer

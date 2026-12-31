@@ -4,7 +4,7 @@ import { klookDestinationsFor } from "@/lib/klook-data";
 import { getPlace, isKnownPlace, regionPicker, splitsFor } from "@/lib/place-index";
 import { parseTripParams } from "@/lib/trip-url";
 import { pickerQuestion, splitNote } from "@/lib/regions";
-import { AFFILIATE_NOTE } from "./Affiliate";
+import { AFFILIATE_FOOTNOTE } from "./SiteFooter";
 import { ChosenPlaces } from "./ChosenPlaces";
 import { ItineraryPanel } from "./ItineraryPanel";
 import { RegionChoices } from "./RegionChoices";
@@ -119,13 +119,15 @@ describe("the trip page's affiliate sentence", () => {
   it("is there once, after the last stop, however many links there are", () => {
     for (const stops of ["phuket:6", "phuket:2,koh-phi-phi:2,koh-lanta:2"]) {
       const html = panel(stops);
-      expect(html.split(AFFILIATE_NOTE)).toHaveLength(2);
-      expect(html.indexOf(AFFILIATE_NOTE)).toBeGreaterThan(html.lastIndexOf("on Klook"));
+      expect(html.split(AFFILIATE_FOOTNOTE)).toHaveLength(2);
+      expect(html.indexOf(AFFILIATE_FOOTNOTE)).toBeGreaterThan(html.lastIndexOf("on Klook"));
     }
   });
 
-  it("is left out when the page has no such link", () => {
-    expect(panel("agoda-16185:6")).not.toMatch(/Affiliate|commission/);
+  it("is only the footer's when the page has no such link", () => {
+    const html = panel("agoda-16185:6");
+    expect(html.split(AFFILIATE_FOOTNOTE)).toHaveLength(2);
+    expect(html.replace(AFFILIATE_FOOTNOTE, "")).not.toMatch(/Affiliate|commission/);
   });
 });
 

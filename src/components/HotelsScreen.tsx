@@ -29,7 +29,7 @@ import { useToday } from "@/lib/use-today";
 import { AdviceWarning } from "./AdviceWarning";
 import { HotelCard } from "./HotelCard";
 import { HotelFilterChips } from "./HotelFilterChips";
-import { PrivacyLink } from "./PrivacyLink";
+import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { useHotelPrices } from "./use-hotel-prices";
 
@@ -107,6 +107,9 @@ export function HotelsScreen({
   const [shownCount, setShownCount] = useState(PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  /** On wider screens this scrolls, not the list: the footer is at its end. */
+  const panelRef = useRef<HTMLDivElement>(null);
+  const scrollToStart = () => [listRef, panelRef].forEach((box) => box.current?.scrollTo({ top: 0, left: 0 }));
 
   const matching = useMemo(
     () => filterHotels(hotels, filters),
@@ -162,7 +165,7 @@ export function HotelsScreen({
 
   function toStart() {
     setShownCount(PAGE_SIZE);
-    listRef.current?.scrollTo({ top: 0, left: 0 });
+    scrollToStart();
   }
 
   function changeFilters(next: HotelFilters) {
@@ -172,7 +175,7 @@ export function HotelsScreen({
 
   // The list has just been put in order: its start is what was asked for.
   useEffect(() => {
-    if (!comparing) listRef.current?.scrollTo({ top: 0, left: 0 });
+    if (!comparing) scrollToStart();
   }, [comparing]);
 
   let message = "";
@@ -180,7 +183,8 @@ export function HotelsScreen({
   else if (!matching.length) message = "No hotels match these filters.";
 
   return (
-    <main className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]">
+    <>
+    <main className="grid h-dvh shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]">
       <header className="border-b border-line px-4 pb-2 md:border-r">
         <SiteHeader small />
         <div className="flex h-11 items-center justify-between">
@@ -255,7 +259,7 @@ export function HotelsScreen({
 
       {/* As tall as a row of cards from the start, so that the map does not shrink
           after it has been fitted to the hotels. */}
-      <div className="min-h-52 border-t border-line md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
+      <div ref={panelRef} className="relative min-h-52 border-t border-line md:col-start-1 md:row-start-2 md:flex md:min-h-0 md:flex-col md:overflow-y-auto md:border-t-0 md:border-r">
         {base ? (
           <div className="p-4">
             <p className="font-semibold">No hotels listed here. Nearest base: {base.base.name}</p>
@@ -318,7 +322,7 @@ export function HotelsScreen({
           <ul
             ref={listRef}
             aria-label={`Hotels: ${HOTEL_SORTS[sort].toLowerCase()} first`}
-            className="relative flex snap-x gap-3 overflow-x-auto px-4 py-3 md:h-full md:flex-col md:overflow-x-hidden md:overflow-y-auto"
+            className="relative flex snap-x gap-3 overflow-x-auto px-4 py-3 md:flex-col md:overflow-x-visible"
           >
             {cards.map((hotel) => (
               <HotelCard
@@ -353,15 +357,18 @@ export function HotelsScreen({
             )}
           </ul>
         )}
+        <SiteFooter className="mt-auto max-md:hidden" />
       </div>
 
-      <footer className="border-t border-line px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-body md:border-r">
+      <p data-price-note="" className="border-t border-line px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-body md:border-r">
         {base ? null : noHotels
-          ? "Affiliate link: we may earn a commission at no extra cost to you."
-          : "Prices from Agoda for your dates. Affiliate links: we may earn a commission at no extra cost to you."}{" "}
-        <PrivacyLink />
-      </footer>
+          ? "Affiliate link"
+          : "Prices from Agoda for your dates · Affiliate links"}
+      </p>
     </main>
+    {/* Phones: below the map and the cards, which fill the screen. */}
+    <SiteFooter className="md:hidden" />
+    </>
   );
 }
 
