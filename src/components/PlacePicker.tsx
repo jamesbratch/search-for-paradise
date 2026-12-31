@@ -38,7 +38,10 @@ const DATE_ERRORS = {
   "too-long": `Trips can be up to ${MAX_TRIP_NIGHTS} nights.`,
 };
 
-/** The home page: the form, and the map that shows what is chosen in it. Both add places. */
+/**
+ * The home page: the form, and the map that shows what is chosen in it. Both add places. It starts
+ * with the search and the map's popular places; the rest comes with the first place.
+ */
 export function PlacePicker({
   header,
   trip,
@@ -175,105 +178,115 @@ export function PlacePicker({
             <TripIdeas key={ideasFor} text={ideasFor} chosenIds={chosenIds} onAdd={addPlace} onClose={() => setIdeasFor(null)} />
           )}
 
-          {suggestions.places.length > 0 && (
+          {/* There from the start, so that the first place is announced too. */}
+          <p role="status" className="sr-only">
+            {chosen.length > 0 && `${chosen.length} ${chosen.length === 1 ? "place" : "places"} in your trip`}
+          </p>
+          {chosen.length === 0 ? (
+            <p className="mb-5 text-sm text-body">Or tap a popular place on the map.</p>
+          ) : (
             <>
-              <h2 className="mt-3 text-base font-semibold">{suggestions.heading}</h2>
-              {/* One scrolling row on phones, so the form below stays in sight.
-                  "relative" keeps its screen-reader text from widening the page. */}
-              <ul className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
-                {suggestions.places.map(({ place, km }) => {
-                  const added = chosenIds.includes(place.id);
-                  return (
-                    <li key={place.id} className="shrink-0">
-                      <button
-                        type="button"
-                        disabled={added}
-                        onClick={() => addPlace(place)}
-                        className="h-11 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-default disabled:border-brand disabled:bg-pink disabled:text-heading"
-                      >
-                        <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
-                        {place.name}
-                        {km !== null && (
-                          <span className="font-normal text-body">
-                            {" "}
-                            · {kmFormat.format(km)} km
-                            <span className="sr-only"> away</span>
-                          </span>
-                        )}
-                        {added && <span className="sr-only"> (added)</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              {suggestions.heading === "Near your places" && suggestions.places.length > 0 && (
+                <>
+                  <h2 className="mt-3 text-base font-semibold">{suggestions.heading}</h2>
+                  {/* One scrolling row on phones, so the form below stays in sight.
+                      "relative" keeps its screen-reader text from widening the page. */}
+                  <ul className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
+                    {suggestions.places.map(({ place, km }) => {
+                      const added = chosenIds.includes(place.id);
+                      return (
+                        <li key={place.id} className="shrink-0">
+                          <button
+                            type="button"
+                            disabled={added}
+                            onClick={() => addPlace(place)}
+                            className="h-11 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-default disabled:border-brand disabled:bg-pink disabled:text-heading"
+                          >
+                            <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
+                            {place.name}
+                            {km !== null && (
+                              <span className="font-normal text-body">
+                                {" "}
+                                · {kmFormat.format(km)} km
+                                <span className="sr-only"> away</span>
+                              </span>
+                            )}
+                            {added && <span className="sr-only"> (added)</span>}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+
+              <div className="mt-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <h2 className="text-xl font-bold">Your places</h2>
+                  <p className="text-sm text-body">
+                    {chosen.length} selected ·{" "}
+                    {range.ok ? formatNights(range.nights) : "– nights"}
+                  </p>
+                </div>
+                <ChosenPlaces
+                  places={chosen}
+                  splits={splits}
+                  dayTrips={dayTrips}
+                  onRemoveDayTrip={(id) => setDayTripIds((ids) => ids.filter((d) => d !== id))}
+                  onReplace={replacePlace}
+                  onRemove={(id) =>
+                    setChosen((places) => places.filter((p) => p.id !== id))
+                  }
+                  onMove={(id, toIndex) =>
+                    setChosen((places) => {
+                      const from = places.findIndex((p) => p.id === id);
+                      return from === -1 ? places : arrayMove(places, from, toIndex);
+                    })
+                  }
+                />
+              </div>
+
+              <div className="mt-5 mb-5 grid grid-cols-2 gap-x-3 gap-y-2">
+                <DateField
+                  label="Arrive"
+                  value={arrive}
+                  min={today ?? undefined}
+                  onChange={setArrive}
+                />
+                <DateField label="Leave" value={leave} onChange={setLeave} />
+                <SelectField
+                  label="Adults"
+                  value={String(adults)}
+                  options={ADULT_OPTIONS}
+                  onChange={(value) => setAdults(Number(value))}
+                />
+                <SelectField
+                  label="Currency"
+                  value={currency}
+                  options={CURRENCIES}
+                  onChange={(value) => setCurrency(value as Currency)}
+                />
+              </div>
+
+              <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <button
+                  type="submit"
+                  disabled={problem !== null}
+                  aria-describedby="build-problem"
+                  className="h-12 w-full cursor-pointer rounded-lg bg-brand text-base font-bold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-body"
+                >
+                  Build my route
+                </button>
+                <p
+                  id="build-problem"
+                  aria-live="polite"
+                  className="mt-1 text-sm text-body empty:hidden"
+                >
+                  {problem}
+                </p>
+              </div>
             </>
           )}
-
-          <div className="mt-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <h2 className="text-xl font-bold">Your places</h2>
-              <p aria-live="polite" className="text-sm text-body">
-                {chosen.length} selected ·{" "}
-                {range.ok ? formatNights(range.nights) : "– nights"}
-              </p>
-            </div>
-            <ChosenPlaces
-              places={chosen}
-              splits={splits}
-              dayTrips={dayTrips}
-              onRemoveDayTrip={(id) => setDayTripIds((ids) => ids.filter((d) => d !== id))}
-              onReplace={replacePlace}
-              onRemove={(id) =>
-                setChosen((places) => places.filter((p) => p.id !== id))
-              }
-              onMove={(id, toIndex) =>
-                setChosen((places) => {
-                  const from = places.findIndex((p) => p.id === id);
-                  return from === -1 ? places : arrayMove(places, from, toIndex);
-                })
-              }
-            />
-          </div>
-
-          <div className="mt-5 mb-5 grid grid-cols-2 gap-x-3 gap-y-2">
-            <DateField
-              label="Arrive"
-              value={arrive}
-              min={today ?? undefined}
-              onChange={setArrive}
-            />
-            <DateField label="Leave" value={leave} onChange={setLeave} />
-            <SelectField
-              label="Adults"
-              value={String(adults)}
-              options={ADULT_OPTIONS}
-              onChange={(value) => setAdults(Number(value))}
-            />
-            <SelectField
-              label="Currency"
-              value={currency}
-              options={CURRENCIES}
-              onChange={(value) => setCurrency(value as Currency)}
-            />
-          </div>
-
-          <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button
-              type="submit"
-              disabled={problem !== null}
-              aria-describedby="build-problem"
-              className="h-12 w-full cursor-pointer rounded-lg bg-brand text-base font-bold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-body"
-            >
-              Build my route
-            </button>
-            <p
-              id="build-problem"
-              aria-live="polite"
-              className="mt-1 text-sm text-body empty:hidden"
-            >
-              {problem}
-            </p>
-          </div>
         </form>
         <SiteFooter />
       </div>

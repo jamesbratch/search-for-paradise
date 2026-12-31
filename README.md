@@ -145,8 +145,9 @@ accent only (the route line, places on offer, links' underlines) and pink marks 
 (stops, selected chips): both take dark text, never white, and are never text. Open Sans is served by us
 from `src/app/fonts` (OFL).
 
-The home page is the form beside a map (above it on phones). Popular places are blue pins; tapping one
-adds it, and it turns pink with its number, as on the trip page. `SiteFooter` is on every page, at the end
+The home page is the form beside a map (above it on phones). It starts with the search box and the
+popular places, blue pins on the map; tapping one adds it, and it turns pink with its number, as on the
+trip page. The rest of the form comes with the first place. `SiteFooter` is on every page, at the end
 of the side panel where the map fills the screen.
 
 ## Getting between stops

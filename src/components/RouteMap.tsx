@@ -10,10 +10,10 @@ import { createMap } from "@/lib/create-map";
 import { distanceKm } from "@/lib/geo";
 import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
 import { TROPICAL } from "@/lib/map-style";
-import { type Box, fitStops, namesThatFit, placeExtraPins, spread } from "@/lib/pin-layout";
+import { type Box, fitStops, namesThatFit, placeExtraPins, placeNames, spread } from "@/lib/pin-layout";
 import { arcMiddle, legMode } from "@/lib/route-arcs";
 import type { DayTrip, Place } from "@/lib/types";
-import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether, markTapped } from "./map-pins";
+import { createAddPin, createDayTripPin, createModeIcon, createStopPin, createTether, markTapped, moveName, nameSize } from "./map-pins";
 import { addRouteArcs, setRouteArcs } from "./route-layers";
 import type { FullScreen } from "./use-full-screen";
 
@@ -36,6 +36,8 @@ const PIN_GAP = 44;
 const ICON_RADIUS = 16;
 /** A name reaches this far below its pin's edge. */
 const NAME_ROOM = 28;
+/** The map's credit, on one line. */
+const CREDIT_LINE = 24;
 
 const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
 
@@ -98,6 +100,17 @@ export default function RouteMap({
   const withNames = showNames || isOpen;
   const withNamesRef = useRef(withNames);
 
+  /** What lies over the map: our label and button, in its own pixels. */
+  const overlays = useCallback((raisedBy = 0): Box[] => {
+    const { left, top } = wrapperRef.current!.getBoundingClientRect();
+    return [labelRef.current, buttonRef.current].flatMap((element) => {
+      const box = element?.getBoundingClientRect();
+      return box?.width ? [{ left: box.left - left - 4, top: box.top - top - 4 - raisedBy, right: box.right - left + 4, bottom: box.bottom - top + 4 }] : [];
+    });
+  }, []);
+  /** The map's credit line. It is empty, with no height, until the map's data has come. */
+  const creditHeight = () => Math.max(CREDIT_LINE, wrapperRef.current!.querySelector<HTMLElement>(".maplibregl-ctrl-attrib")?.offsetHeight ?? 0);
+
   /** Sets apart pins that would hide each other at this zoom, and shows the names there is room for. */
   const layOut = useCallback(() => {
     const map = mapRef.current;
@@ -105,7 +118,16 @@ export default function RouteMap({
     const pins = pinsRef.current;
     const places = pins.map(({ place }) => map.project(position(place)));
     const spots = spread(places, PIN_GAP);
-    const fits = namesThatFit(spots, pins.map(({ place }) => place.name), PIN_RADIUS);
+    // While choosing, a name goes on whichever side of its pin has room, so that more show.
+    const { clientWidth, clientHeight } = map.getContainer();
+    const boxes = choosing
+      ? placeNames(spots, pins.map(({ marker }) => nameSize(marker.getElement())), {
+          radius: PIN_RADIUS,
+          bounds: { left: 4, top: 4, right: clientWidth - 4, bottom: clientHeight - creditHeight() - 2 },
+          obstacles: overlays(),
+        })
+      : null;
+    const fits = boxes ? boxes.map((box) => box !== null) : namesThatFit(spots, pins.map(({ place }) => place.name), PIN_RADIUS);
     pins.forEach(({ place, marker, tether }, i) => {
       const aside = { x: spots[i].x - places[i].x, y: spots[i].y - places[i].y };
       marker.setOffset([aside.x, aside.y]);
@@ -113,6 +135,7 @@ export default function RouteMap({
       const element = marker.getElement();
       const tapped = tappedRef.current === place.id;
       element.style.zIndex = tapped ? "30" : "";
+      if (boxes) moveName(element, spots[i], boxes[i]);
       const name = element.querySelector<HTMLElement>("[data-name]");
       // A place on offer.
       if (!name) return void (element.dataset.fits = String(withNamesRef.current && fits[i]));
@@ -125,6 +148,7 @@ export default function RouteMap({
     const showing = pins.map(({ place }, i) => ({
       spot: spots[i],
       name: tappedRef.current === place.id || (withNamesRef.current && fits[i]) ? place.name : null,
+      box: boxes?.[i] ?? undefined,
     }));
     const placed = placeExtraPins(showing, extra.map(({ place }) => ({ spot: map.project(position(place)), name: place.name })), { radius: PIN_RADIUS, gap: ADD_PIN_GAP });
     extra.forEach(({ marker }, i) => {
@@ -137,7 +161,7 @@ export default function RouteMap({
       const hidden = spots.some((pin) => Math.hypot(pin.x - at.x, pin.y - at.y) < PIN_RADIUS + ICON_RADIUS);
       icon.getElement().style.display = hidden ? "none" : "";
     }
-  }, []);
+  }, [choosing, overlays]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -145,6 +169,8 @@ export default function RouteMap({
     mapRef.current = map;
 
     for (const change of ["zoom", "rotate", "pitch"] as const) map.on(change, layOut);
+    // Names keep inside the map's edges.
+    if (choosing) for (const change of ["load", "moveend"] as const) map.on(change, layOut);
     map.on("click", () => {
       tappedRef.current = null;
       layOut();
@@ -158,7 +184,7 @@ export default function RouteMap({
       mapRef.current = null;
       map.remove();
     };
-  }, [layOut]);
+  }, [layOut, choosing]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -267,15 +293,13 @@ export default function RouteMap({
 
     // Going to full screen or back has just changed its size.
     map.resize();
-    const { left, top, width, height } = wrapper.getBoundingClientRect();
-    const names = withNames ? NAME_ROOM : 0;
-    const obstacles = [labelRef.current, buttonRef.current].flatMap((element): Box[] => {
-      const box = element?.getBoundingClientRect();
-      // Raised by a name's height, so that names stay clear of them too.
-      return box?.width ? [{ left: box.left - left - 4, top: box.top - top - 4 - names, right: box.right - left + 4, bottom: box.bottom - top + 4 }] : [];
-    });
-    const credit = wrapper.querySelector<HTMLElement>(".maplibregl-ctrl-attrib")?.offsetHeight ?? 24;
-    const side = choosing ? 44 : withNames ? 24 : 6;
+    const { width, height } = wrapper.getBoundingClientRect();
+    // While choosing, names find their own room: the closer the view, the further apart the pins.
+    const names = withNames && !choosing ? NAME_ROOM : 0;
+    // Raised by a name's height, so that names stay clear of them too.
+    const obstacles = overlays(names);
+    const credit = creditHeight();
+    const side = withNames && !choosing ? 24 : 6;
     const { center, zoom } = fitStops(
       points.map(([lng, lat]) => ({ lng, lat })),
       {
@@ -290,7 +314,7 @@ export default function RouteMap({
     );
     map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
     layOut();
-  }, [stopPositions, stops.length, lastStop, choosing, coveredHeight, withNames, isOpen, layOut]);
+  }, [stopPositions, stops.length, lastStop, choosing, coveredHeight, withNames, isOpen, layOut, overlays]);
 
   // The keyboard goes with the button that was pressed: to "Close", and back.
   const wasOpen = useRef(false);

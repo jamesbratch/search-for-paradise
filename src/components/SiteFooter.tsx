@@ -2,7 +2,6 @@ import Link from "next/link";
 import { CONTACT_EMAIL } from "@/lib/site-address";
 import { FeedbackButton } from "./FeedbackButton";
 import { PRIVACY } from "./PrivacyLink";
-import { SiteLogo } from "./SiteLogo";
 
 /** 44px to tap; underlined only under the pointer or the keyboard's focus. */
 const LINK =
@@ -17,27 +16,19 @@ const Out = ({ href, strong = false, children }: { href: string; strong?: boolea
 
 export const AFFILIATE_FOOTNOTE = "Some links are affiliate links: we may earn a commission at no extra cost to you.";
 
-/**
- * On every page: across it, or at the end of the side panel where the map fills the screen.
- * It stacks when what it is in is narrow, whatever the screen.
- */
+/** On every page: across it, or at the end of the side panel where the map fills the screen. */
 export const SiteFooter = ({ className = "" }: { className?: string }) => (
-  <footer className={`@container shrink-0 border-t border-line bg-section text-sm text-body ${className}`}>
-    <div className="mx-auto max-w-6xl px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="@4xl:flex @4xl:items-center @4xl:justify-between @4xl:gap-8">
-        <div className="@xl:flex @xl:items-center @xl:gap-5">
-          <SiteLogo small />
-          <div className="flex flex-wrap items-center gap-x-4">
-            <p className="flex flex-wrap items-center gap-x-1">
-              Made by James &amp; Rej of
-              <Out href="https://www.youtube.com/@searchingparadise" strong>
-                Searching Paradise
-              </Out>
-            </p>
-            <Out href="https://searchingparadise.com">searchingparadise.com</Out>
-          </div>
-        </div>
-        <ul className="flex flex-wrap items-center gap-x-5">
+  <footer className={`@container shrink-0 border-t border-line bg-section text-center text-[13px] text-body ${className}`}>
+    <div className="px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] @3xl:text-sm">
+      <div className="flex flex-wrap items-center justify-center gap-x-5">
+        <p className="flex items-center gap-x-1">
+          Made by James of
+          <Out href="https://www.youtube.com/@searchingparadise" strong>
+            Searching Paradise
+          </Out>
+        </p>
+        <Out href="https://searchingparadise.com">searchingparadise.com</Out>
+        <ul className="flex flex-wrap items-center justify-center gap-x-3 @3xl:gap-x-5">
           <li>
             <Link href={PRIVACY} prefetch={false} className={LINK}>
               Privacy
@@ -58,7 +49,7 @@ export const SiteFooter = ({ className = "" }: { className?: string }) => (
           </li>
         </ul>
       </div>
-      <p className="mt-2 text-xs">{AFFILIATE_FOOTNOTE} © 2027 Search for Paradise</p>
+      <p className="mt-1 text-xs text-balance">{AFFILIATE_FOOTNOTE} © 2027 Search for Paradise</p>
     </div>
   </footer>
 );

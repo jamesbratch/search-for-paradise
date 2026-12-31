@@ -95,7 +95,9 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     const pins = [...document.querySelectorAll('.route-map button[aria-label^="Add "], .route-map button[aria-label^="Stop "]')].filter((b) => getComputedStyle(b).display !== "none");
     return {
       map: at(document.querySelector(".route-map")), search: at(document.querySelector("input[role=combobox]")), form: at(document.querySelector("form")),
-      pins: pins.map((b) => { const r = b.firstElementChild.getBoundingClientRect(); const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]; return { label: b.getAttribute("aria-label"), x, y, colour: getComputedStyle(b.firstElementChild).backgroundColor, onTop: b.contains(document.elementFromPoint(x, y)) }; }),
+      pins: pins.map((b) => { const r = b.firstElementChild.getBoundingClientRect(); const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]; return { label: b.getAttribute("aria-label"), x, y, colour: getComputedStyle(b.firstElementChild).backgroundColor, onTop: b.contains(document.elementFromPoint(x, y)), name: ((r) => r.width ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null)(b.lastElementChild.getBoundingClientRect()) }; }),
+      steps: ["Your places", "Arrive", "Adults", "Currency", "Build my route"].filter((t) => document.querySelector("form").textContent.includes(t)).length,
+      pills: document.querySelectorAll("form li button").length,
       wide: document.documentElement.scrollWidth,
     };
   })()`;
@@ -110,6 +112,18 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     }
   }
 
+  /** Before the first place: only the search and the map, where every popular place has its name. */
+  function assertHomeStart(home) {
+    assert.deepEqual([home.steps, home.pills, home.pins.length], [0, 0, 8]);
+    assertHomePins(home);
+    for (const [i, { label, name }] of home.pins.entries()) {
+      assert.ok(name, `${label} has no name`);
+      assert.ok(name.left >= home.map.left && name.right <= home.map.right && name.top >= home.map.top && name.bottom <= home.map.bottom - 24, `${label}'s name is cut off, or under the map's credit`);
+      for (const other of home.pins) if (other.label !== label) assert.ok(!touches({ ...other, r: 15 }, name), `${label}'s name covers ${other.label}`);
+      for (const { name: b, label: other } of home.pins.slice(i + 1)) assert.ok(!b || name.left >= b.right || b.left >= name.right || name.top >= b.bottom || b.top >= name.bottom, `${label} and ${other}: names overlap`);
+    }
+  }
+
   const checks = [
     ["home: the map on top, the search in sight, and popular places that turn pink as they are added", async () => {
       for (const height of [844, 664]) {
@@ -119,8 +133,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         await page.until(`document.querySelectorAll('.route-map button[aria-label^="Add "]').length >= 8`);
         await wait(400);
         const first = await page.run(READ_HOME);
-        assert.equal(first.pins.length, 8);
-        assertHomePins(first);
+        assertHomeStart(first);
         assert.ok(Math.abs(first.map.bottom - first.map.top - 0.4 * height) < 2 && first.search.bottom < height - 90 && first.wide === 390, JSON.stringify(first));
         await page.shot(`home-${height}`);
 
@@ -135,6 +148,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         const place = ({ pins }, name) => pins.find((p) => p.label.includes(name));
         assert.ok(Math.abs(place(one, "Hoi An").x - place(first, "Hoi An").x) < 1, "the map stays where it is");
         assertHomePins(one);
+        assert.equal(one.steps, 5, "the rest of the form comes with the first place");
 
         // On the full screen too, and what was chosen is still there after it.
         const button = (text) => `[...document.querySelectorAll(".route-map button")].find((b) => b.textContent.trim() === "${text}").getBoundingClientRect().toJSON()`;
@@ -162,7 +176,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       const home = await page.run(READ_HOME);
       assert.deepEqual(home.map, { left: 400, top: 0, right: 1440, bottom: 900 });
       assert.equal(home.form.right <= 400, true);
-      assertHomePins(home);
+      assertHomeStart(home);
       const footer = await page.run(`(() => { const f = document.querySelector("footer"); f.scrollIntoView({ block: "end" }); const r = f.getBoundingClientRect(); return [r.left, r.right <= 400, r.bottom <= 900, document.documentElement.scrollHeight]; })()`);
       assert.deepEqual(footer, [0, true, true, 900]);
       // Its Feedback opens the form.

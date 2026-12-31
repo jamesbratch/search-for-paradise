@@ -65,7 +65,7 @@ export function FeedbackButton({ className }: { className?: string }) {
         // Safari gives no focus back to a button that was tapped.
         onClose={() => button.current?.focus()}
         aria-labelledby={title}
-        className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-xl p-5 text-base font-normal text-heading shadow-xl backdrop:bg-black/50"
+        className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-xl p-5 text-left text-base font-normal text-heading shadow-xl backdrop:bg-black/50"
       >
         {about && (state === "sent" ? (
           <>

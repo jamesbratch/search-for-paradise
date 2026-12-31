@@ -136,11 +136,12 @@ type Named = { spot: Point; name: string };
  * first go first.
  */
 export function placeExtraPins(
-  stops: { spot: Point; name: string | null }[],
+  /** `box`: where the name is, if not below its pin. */
+  stops: { spot: Point; name: string | null; box?: Box }[],
   extra: Named[],
   { radius, gap }: { radius: number; gap: number },
 ): ("hidden" | "pin" | "named")[] {
-  const names = stops.flatMap(({ spot, name }) => (name === null ? [] : [nameBox(spot, name)]));
+  const names = stops.flatMap(({ spot, name, box }) => (name === null ? [] : [box ?? nameBox(spot, name)]));
   const pins = stops.map((s) => s.spot);
   const shown = extra.map(({ spot }) => {
     if (pins.some((p) => Math.hypot(p.x - spot.x, p.y - spot.y) < gap) || names.some((box) => touches(spot, radius, box))) return false;
@@ -166,4 +167,55 @@ export function namesThatFit(pins: Point[], names: string[], pinRadius: number):
     taken.push(box);
     return true;
   });
+}
+
+type Size = { width: number; height: number };
+const MAX_TRIES = 20_000;
+
+/** Round a pin, the best first: below, above, beside, then below or above but to one side. */
+function namePlaces({ x, y }: Point, { width, height }: Size, radius: number): Box[] {
+  const gap = 2;
+  const middle = x - width / 2;
+  const below = y + radius + gap;
+  const above = y - radius - gap - height;
+  return [
+    [middle, below], [middle, above], [x + radius + gap, y - height / 2], [x - radius - gap - width, y - height / 2],
+    [x - radius, below], [x + radius - width, below], [x - radius, above], [x + radius - width, above],
+  ].map(([left, top]) => ({ left, top, right: left + width, bottom: top + height }));
+}
+
+/**
+ * Where each pin's name goes so that as many as can be are shown: inside `bounds`, off the
+ * `obstacles`, the other pins and each other. Null without room.
+ */
+export function placeNames(pins: Point[], sizes: Size[], { radius, bounds, obstacles = [] }: { radius: number; bounds: Box; obstacles?: Box[] }): (Box | null)[] {
+  const choices = pins.map((pin, i) =>
+    namePlaces(pin, sizes[i], radius).filter(
+      (box) =>
+        box.left >= bounds.left && box.right <= bounds.right && box.top >= bounds.top && box.bottom <= bounds.bottom &&
+        !obstacles.some((o) => overlap(o, box)) &&
+        !pins.some((other, j) => j !== i && touches(other, radius, box)),
+    ),
+  );
+  let best: (Box | null)[] = pins.map(() => null);
+  let most = 0;
+  let tries = 0;
+  const possible = choices.filter((c) => c.length).length;
+  const chosen: (Box | null)[] = [];
+  (function place(i: number, shown: number) {
+    if (most === possible || shown + pins.length - i <= most || tries++ > MAX_TRIES) return;
+    if (i === pins.length) {
+      most = shown;
+      best = [...chosen];
+      return;
+    }
+    for (const box of choices[i]) {
+      if (chosen.slice(0, i).some((other) => other && overlap(other, box))) continue;
+      chosen[i] = box;
+      place(i + 1, shown + 1);
+    }
+    chosen[i] = null;
+    place(i + 1, shown);
+  })(0, 0);
+  return best;
 }
