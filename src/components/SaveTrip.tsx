@@ -16,9 +16,9 @@ const MESSAGES = {
 type Message = keyof typeof MESSAGES;
 
 const BUTTON =
-  "mt-2 h-11 min-w-0 flex-1 cursor-pointer rounded-lg border px-2 font-semibold disabled:cursor-default disabled:border-slate-200 disabled:text-slate-500";
-const MAIN = `${BUTTON} border-teal-700 text-teal-800 enabled:hover:bg-teal-50`;
-const SECOND = `${BUTTON} border-slate-400 text-slate-700 enabled:hover:bg-slate-100`;
+  "mt-2 h-11 min-w-0 flex-1 cursor-pointer rounded-lg border px-2 font-semibold disabled:cursor-default disabled:border-line disabled:text-muted";
+const MAIN = `${BUTTON} border-brand text-brand enabled:hover:bg-brand-soft`;
+const SECOND = `${BUTTON} border-muted text-body enabled:hover:bg-section`;
 
 /**
  * `trip` is the text after "/trip?". A trip of the person's own (`saved`) can be changed or
@@ -88,7 +88,7 @@ export function SaveTrip({ trip, saved = null, copy = false }: { trip: string; s
       {done === trip ? (
         <p role="status" className="mt-2 flex h-11 items-center justify-center gap-2 text-sm">
           Saved.
-          <Link href="/trips" prefetch={false} className="py-3 font-semibold text-teal-800 underline">
+          <Link href="/trips" prefetch={false} className="py-3 font-semibold text-brand underline">
             My trips
           </Link>
         </p>

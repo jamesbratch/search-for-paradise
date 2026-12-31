@@ -31,7 +31,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
           <ul className="mt-4 space-y-2 md:mt-8 md:space-y-4 md:text-lg">
             {BENEFITS.map(({ text, icon }) => (
               <li key={text} className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-teal-700 md:size-11">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-brand md:size-11">
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"
@@ -64,7 +64,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
             </p>
           )}
           <SignInForm next={safeNext(next)} hasGoogle={platform.accounts.hasGoogle} linkMinutes={LINK_MINUTES} />
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-sm text-body">
             No password needed. <PrivacyLink />
           </p>
         </div>

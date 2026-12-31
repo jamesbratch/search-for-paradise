@@ -3,6 +3,7 @@
 // road zooms change. Plain functions, no DOM, so tests run without a browser.
 
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
+import { BRAND } from "./brand";
 
 /** Roads (and their names) appear only from this zoom. */
 export const ROADS_FROM_ZOOM = 9;
@@ -34,7 +35,8 @@ export type Palette = {
 };
 
 /**
- * Warm sand, a soft turquoise sea, a dark rust route. The sea is halfway between the
+ * Warm sand, a soft turquoise sea, and the brand's sky blue route in a dark teal casing, which
+ * is what stands out from the map. The sea is halfway between the
  * preview's turquoise (#7fd8d4) and its soft blue (#cfe1f2).
  */
 export const TROPICAL: Palette = {
@@ -51,14 +53,14 @@ export const TROPICAL: Palette = {
   labelHalo: "#fbf4e2",
   waterLabel: "#0b5f63",
   relief: 0.15,
-  route: "#7c2d12",
-  routeCasing: "#fff7ea",
-  pin: "#c2410c",
+  route: BRAND.accent,
+  routeCasing: BRAND.brandDark,
+  pin: BRAND.brand,
   pinText: "#ffffff",
   pinLabelBg: "#fffaf0",
-  pinLabelText: "#431407",
+  pinLabelText: BRAND.heading,
   iconBg: "#fffaf0",
-  iconBorder: "#7c2d12",
+  iconBorder: BRAND.brandDark,
 };
 
 /** Labels and POIs travellers don't need on a route map. */
@@ -156,8 +158,8 @@ export function contrast(a: string, b: string): number {
 }
 
 /**
- * Everything that must stay readable at 4.5:1: the route against every map colour
- * it crosses, map labels on the land and sea (before their halo helps), pin labels
+ * Everything that must stay readable at 4.5:1: the route, or the casing round it,
+ * against every map colour it crosses, the one on the other, map labels on the land and sea (before their halo helps), pin labels
  * and numbers on their own backgrounds, and the mode icons' ring.
  */
 export function contrastChecks(p: Palette = TROPICAL) {
@@ -165,8 +167,9 @@ export function contrastChecks(p: Palette = TROPICAL) {
   return [
     ...Object.entries(mapColours).map(([name, colour]) => ({
       what: `route on ${name}`,
-      ratio: contrast(p.route, colour),
+      ratio: Math.max(contrast(p.route, colour), contrast(p.routeCasing, colour)),
     })),
+    { what: "route on its casing", ratio: contrast(p.route, p.routeCasing) },
     { what: "place label on land", ratio: contrast(p.labelText, p.land) },
     { what: "place label on halo", ratio: contrast(p.labelText, p.labelHalo) },
     { what: "sea label on water", ratio: contrast(p.waterLabel, p.water) },

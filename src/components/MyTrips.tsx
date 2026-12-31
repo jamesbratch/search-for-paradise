@@ -29,10 +29,10 @@ export type TripCard = {
 
 const HOME = "/";
 const SIGN_IN = "/sign-in?next=%2Ftrips";
-const LINK = "-mx-2 flex h-11 cursor-pointer items-center px-2 text-sm font-medium disabled:cursor-wait disabled:text-slate-500";
-const MAIN = "flex h-11 cursor-pointer items-center justify-center rounded-lg bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait";
+const LINK = "-mx-2 flex h-11 cursor-pointer items-center px-2 text-sm font-medium disabled:cursor-wait disabled:text-muted";
+const MAIN = "flex h-11 cursor-pointer items-center justify-center rounded-lg bg-brand px-4 font-semibold text-white hover:bg-brand-dark disabled:cursor-wait";
 const GRID = "mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
-const CARD = "flex flex-col rounded-xl border border-slate-300 bg-white shadow-sm";
+const CARD = "flex flex-col rounded-xl border border-line bg-white shadow-sm";
 
 /** 🇹🇭 from "TH": a flag is its country code in special letters. Windows shows the letters. */
 const flag = (code: string) => String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 0x1f1a5));
@@ -88,9 +88,9 @@ export function MyTrips({ email, trips, serverToday }: { email: string; trips: T
               <Link
                 href={HOME}
                 prefetch={false}
-                className="flex h-full min-h-16 items-center justify-center gap-3 rounded-xl border-2 border-dashed border-teal-700 bg-teal-50 p-4 text-lg font-semibold text-teal-800 hover:bg-teal-100 sm:min-h-48 sm:flex-col"
+                className="flex h-full min-h-16 items-center justify-center gap-3 rounded-xl border-2 border-dashed border-brand bg-brand-soft p-4 text-lg font-semibold text-brand hover:bg-accent-soft sm:min-h-48 sm:flex-col"
               >
-                <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-teal-700 text-2xl leading-none text-white sm:size-14 sm:text-4xl">
+                <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-brand text-2xl leading-none text-white sm:size-14 sm:text-4xl">
                   +
                 </span>
                 Plan a new trip
@@ -120,7 +120,7 @@ export function MyTrips({ email, trips, serverToday }: { email: string; trips: T
 const NoTrips = () => (
   <section className={`${CARD} mt-5 items-center px-4 pt-10 text-center`}>
     <h2 className="text-2xl font-semibold">No trips yet</h2>
-    <p className="mt-2 text-slate-700">Plan one, then press “Save trip” to keep it here.</p>
+    <p className="mt-2 text-body">Plan one, then press “Save trip” to keep it here.</p>
     <Link href={HOME} prefetch={false} className={`${MAIN} mt-5 h-12 px-6`}>
       Plan a new trip
     </Link>
@@ -159,12 +159,12 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
           {route.preview}
         </Link>
       ) : (
-        <div className="h-20 rounded-t-xl bg-slate-200" />
+        <div className="h-20 rounded-t-xl bg-line" />
       )}
       <div className="flex flex-1 flex-col p-4">
         <div className="flex min-h-6 items-center justify-between gap-2 text-sm">
           {route && <Status {...tripStatus(route, today)} />}
-          {trip.shareToken && <span className="ml-auto rounded-full bg-suitcase px-2.5 py-0.5 font-medium text-slate-900">Shared</span>}
+          {trip.shareToken && <span className="ml-auto rounded-full bg-suitcase px-2.5 py-0.5 font-medium text-heading">Shared</span>}
         </div>
         {panel === "rename" ? (
           <form onSubmit={rename} className="mt-1 mb-2">
@@ -175,13 +175,13 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
               autoFocus
               maxLength={MAX_TITLE_LENGTH}
               defaultValue={trip.title}
-              className="h-11 w-full min-w-0 rounded-lg border border-slate-500 px-3 text-base"
+              className="h-11 w-full min-w-0 rounded-lg border border-muted px-3 text-base"
             />
             <div className="mt-2 flex items-center gap-4">
               <button type="submit" disabled={busy} className={MAIN}>
                 Save
               </button>
-              <button type="button" onClick={closePanel} className={`${LINK} mx-0 text-teal-800`}>
+              <button type="button" onClick={closePanel} className={`${LINK} mx-0 text-brand`}>
                 Cancel
               </button>
             </div>
@@ -191,8 +191,8 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
         )}
         {route ? (
           <>
-            <p className="mt-1 text-slate-700">{formatDatesWithYear(route.startDate, route.endDate)}</p>
-            <p className="text-slate-700">
+            <p className="mt-1 text-body">{formatDatesWithYear(route.startDate, route.endDate)}</p>
+            <p className="text-body">
               {formatNights(route.nights)} · {route.stopCount} {route.stopCount === 1 ? "stop" : "stops"}{" "}
               {route.countries.map(({ code, name }) => (
                 <span key={code} role="img" aria-label={name} title={name} className="ml-1 text-lg leading-none">
@@ -202,7 +202,7 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
             </p>
           </>
         ) : (
-          <p className="mt-1 text-slate-700">This trip can’t be opened any more.</p>
+          <p className="mt-1 text-body">This trip can’t be opened any more.</p>
         )}
         <div className="mt-auto flex gap-2 pt-4">
           {route && (
@@ -230,29 +230,29 @@ function Card({ trip, today, busy, send }: { trip: TripCard; today: string; busy
 }
 
 function Status(status: TripStatus) {
-  if (status.is === "now") return <p className="font-semibold text-teal-800"><span aria-hidden="true">● </span>Happening now</p>;
-  if (status.is === "past") return <p className="font-medium text-slate-600">Past trip</p>;
-  return <p className="font-semibold text-teal-800">{status.days === 1 ? "Tomorrow" : `In ${status.days} days`}</p>;
+  if (status.is === "now") return <p className="font-semibold text-brand"><span aria-hidden="true">● </span>Happening now</p>;
+  if (status.is === "past") return <p className="font-medium text-body">Past trip</p>;
+  return <p className="font-semibold text-brand">{status.days === 1 ? "Tomorrow" : `In ${status.days} days`}</p>;
 }
 
 function SharePanel({ title, token, busy, onStop, onDone }: { title: string; token: string; busy: boolean; onStop: () => Promise<boolean>; onDone: () => void }) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => box.current?.focus(), []);
   return (
-    <section ref={box} tabIndex={-1} aria-label={`Share ${title}`} className="mt-3 rounded-lg bg-slate-100 px-3 pt-2 text-sm outline-none">
+    <section ref={box} tabIndex={-1} aria-label={`Share ${title}`} className="mt-3 rounded-lg bg-section px-3 pt-2 text-sm outline-none">
       <p>
         Anyone with{" "}
-        <a href={`/shared/${token}`} className="font-medium text-teal-800 underline">
+        <a href={`/shared/${token}`} className="font-medium text-brand underline">
           this link
         </a>{" "}
         can see the trip’s name and route, not your email.
       </p>
       <ShareLink path={`/shared/${token}`} title={title} />
       <div className="flex gap-6">
-        <button type="button" className={`${LINK} text-teal-800`} disabled={busy} onClick={async () => (await onStop()) && onDone()}>
+        <button type="button" className={`${LINK} text-brand`} disabled={busy} onClick={async () => (await onStop()) && onDone()}>
           Stop sharing
         </button>
-        <button type="button" className={`${LINK} text-teal-800`} onClick={onDone}>
+        <button type="button" className={`${LINK} text-brand`} onClick={onDone}>
           Close
         </button>
       </div>
@@ -278,7 +278,7 @@ function Account({ email, busy }: { email: string; busy: boolean }) {
   }
 
   return (
-    <section aria-label="Account" className="mt-12 border-t border-slate-200 pt-4 text-sm text-slate-600">
+    <section aria-label="Account" className="mt-12 border-t border-line pt-4 text-sm text-body">
       <p className="break-all">Signed in as {email}</p>
       <div className="flex flex-wrap gap-x-6">
         <button type="button" className={`${LINK} underline`} disabled={busy} onClick={signOut}>

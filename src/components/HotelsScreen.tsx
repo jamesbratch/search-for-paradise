@@ -36,7 +36,7 @@ import { useHotelPrices } from "./use-hotel-prices";
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
 const HotelMap = dynamic(() => import("./HotelMap"), {
   ssr: false,
-  loading: () => <p className="p-4 text-slate-600">Loading map…</p>,
+  loading: () => <p className="p-4 text-body">Loading map…</p>,
 });
 
 const PAGE_SIZE = 20;
@@ -181,13 +181,13 @@ export function HotelsScreen({
 
   return (
     <main className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] md:grid-cols-[400px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]">
-      <header className="border-b border-slate-200 px-4 pb-2 md:border-r">
+      <header className="border-b border-line px-4 pb-2 md:border-r">
         <SiteHeader small />
         <div className="flex h-11 items-center justify-between">
           <Link
             href={`/trip?${serializeTrip(trip)}${kept}`}
             prefetch={false}
-            className="-ml-2 flex h-11 items-center px-2 font-medium text-teal-800"
+            className="-ml-2 flex h-11 items-center px-2 font-medium text-brand"
           >
             <span aria-hidden="true">‹&nbsp;</span>Trip
           </Link>
@@ -196,14 +196,14 @@ export function HotelsScreen({
         <h1 className="text-lg leading-tight font-semibold">
           Hotels in {place.name}
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-body">
           {formatDates(checkIn, checkOut)} ·{" "}
           {noHotels
             ? formatOccupancy(adults)
             : `Prices for ${formatOccupancy(adults)}`}
           {place.kind === "area" && " · approximate area"}
         </p>
-        {baseFor && <p className="text-sm text-slate-600">The nearest base for {baseFor}</p>}
+        {baseFor && <p className="text-sm text-body">The nearest base for {baseFor}</p>}
         <AdviceWarning place={place} className="mt-1" />
         {today !== null && !bookable && (
           <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
@@ -223,7 +223,7 @@ export function HotelsScreen({
           </HotelFilterChips>
         )}
         {byPrice && matching.length > 0 && (
-          <p role="status" className="text-xs text-slate-600">
+          <p role="status" className="text-xs text-body">
             {comparing
               ? `Checking Agoda’s prices: ${answered} of ${compared.length}…`
               : sortNote(sort, matching.length)}
@@ -243,7 +243,7 @@ export function HotelsScreen({
         )}
       </header>
 
-      <div className="relative isolate min-h-0 bg-slate-100 md:col-start-2 md:row-span-3 md:row-start-1">
+      <div className="relative isolate min-h-0 bg-section md:col-start-2 md:row-span-3 md:row-start-1">
         <HotelMap
           place={place}
           hotels={hotels}
@@ -255,19 +255,19 @@ export function HotelsScreen({
 
       {/* As tall as a row of cards from the start, so that the map does not shrink
           after it has been fitted to the hotels. */}
-      <div className="min-h-52 border-t border-slate-200 md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
+      <div className="min-h-52 border-t border-line md:col-start-1 md:min-h-0 md:row-start-2 md:overflow-hidden md:border-t-0 md:border-r">
         {base ? (
           <div className="p-4">
             <p className="font-semibold">No hotels listed here. Nearest base: {base.base.name}</p>
             {base.camping && (
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-body">
                 People do stay overnight here, camping or in homestays. We don’t list those: check what’s open before you go.
               </p>
             )}
             <Link
               href={baseHotelsPath(trip, stopNumber, base.base.id, kept)}
               prefetch={false}
-              className="mt-3 flex h-11 items-center justify-center rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white hover:bg-teal-800 md:max-w-xs"
+              className="mt-3 flex h-11 items-center justify-center rounded-lg bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark md:max-w-xs"
             >
               See hotels in {base.base.name}
             </Link>
@@ -279,7 +279,7 @@ export function HotelsScreen({
                 ? "We don’t list hotels here yet"
                 : "Hotels aren’t loading right now"}
             </p>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-body">
               {noHotels
                 ? `Agoda may still have places to stay in ${place.name} for your dates.`
                 : `Try again, or look for places to stay in ${place.name} on Agoda.`}
@@ -288,7 +288,7 @@ export function HotelsScreen({
               <button
                 type="button"
                 onClick={retryHotels}
-                className="mt-3 h-11 w-full cursor-pointer rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800 md:max-w-xs"
+                className="mt-3 h-11 w-full cursor-pointer rounded-lg bg-brand text-sm font-semibold text-white hover:bg-brand-dark md:max-w-xs"
               >
                 Try again
               </button>
@@ -303,14 +303,14 @@ export function HotelsScreen({
               })}
               target="_blank"
               rel="sponsored noopener noreferrer"
-              className="mt-3 flex h-11 items-center justify-center rounded-lg border border-teal-700 text-sm font-semibold text-teal-800 hover:bg-teal-50 md:max-w-xs"
+              className="mt-3 flex h-11 items-center justify-center rounded-lg border border-brand text-sm font-semibold text-brand hover:bg-brand-soft md:max-w-xs"
             >
               Search hotels on Agoda
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </div>
         ) : message ? (
-          <p role="status" className="p-4 text-slate-700">
+          <p role="status" className="p-4 text-body">
             {message}
           </p>
         ) : (
@@ -345,7 +345,7 @@ export function HotelsScreen({
                 <button
                   type="button"
                   onClick={() => setShownCount((n) => n + PAGE_SIZE)}
-                  className="h-11 cursor-pointer rounded-lg border border-teal-700 px-4 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+                  className="h-11 cursor-pointer rounded-lg border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-soft"
                 >
                   Show more
                 </button>
@@ -355,7 +355,7 @@ export function HotelsScreen({
         )}
       </div>
 
-      <footer className="border-t border-slate-200 px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-slate-600 md:border-r">
+      <footer className="border-t border-line px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-xs text-body md:border-r">
         {base ? null : noHotels
           ? "Affiliate link: we may earn a commission at no extra cost to you."
           : "Prices from Agoda for your dates. Affiliate links: we may earn a commission at no extra cost to you."}{" "}
@@ -382,7 +382,7 @@ function SortSelect({
         value={sort}
         onChange={(event) => onChange(event.target.value as HotelSort)}
         // 16px on phones: iOS zooms in on anything smaller.
-        className="h-9 cursor-pointer rounded-full border border-slate-400 bg-white px-2 text-base md:text-sm"
+        className="h-9 cursor-pointer rounded-full border border-muted bg-white px-2 text-base md:text-sm"
       >
         {(Object.keys(HOTEL_SORTS) as HotelSort[]).map((key) => (
           <option key={key} value={key} disabled={needsPrices(key) && !canCompare}>
@@ -405,7 +405,7 @@ function StopLinks({
 }) {
   const count = trip.stops.length;
   const linkClass =
-    "grid size-11 place-items-center text-xl font-medium text-teal-800";
+    "grid size-11 place-items-center text-xl font-medium text-brand";
   return (
     <nav aria-label="Stops" className="-mr-2 flex items-center text-sm">
       {stopNumber > 1 && (
@@ -418,7 +418,7 @@ function StopLinks({
           ‹
         </Link>
       )}
-      <span className="px-1 text-slate-700">
+      <span className="px-1 text-body">
         Stop {stopNumber} of {count}
       </span>
       {stopNumber < count ? (

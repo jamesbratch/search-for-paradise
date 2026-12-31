@@ -9,8 +9,8 @@ const MESSAGES = {
 };
 
 const BUTTON = "h-11 cursor-pointer rounded-lg px-4 font-semibold";
-const MAIN = `${BUTTON} bg-teal-700 text-white hover:bg-teal-800`;
-const SECOND = `${BUTTON} border border-teal-700 bg-white text-teal-800 hover:bg-teal-50`;
+const MAIN = `${BUTTON} bg-brand text-white hover:bg-brand-dark`;
+const SECOND = `${BUTTON} border border-brand bg-white text-brand hover:bg-brand-soft`;
 
 const never = () => () => {};
 /** Phones and tablets. Computers can have a share sheet too, but there people expect to copy. */
@@ -61,7 +61,7 @@ export function ShareLink({ path, title }: { path: string; title: string }) {
         value={url}
         aria-label={`Link to ${title}`}
         onFocus={(event) => event.currentTarget.select()}
-        className="mt-2 block h-11 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 text-base"
+        className="mt-2 block h-11 w-full min-w-0 rounded-lg border border-muted bg-white px-3 text-base"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {hasSheet && (
@@ -72,7 +72,7 @@ export function ShareLink({ path, title }: { path: string; title: string }) {
         <button type="button" className={hasSheet ? SECOND : MAIN} onClick={onCopy}>
           Copy link
         </button>
-        <p role="status" className={message === "copied" ? "font-semibold text-teal-800" : "text-amber-950"}>
+        <p role="status" className={message === "copied" ? "font-semibold text-brand" : "text-amber-950"}>
           {message && MESSAGES[message]}
         </p>
       </div>

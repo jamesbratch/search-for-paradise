@@ -20,7 +20,7 @@ import { useFullScreen } from "./use-full-screen";
 // MapLibre needs the browser (WebGL, workers), so the map is never server-rendered.
 const RouteMap = dynamic(() => import("./RouteMap"), {
   ssr: false,
-  loading: () => <p className="p-4 text-slate-600">Loading map…</p>,
+  loading: () => <p className="p-4 text-body">Loading map…</p>,
 });
 
 /** Brings a stop's card into view in the panel. */
@@ -135,7 +135,7 @@ export function TripPlanner({
     // scrollIntoView, lifting the map off the top and
     // leaving a blank strip under the sheet.
     <main className="flex h-dvh flex-col overflow-clip">
-      <div inert={fullScreen.isOpen} className="shrink-0 border-b border-slate-200 px-4 md:hidden">
+      <div inert={fullScreen.isOpen} className="shrink-0 border-b border-line px-4 md:hidden">
         <SiteHeader small />
       </div>
       <div className="relative min-h-0 flex-1 md:flex">
@@ -161,7 +161,7 @@ export function TripPlanner({
         {/* The same map either way, so only one is ever open. */}
         <div
           {...(fullScreen.isOpen && { role: "dialog", "aria-modal": true, "aria-label": "Route map" })}
-          className={`isolate bg-slate-100 ${fullScreen.isOpen ? "fixed inset-0 z-50" : "absolute inset-0 md:relative md:flex-1"}`}
+          className={`isolate bg-section ${fullScreen.isOpen ? "fixed inset-0 z-50" : "absolute inset-0 md:relative md:flex-1"}`}
         >
           {coveredHeight !== null && (
             <RouteMap

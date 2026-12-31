@@ -102,7 +102,7 @@ export function useSortableRow(id: string, name: string) {
       {...listeners}
       aria-label={`Reorder ${name}`}
       // touch-none: a drag on the handle moves the card, never the page.
-      className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-full text-xl leading-none font-bold tracking-[-0.25em] text-slate-600 select-none hover:bg-slate-100 active:cursor-grabbing"
+      className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-full text-xl leading-none font-bold tracking-[-0.25em] text-body select-none hover:bg-section active:cursor-grabbing"
     >
       <span aria-hidden="true">⋮⋮</span>
     </button>

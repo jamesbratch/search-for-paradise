@@ -39,7 +39,7 @@ import { RegionChoices } from "./RegionChoices";
 // MapLibre needs the browser (WebGL, workers), so the maps are never server-rendered.
 const MiniRouteMap = dynamic(() => import("./MiniRouteMap"), {
   ssr: false,
-  loading: () => <p className="p-3 text-sm text-slate-600">Loading map…</p>,
+  loading: () => <p className="p-3 text-sm text-body">Loading map…</p>,
 });
 
 type Values = { arrive: string; leave: string; adults: number; currency: Currency };
@@ -302,12 +302,12 @@ export function SuggestScreen({
       <SiteHeader />
       <Link
         href="/"
-        className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800"
+        className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-brand"
       >
         <span aria-hidden="true">‹&nbsp;</span>Search
       </Link>
       <h1 className="text-2xl font-semibold">Route ideas for {countryName}</h1>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-body">
         AI suggestions from places on our list. You can change everything after.
       </p>
 
@@ -337,7 +337,7 @@ export function SuggestScreen({
         <fieldset className="mt-4">
           <legend className="text-sm font-medium">
             Interests{" "}
-            <span className="font-normal text-slate-600">
+            <span className="font-normal text-body">
               (up to {MAX_INTERESTS}; {interests.length} chosen)
             </span>
           </legend>
@@ -353,7 +353,7 @@ export function SuggestScreen({
                   onClick={() => toggleInterest(interest)}
                   className="group flex h-11 cursor-pointer items-center disabled:cursor-not-allowed"
                 >
-                  <span className="rounded-full border border-slate-400 px-3 py-1.5 text-sm whitespace-nowrap group-hover:bg-slate-100 group-disabled:border-slate-200 group-disabled:text-slate-400 group-aria-pressed:border-teal-700 group-aria-pressed:bg-teal-700 group-aria-pressed:text-white">
+                  <span className="rounded-full border border-muted px-3 py-1.5 text-sm whitespace-nowrap group-hover:bg-section group-disabled:border-line group-disabled:text-muted/60 group-aria-pressed:border-brand group-aria-pressed:bg-accent group-aria-pressed:text-heading">
                     {INTERESTS[interest]}
                   </span>
                 </button>
@@ -364,11 +364,11 @@ export function SuggestScreen({
 
         <fieldset className="mt-3 mb-3">
           <legend className="text-sm font-medium">Pace</legend>
-          <div className="mt-1 grid grid-cols-3 overflow-hidden rounded-lg border border-slate-400">
+          <div className="mt-1 grid grid-cols-3 overflow-hidden rounded-lg border border-muted">
             {(Object.keys(PACES) as Pace[]).map((key) => (
               <label
                 key={key}
-                className="flex min-h-11 cursor-pointer flex-col items-center justify-center border-l border-slate-400 px-1 text-center text-sm first:border-l-0 has-checked:bg-teal-700 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px] has-focus-visible:outline-teal-700"
+                className="flex min-h-11 cursor-pointer flex-col items-center justify-center border-l border-muted px-1 text-center text-sm first:border-l-0 has-checked:bg-accent has-checked:text-heading has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px] has-focus-visible:outline-brand"
               >
                 <input
                   type="radio"
@@ -385,11 +385,11 @@ export function SuggestScreen({
           </div>
         </fieldset>
 
-        <div className="sticky bottom-0 -mx-4 mt-auto border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {error && (
             <p
               role={error === "resting" ? "status" : "alert"}
-              className={`mb-2 rounded-lg p-3 text-sm ${error === "resting" ? "bg-teal-50 text-teal-950" : "bg-amber-100 text-amber-950"}`}
+              className={`mb-2 rounded-lg p-3 text-sm ${error === "resting" ? "bg-brand-soft text-heading" : "bg-amber-100 text-amber-950"}`}
             >
               {ERRORS[error]}{" "}
               <Link href="/" className="font-semibold underline">
@@ -401,14 +401,14 @@ export function SuggestScreen({
             type="submit"
             disabled={problem !== null || loading || !canSuggest}
             aria-describedby="suggest-problem"
-            className="h-12 w-full cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
+            className="h-12 w-full cursor-pointer rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-body"
           >
             {loading ? "Suggesting routes…" : "Suggest routes"}
           </button>
           <p
             id="suggest-problem"
             aria-live="polite"
-            className="mt-1 text-sm text-slate-700 empty:hidden"
+            className="mt-1 text-sm text-body empty:hidden"
           >
             {loading ? <FindingIdeas first="This usually takes about 10 seconds." /> : canSuggest ? problem : null}
           </p>
@@ -455,23 +455,23 @@ export function SuggestResults({
         <button
           type="button"
           onClick={onBack}
-          className="-ml-2 flex h-11 cursor-pointer items-center px-2 font-medium text-teal-800"
+          className="-ml-2 flex h-11 cursor-pointer items-center px-2 font-medium text-brand"
         >
           <span aria-hidden="true">‹&nbsp;</span>Change answers
         </button>
         <h1 className="text-lg leading-tight font-semibold md:text-2xl">
           Route ideas for {countryName}
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-body">
           {formatDates(values.arrive, values.leave)} · {formatNights(nights)}
         </p>
         {ours ? (
-          <p role="status" className="mt-2 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-950">
+          <p role="status" className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-sm text-heading">
             <strong>Here’s a route from our list.</strong> {WHY_OURS[because]} Check transport and
             weather before booking.
           </p>
         ) : (
-          <p className="mt-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-950">
+          <p className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-xs text-heading">
             <strong>AI suggestions</strong> · generated by {generatedBy}. Places are
             from our list; check transport and weather before booking.
           </p>
@@ -498,13 +498,13 @@ export function SuggestResults({
           type="button"
           onClick={refresh}
           disabled={refreshing || (!ours && refreshesLeft <= 0)}
-          className="h-11 w-full cursor-pointer rounded-lg border border-teal-700 px-4 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-500 md:w-auto"
+          className="h-11 w-full cursor-pointer rounded-lg border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted md:w-auto"
         >
           {ours
             ? refreshing ? "Asking for AI ideas…" : "Try AI ideas again"
             : refreshing ? "Finding different ideas…" : "Show different ideas"}
         </button>
-        <p aria-live="polite" className="w-full max-w-60 text-xs text-slate-600">
+        <p aria-live="polite" className="w-full max-w-60 text-xs text-body">
           {refreshing ? (
             <FindingIdeas first="This usually takes about 10 seconds." />
           ) : refreshError
@@ -538,18 +538,18 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
     values,
   );
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white">
+    <li className="flex flex-col overflow-hidden rounded-xl border border-line bg-white">
       <div className="relative h-40 bg-[#a7dde3]">
         <MiniRouteMap stops={places} />
       </div>
       <div className="flex flex-1 flex-col p-3">
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-lg leading-snug font-semibold">{option.title}</h2>
-          <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${ours ? "bg-teal-50 text-teal-950" : "bg-violet-50 text-violet-950"}`}>
+          <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${ours ? "bg-brand-soft text-heading" : "bg-accent-soft text-heading"}`}>
             {ours ? "From our list" : "AI suggestion"}
           </span>
         </div>
-        <p className="text-sm text-slate-600">{routeFacts(option)}</p>
+        <p className="text-sm text-body">{routeFacts(option)}</p>
         {option.chips.length > 0 && (
           <ul aria-label="Themes" className="mt-1.5 flex flex-wrap gap-1.5">
             {option.chips.map((chip) => (
@@ -560,7 +560,7 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
           </ul>
         )}
         {option.summary && (
-          <p className="mt-2 text-sm text-slate-800">
+          <p className="mt-2 text-sm text-heading">
             <span className="font-semibold">Why this fits: </span>
             {option.summary}
           </p>
@@ -571,14 +571,14 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
             <li key={option.stops[i].place.id} className="flex gap-2 text-sm">
               <span
                 aria-hidden="true"
-                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#c2410c] text-[11px] font-bold text-white"
+                className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-bold text-white"
               >
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1">
-                {stop.travel && <p className="text-xs text-slate-600">{stop.travel}</p>}
+                {stop.travel && <p className="text-xs text-body">{stop.travel}</p>}
                 <span className="font-medium">{stop.place.name}</span>{" "}
-                <span className="text-slate-600">{formatNights(stop.nights)}</span>{" "}
+                <span className="text-body">{formatNights(stop.nights)}</span>{" "}
                 <CoverageLabel place={stop.place} />
                 {stop.picker && !picked[stop.picker.place.id] && (
                   <div className="mt-1">
@@ -603,7 +603,7 @@ export function OptionCard({ option, values, ours = false }: { option: Suggested
             href={tripHref}
             prefetch={false}
             onClick={() => count("trip-created")}
-            className="flex h-11 items-center justify-center rounded-lg bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
+            className="flex h-11 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white hover:bg-brand-dark"
           >
             Use this route
           </Link>

@@ -22,7 +22,7 @@ export function RoutePreview({ stops }: { stops: Place[] }) {
           <path d={path} stroke={TROPICAL.routeCasing} strokeWidth="5" />
           <path d={path} stroke={TROPICAL.route} strokeWidth="2.5" strokeDasharray="5 4.5" />
         </g>
-        <g fill={TROPICAL.pin} stroke={TROPICAL.routeCasing} strokeWidth="2">
+        <g fill={TROPICAL.pin} stroke={TROPICAL.pinText} strokeWidth="2">
           {dots.map(({ x, y }, i) => (
             <circle key={i} cx={x} cy={y} r={radius} />
           ))}

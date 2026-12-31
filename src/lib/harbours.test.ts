@@ -11,8 +11,8 @@ const text = (from: string, to: string) => {
   expect(transport.tier, `${from} ${to}`).toBe("boat");
   return boatTierText(transport);
 };
-const BOAT_AND_VAN = "Boat + van · check locally or search 12Go";
-const BOAT = "Usually by boat · check locally or search 12Go";
+const BOAT_AND_VAN = "Boat + van";
+const BOAT = "Usually by boat";
 const [GILI_T, GILI_AIR, KUTA_LOMBOK] = ["area-gili-trawangan", "area-gili-air", "area-kuta-lombok"];
 
 describe("a boat leg with a road to the harbour", () => {

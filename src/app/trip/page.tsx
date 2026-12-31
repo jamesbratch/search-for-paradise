@@ -22,7 +22,7 @@ type SearchParams = PageProps<"/trip">["searchParams"];
 export default function TripPage({ searchParams }: PageProps<"/trip">) {
   return (
     <Suspense
-      fallback={<p className="p-4 text-slate-600">Loading your route…</p>}
+      fallback={<p className="p-4 text-body">Loading your route…</p>}
     >
       <Trip searchParams={searchParams} />
     </Suspense>

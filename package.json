@@ -19,6 +19,7 @@
     "accounts:setup": "node scripts/accounts-setup.mjs",
     "check:cloudflare": "node scripts/check-cloudflare.mjs",
     "check:mobile": "node scripts/check-cloudflare.mjs --mobile",
+    "build:hero": "node scripts/build-hero.mjs",
     "build:brand": "node scripts/build-brand.mjs",
     "build:places": "node scripts/build-places.mjs",
     "build:picked-areas": "node scripts/build-picked-areas.mjs",

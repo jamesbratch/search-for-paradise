@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
 import {
   type GeoJSONSource,
   LngLatBounds,
@@ -54,7 +55,7 @@ function addHotelLayers(map: MapLibreMap) {
     source: HOTELS,
     filter: ["has", "point_count"],
     paint: {
-      "circle-color": "#0f766e",
+      "circle-color": BRAND.brand,
       "circle-radius": ["step", ["get", "point_count"], 14, 10, 17, 50, 21],
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 2,
@@ -79,7 +80,7 @@ function addHotelLayers(map: MapLibreMap) {
     source: HOTELS,
     filter: ["!", ["has", "point_count"]],
     paint: {
-      "circle-color": "#0f766e",
+      "circle-color": BRAND.brand,
       "circle-radius": 7,
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 2,

@@ -41,20 +41,20 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
       <SiteHeader />
-      <p className="mt-4 text-sm text-slate-600">Shared trip</p>
+      <p className="mt-4 text-sm text-body">Shared trip</p>
       <h1 className="text-2xl font-semibold break-words">{shared.title}</h1>
-      <p className="mt-1 text-sm text-slate-700">{formatDatesWithYear(trip.startDate, trip.endDate)}</p>
-      <Link href={planner} prefetch={false} tabIndex={-1} className="mt-4 block overflow-hidden rounded-xl border border-slate-300">
+      <p className="mt-1 text-sm text-body">{formatDatesWithYear(trip.startDate, trip.endDate)}</p>
+      <Link href={planner} prefetch={false} tabIndex={-1} className="mt-4 block overflow-hidden rounded-xl border border-line">
         <RoutePreview stops={trip.stops.map((stop) => getPlace(stop.destinationId)!)} />
       </Link>
-      <ol className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
+      <ol className="mt-4 divide-y divide-line border-y border-line">
         {trip.stops.map((stop, index) => (
           <li key={stop.destinationId} className="py-3">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-medium">
                 {index + 1}. {getPlace(stop.destinationId)!.name}
               </span>
-              <span className="shrink-0 text-sm text-slate-700">
+              <span className="shrink-0 text-sm text-body">
                 {formatNights(stop.nights)} · {formatDates(dates[index].checkIn, dates[index].checkOut)}
               </span>
             </div>
@@ -67,7 +67,7 @@ export default async function SharedTripPage({ params }: PageProps<"/shared/[tok
       <Link
         href={planner}
         prefetch={false}
-        className="mt-6 flex h-12 items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
+        className="mt-6 flex h-12 items-center justify-center rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark"
       >
         {ownId ? "Open in the planner" : "Open a copy in the planner"}
       </Link>

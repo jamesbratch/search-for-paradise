@@ -24,9 +24,9 @@ export function HotelCard({
     <li
       data-hotel-id={hotel.agodaHotelId}
       aria-current={selected}
-      className="flex w-80 shrink-0 snap-center gap-3 rounded-lg border border-slate-300 p-2 aria-current:border-orange-600 aria-current:ring-2 aria-current:ring-orange-600 md:w-full"
+      className="flex w-80 shrink-0 snap-center gap-3 rounded-lg border border-line p-2 aria-current:border-orange-600 aria-current:ring-2 aria-current:ring-orange-600 md:w-full"
     >
-      <div className="relative w-24 shrink-0 overflow-hidden rounded bg-slate-200">
+      <div className="relative w-24 shrink-0 overflow-hidden rounded bg-line">
         {hotel.photoUrl && (
           // Agoda already serves a small version, so there is nothing to optimise.
           <Image
@@ -42,7 +42,7 @@ export function HotelCard({
         <h2 className="truncate font-semibold" title={hotel.name}>
           {hotel.name}
         </h2>
-        <p className="truncate text-sm text-slate-600">
+        <p className="truncate text-sm text-body">
           {hotel.starRating > 0 && (
             <>
               <span aria-hidden="true">★ {hotel.starRating}</span>
@@ -51,18 +51,18 @@ export function HotelCard({
             </>
           )}
           {hotel.reviewScore !== null && (
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-heading">
               {hotel.reviewScore.toFixed(1)}
             </span>
           )}{" "}
           ({hotel.reviewCount.toLocaleString("en")} reviews)
         </p>
 
-        <div className="flex min-h-15 flex-1 flex-col justify-center pb-1 text-xs text-slate-600">
+        <div className="flex min-h-15 flex-1 flex-col justify-center pb-1 text-xs text-body">
           {live ? (
             <>
               <p>
-                <span className="text-base font-semibold text-slate-900">
+                <span className="text-base font-semibold text-heading">
                   {formatPrice(live.dailyRate, live.currency)}
                 </span>
                 {live.crossedOutRate !== null && (
@@ -78,7 +78,7 @@ export function HotelCard({
                 {nights > 1 && (
                   <>
                     ,{" "}
-                    <span className="font-semibold text-slate-900">{formatStayTotal(live.dailyRate, nights, live.currency)}</span> for{" "}
+                    <span className="font-semibold text-heading">{formatStayTotal(live.dailyRate, nights, live.currency)}</span> for{" "}
                     {formatNights(nights)}
                   </>
                 )}
@@ -99,7 +99,7 @@ export function HotelCard({
           href={live?.landingURL ?? fallbackLink}
           target="_blank"
           rel="sponsored noopener noreferrer"
-          className={`flex h-11 items-center justify-center rounded-lg text-sm font-semibold ${live ? "bg-teal-700 text-white hover:bg-teal-800" : "border border-teal-700 text-teal-800 hover:bg-teal-50"}`}
+          className={`flex h-11 items-center justify-center rounded-lg text-sm font-semibold ${live ? "bg-brand text-white hover:bg-brand-dark" : "border border-brand text-brand hover:bg-brand-soft"}`}
         >
           {price && !live ? "Check price on Agoda" : "View on Agoda"}
           <span className="sr-only">: {hotel.name} (opens in a new tab)</span>

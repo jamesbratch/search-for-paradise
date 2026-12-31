@@ -84,7 +84,7 @@ describe("no road goes there", () => {
       expect(transport).not.toHaveProperty("driveTimeMin");
       expect(transport).not.toHaveProperty("roadDistanceKm");
     }
-    expect(BOAT_TIER_TEXT).toBe("Usually by boat · check locally or search 12Go");
+    expect(BOAT_TIER_TEXT).toBe("Usually by boat");
   });
 
   it("never claims a road it doesn't know of", () => {

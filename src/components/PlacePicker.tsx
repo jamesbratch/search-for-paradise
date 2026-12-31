@@ -145,10 +145,44 @@ export function PlacePicker({
         <TripIdeas key={ideasFor} text={ideasFor} chosenIds={chosenIds} onAdd={addPlace} onClose={() => setIdeasFor(null)} />
       )}
 
-      <div className="mt-4">
+      {suggestions.places.length > 0 && (
+        <>
+          <h2 className="mt-3 text-base font-semibold">{suggestions.heading}</h2>
+          {/* One scrolling row on phones, so the form below stays in sight.
+              "relative" keeps its screen-reader text from widening the page. */}
+          <ul className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
+            {suggestions.places.map(({ place, km }) => {
+              const added = chosenIds.includes(place.id);
+              return (
+                <li key={place.id} className="shrink-0">
+                  <button
+                    type="button"
+                    disabled={added}
+                    onClick={() => addPlace(place)}
+                    className="h-11 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-default disabled:border-accent disabled:bg-accent-soft disabled:text-heading"
+                  >
+                    <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
+                    {place.name}
+                    {km !== null && (
+                      <span className="font-normal text-body">
+                        {" "}
+                        · {kmFormat.format(km)} km
+                        <span className="sr-only"> away</span>
+                      </span>
+                    )}
+                    {added && <span className="sr-only"> (added)</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      <div className="mt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <h2 className="font-semibold">Your places</h2>
-          <p aria-live="polite" className="text-sm text-slate-700">
+          <h2 className="text-xl font-bold">Your places</h2>
+          <p aria-live="polite" className="text-sm text-body">
             {chosen.length} selected ·{" "}
             {range.ok ? formatNights(range.nights) : "– nights"}
           </p>
@@ -171,7 +205,7 @@ export function PlacePicker({
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2">
+      <div className="mt-5 mb-5 grid grid-cols-2 gap-x-3 gap-y-2">
         <DateField
           label="Arrive"
           value={arrive}
@@ -193,53 +227,19 @@ export function PlacePicker({
         />
       </div>
 
-      {suggestions.places.length > 0 && (
-        <>
-          <h2 className="mt-4 text-sm font-medium">{suggestions.heading}</h2>
-          {/* One scrolling row on phones, so it stays clear of the button below.
-              "relative" keeps its screen-reader text from widening the page. */}
-          <ul className="relative -mx-4 mt-1 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 md:flex-wrap">
-            {suggestions.places.map(({ place, km }) => {
-              const added = chosenIds.includes(place.id);
-              return (
-                <li key={place.id} className="shrink-0">
-                  <button
-                    type="button"
-                    disabled={added}
-                    onClick={() => addPlace(place)}
-                    className="h-11 cursor-pointer rounded-full border border-teal-700 px-4 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:cursor-default disabled:border-teal-700 disabled:bg-teal-50 disabled:text-slate-600"
-                  >
-                    <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
-                    {place.name}
-                    {km !== null && (
-                      <span className="font-normal text-slate-600">
-                        {" "}
-                        · {kmFormat.format(km)} km
-                        <span className="sr-only"> away</span>
-                      </span>
-                    )}
-                    {added && <span className="sr-only"> (added)</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-
-      <div className="sticky bottom-0 -mx-4 mt-auto border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-white px-4 pt-3 md:-mx-8 md:rounded-b-3xl md:px-8 md:pt-4 md:pb-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="submit"
           disabled={problem !== null}
           aria-describedby="build-problem"
-          className="h-12 w-full cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
+          className="h-12 w-full cursor-pointer rounded-lg bg-brand text-base font-bold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-line disabled:text-body"
         >
           Build my route
         </button>
         <p
           id="build-problem"
           aria-live="polite"
-          className="mt-1 text-sm text-slate-700 empty:hidden"
+          className="mt-1 text-sm text-body empty:hidden"
         >
           {problem}
         </p>

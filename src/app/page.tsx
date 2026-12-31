@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { HomeHero } from "@/components/HomeHero";
 import { PlacePicker } from "@/components/PlacePicker";
 import { SiteFooter } from "@/components/PrivacyLink";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -12,24 +13,33 @@ type SearchParams = PageProps<"/">["searchParams"];
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pt-2">
-      {/* The small logo: the larger one leaves no room for both on a phone. */}
-      <SiteHeader small>
-        {platform.accounts && (
-          <Link href="/trips" prefetch={false} className="-my-3 py-3 text-sm font-medium whitespace-nowrap text-teal-800">
-            My trips
-          </Link>
-        )}
-      </SiteHeader>
-      <Suspense fallback={null}>
-        <LinkNotice searchParams={searchParams} />
-      </Suspense>
-      <h1 className="mt-2 text-2xl font-semibold">Where are you going?</h1>
-      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
-        <Picker searchParams={searchParams} />
-      </Suspense>
-      <SiteFooter />
-    </main>
+    <div className="flex min-h-dvh flex-col bg-warm">
+      <div className="bg-white">
+        <div className="mx-auto max-w-5xl px-4 py-1.5 md:px-8">
+          {/* The small logo: the larger one leaves no room for both on a phone. */}
+          <SiteHeader small>
+            {platform.accounts && (
+              <Link href="/trips" prefetch={false} className="-my-3 py-3 text-sm whitespace-nowrap brand-link">
+                My trips
+              </Link>
+            )}
+          </SiteHeader>
+          <Suspense fallback={null}>
+            <LinkNotice searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </div>
+      <main className="flex flex-1 flex-col">
+        <HomeHero />
+        {/* Over the photo's edge: a sheet on phones, a card on wider screens. */}
+        <div className="relative -mt-6 flex w-full flex-1 flex-col rounded-t-3xl bg-white px-4 pt-5 md:mx-auto md:-mt-16 md:mb-16 md:max-w-2xl md:flex-none md:rounded-3xl md:px-8 md:pt-8 md:shadow-xl">
+          <Suspense fallback={<p className="pb-6">Loading…</p>}>
+            <Picker searchParams={searchParams} />
+          </Suspense>
+        </div>
+      </main>
+      <SiteFooter dark />
+    </div>
   );
 }
 
@@ -42,7 +52,7 @@ async function LinkNotice({ searchParams }: { searchParams: SearchParams }) {
   return (
     <p
       role="status"
-      className="mt-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-950"
+      className="my-2 rounded-lg bg-amber-100 p-3 text-sm text-amber-950"
     >
       We couldn’t read that trip link. Choose your places and dates to start
       again.

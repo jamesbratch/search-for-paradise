@@ -85,7 +85,7 @@ export function LegCard({
     <section
       ref={ref}
       aria-label={`Getting from ${from.name} to ${to.name}`}
-      className="my-2 rounded-lg border border-dashed border-slate-300 px-3 pt-1.5 text-xs text-slate-700"
+      className="my-4 rounded-xl bg-section px-4 pt-3 text-sm text-body"
     >
       <LegCardView
         leg={leg}

@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { startChrome } from "./chrome.mjs";
 
+/** Opens "Transport options" on every leg card. */
+const openOptions = `document.querySelectorAll("[data-stop] details").forEach((d) => (d.open = true))`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Six stops, four of them round Cebu and Bohol: their pins used to hide each other. */
@@ -210,6 +212,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         await page.setSize(390, height);
         await page.goto(`/trip?${urlOf(stops)}`);
         await page.until(`document.querySelectorAll("[data-stop]").length === ${stops.length}`);
+        await page.run(openOptions);
         // Each leg asks for its flight prices or road once it is in sight.
         await page.run(`(async () => { for (const stop of document.querySelectorAll("[data-stop]")) { stop.scrollIntoView(); await new Promise((r) => setTimeout(r, 150)); } })()`);
         await page.until(`${shown}.some((e) => /on 12Go/.test(e.textContent))`);
@@ -227,6 +230,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
     ["trip panel: 12Go's form opens on its leg at a tap, one at a time, and a plain link stands in when it can't load", async () => {
       const buttons = `[...document.querySelectorAll('button')].filter((b) => /on 12Go/.test(b.textContent))`;
       const press = async (page, n) => {
+        await page.run(openOptions);
         await page.run(`${buttons}[${n}].scrollIntoView({ block: "center" })`);
         await wait(300);
         await page.tapOn(await page.run(`${buttons}[${n}].getBoundingClientRect().toJSON()`));
@@ -234,6 +238,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       const page = await open();
       await page.goto(TRIP);
       await page.until(`${buttons}.length === ${CLOSE.length - 1}`);
+      assert.equal(await page.run(`${buttons}.some((b) => b.checkVisibility({ contentVisibilityAuto: true }))`), false, "12Go is behind Transport options");
       await press(page, 0);
       await page.until(`document.querySelectorAll(".one2go").length === 1`);
       assert.match(await page.run(`document.querySelector("[data-uncounted]").parentElement.firstElementChild.textContent`), /^Travelling \w{3} \d+ \w{3} \d{4} from .+ to .+\. Enter these places and set this date in the form below\.$/);

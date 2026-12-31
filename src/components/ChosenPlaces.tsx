@@ -32,7 +32,7 @@ export function ChosenPlaces({
 }) {
   if (!places.length) {
     return (
-      <p className="mt-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600">
+      <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-body">
         Nothing here yet. Search, or tap a popular place.
       </p>
     );
@@ -95,13 +95,13 @@ function ChosenPlace({
     <li
       ref={setNodeRef}
       style={style}
-      className={`rounded-lg border border-slate-300 bg-white py-1.5 pr-1 ${canMove ? "pl-0.5" : "pl-3"} ${isDragging ? DRAGGING : ""}`}
+      className={`rounded-lg border border-line bg-white py-1.5 pr-1 ${canMove ? "pl-0.5" : "pl-3"} ${isDragging ? DRAGGING : ""}`}
     >
       <div className="flex items-center gap-1">
         {canMove && handle}
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{place.name}</span>
-          <span className="block text-sm text-slate-600">
+          <span className="block font-semibold text-heading">{place.name}</span>
+          <span className="block text-sm text-body">
             {placeSubtitle(place)}
           </span>
         </span>
@@ -112,7 +112,7 @@ function ChosenPlace({
           type="button"
           aria-label={`Remove ${place.name}`}
           onClick={onRemove}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-body hover:bg-section"
         >
           <span aria-hidden="true">×</span>
         </button>

@@ -119,7 +119,7 @@ describe("the trip page's affiliate sentence", () => {
   it("is there once, after the last stop, however many links there are", () => {
     for (const stops of ["phuket:6", "phuket:2,koh-phi-phi:2,koh-lanta:2"]) {
       const html = panel(stops);
-      expect(html.split("commission")).toHaveLength(2);
+      expect(html.split(AFFILIATE_NOTE)).toHaveLength(2);
       expect(html.indexOf(AFFILIATE_NOTE)).toBeGreaterThan(html.lastIndexOf("on Klook"));
     }
   });

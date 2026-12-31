@@ -6,7 +6,7 @@ import { sendJson } from "@/lib/accounts/client";
 import { browserType, MAX_LENGTH, pagePath } from "@/lib/feedback/details";
 import { PRIVACY } from "./PrivacyLink";
 
-const FIELD = "mt-1 block w-full rounded-lg border border-slate-500 bg-white px-3 text-base font-normal";
+const FIELD = "mt-1 block w-full rounded-lg border border-muted bg-white px-3 text-base font-normal";
 const problem = (status: number) =>
   status === 429 ? "Too many messages just now. Wait a while, then try again." : status === 400 ? "Check your answers and the email address." : "That didn’t work. Try again.";
 
@@ -54,7 +54,7 @@ export function FeedbackButton() {
         type="button"
         aria-haspopup="dialog"
         onClick={open}
-        className="relative h-9 shrink-0 cursor-pointer rounded-full border border-slate-400 bg-white px-2 text-sm font-medium text-slate-700 after:absolute after:-inset-1 hover:bg-slate-100"
+        className="relative h-9 shrink-0 cursor-pointer rounded-full border border-muted bg-white px-2 text-sm font-medium text-body after:absolute after:-inset-1 hover:bg-section"
       >
         Feedback
       </button>
@@ -63,7 +63,7 @@ export function FeedbackButton() {
         // Safari gives no focus back to a button that was tapped.
         onClose={() => button.current?.focus()}
         aria-labelledby={title}
-        className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-xl p-5 text-base font-normal text-slate-900 shadow-xl backdrop:bg-black/50"
+        className="m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-xl p-5 text-base font-normal text-heading shadow-xl backdrop:bg-black/50"
       >
         {about && (state === "sent" ? (
           <>
@@ -73,7 +73,7 @@ export function FeedbackButton() {
             <p role="status" className="mt-3">
               Thanks — we read every message.
             </p>
-            <button type="button" autoFocus onClick={close} className="mt-5 h-11 w-full cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800">
+            <button type="button" autoFocus onClick={close} className="mt-5 h-11 w-full cursor-pointer rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark">
               Close
             </button>
           </>
@@ -98,7 +98,7 @@ export function FeedbackButton() {
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label
                     key={n}
-                    className="relative grid size-11 cursor-pointer place-items-center rounded-lg border border-slate-500 font-medium text-slate-800 has-checked:border-teal-700 has-checked:bg-teal-700 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal-800"
+                    className="relative grid size-11 cursor-pointer place-items-center rounded-lg border border-muted font-medium text-heading has-checked:border-brand has-checked:bg-accent has-checked:text-heading has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
                   >
                     <input type="radio" name="rating" value={n} aria-label={`${n} out of 5`} className="absolute inset-0 cursor-pointer opacity-0" />
                     {n}
@@ -117,7 +117,7 @@ export function FeedbackButton() {
                 <input name="leaveEmpty" tabIndex={-1} autoComplete="off" />
               </label>
             </div>
-            <div className="mt-4 rounded-lg bg-slate-100 p-3 text-sm">
+            <div className="mt-4 rounded-lg bg-section p-3 text-sm">
               <p>We get your answers above, and:</p>
               <p className="mt-1 wrap-anywhere">
                 Page: <strong>{about.page}</strong>
@@ -140,11 +140,11 @@ export function FeedbackButton() {
               <button
                 type="submit"
                 disabled={state === "sending"}
-                className="h-11 flex-1 cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:bg-slate-200 disabled:text-slate-600"
+                className="h-11 flex-1 cursor-pointer rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark disabled:cursor-wait disabled:bg-line disabled:text-body"
               >
                 {state === "sending" ? "Sending…" : "Send"}
               </button>
-              <button type="button" onClick={close} className="h-11 cursor-pointer rounded-lg border border-slate-400 px-4 font-semibold text-slate-700 hover:bg-slate-100">
+              <button type="button" onClick={close} className="h-11 cursor-pointer rounded-lg border border-muted px-4 font-semibold text-body hover:bg-section">
                 Cancel
               </button>
             </div>
@@ -155,4 +155,4 @@ export function FeedbackButton() {
   );
 }
 
-const Optional = () => <span className="text-sm font-normal text-slate-600">(optional)</span>;
+const Optional = () => <span className="text-sm font-normal text-body">(optional)</span>;

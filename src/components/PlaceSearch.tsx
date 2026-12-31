@@ -168,8 +168,8 @@ export function PlaceSearch({
     message = `No places found for “${result.query}”.`;
 
   return (
-    <div className="mt-3">
-      <label htmlFor={`${id}-input`} className="text-sm font-medium">
+    <div>
+      <label htmlFor={`${id}-input`} className="text-xl font-bold text-heading">
         Where in Southeast Asia?
       </label>
       <input
@@ -191,13 +191,13 @@ export function PlaceSearch({
         value={text}
         onChange={(event) => updateText(event.target.value)}
         onKeyDown={handleKeyDown}
-        className="mt-1 block h-12 w-full rounded-lg border border-slate-400 bg-white px-3 text-base"
+        className="mt-2 block h-14 w-full rounded-lg border-2 border-brand bg-white px-4 text-base placeholder:text-muted"
       />
       <ul
         id={`${id}-list`}
         role="listbox"
         aria-label="Places"
-        className="mt-1 divide-y divide-slate-200 rounded-lg border border-slate-300 empty:hidden"
+        className="mt-1 divide-y divide-line rounded-lg border border-line empty:hidden"
       >
         {options.map((option, index) => {
           const common = {
@@ -207,16 +207,16 @@ export function PlaceSearch({
               event.preventDefault(),
             onClick: () => choose(option),
             className:
-              "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-slate-100 aria-disabled:cursor-default aria-disabled:text-slate-500 aria-selected:bg-teal-100",
+              "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-section aria-disabled:cursor-default aria-disabled:text-muted aria-selected:bg-accent-soft",
           } as const;
           if (option.type === "ideas") {
             return (
               <li key="ideas" role="option" aria-selected={index === activeIndex} {...common}>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold break-words">
+                  <span className="block font-semibold text-heading break-words">
                     <span aria-hidden="true">✨ </span>Get ideas: “{option.text}”
                   </span>
-                  <span className="block text-sm text-slate-600">
+                  <span className="block text-sm text-body">
                     Your words go to Cloudflare’s AI. Leave out personal details.
                   </span>
                 </span>
@@ -228,14 +228,14 @@ export function PlaceSearch({
             return (
               <li key={country.countryCode} role="option" aria-selected={index === activeIndex} {...common}>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">
+                  <span className="block font-semibold text-heading">
                     Get suggestions for {country.name}
                   </span>
-                  <span className="block text-sm text-slate-600">
+                  <span className="block text-sm text-body">
                     Routes for your dates and interests
                   </span>
                 </span>
-                <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-900">
+                <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-sm font-medium text-heading">
                   AI suggestions
                 </span>
               </li>
@@ -247,15 +247,15 @@ export function PlaceSearch({
             return (
               <li key={trip.id} role="option" aria-selected={index === activeIndex} {...common} aria-disabled={added}>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">
+                  <span className="block font-semibold text-heading">
                     {trip.name}
                     {added && <span className="font-normal"> (added)</span>}
                   </span>
-                  <span className="block text-sm text-slate-600">
+                  <span className="block text-sm text-body">
                     {base.country} · {dayTripFrom(base.name)}
                   </span>
                 </span>
-                <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-900">Day trip</span>
+                <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-sm font-medium text-heading">Day trip</span>
               </li>
             );
           }
@@ -265,11 +265,11 @@ export function PlaceSearch({
           return (
             <li key={place.id} role="option" aria-selected={index === activeIndex} {...common} aria-disabled={added}>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">
+                <span className="block font-semibold text-heading">
                   {place.name}
                   {added && <span className="font-normal"> (added)</span>}
                 </span>
-                <span className="block text-sm text-slate-600">
+                <span className="block text-sm text-body">
                   {picker
                     ? `${place.country} · ${picker.kind}: choose where to stay`
                     : placeSubtitle(place)}
@@ -283,7 +283,7 @@ export function PlaceSearch({
                 )}
               </span>
               {picker ? (
-                <span aria-hidden="true" className="shrink-0 text-lg text-teal-800">›</span>
+                <span aria-hidden="true" className="shrink-0 text-lg text-brand">›</span>
               ) : (
                 <CoverageLabel place={place} />
               )}
@@ -302,7 +302,7 @@ export function PlaceSearch({
           />
         </div>
       )}
-      <p role="status" className="mt-1 text-sm text-slate-700">
+      <p role="status" className="mt-1 text-sm text-body">
         {message}
         {options.length > 0 && (
           <span className="sr-only">

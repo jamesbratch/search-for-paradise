@@ -32,13 +32,13 @@ const List = ({ items }: { items: [string, ReactNode][] }) => (
 );
 
 const Mail = ({ to }: { to: string }) => (
-  <a href={`mailto:${to}`} className="text-teal-800 underline">
+  <a href={`mailto:${to}`} className="text-brand underline">
     {to}
   </a>
 );
 
 const Out = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+  <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand underline">
     {children}
   </a>
 );
@@ -47,11 +47,11 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto min-h-dvh max-w-2xl px-4 pt-2 pb-12 leading-7">
       <SiteHeader />
-      <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-teal-800">
+      <Link href="/" prefetch={false} className="-ml-2 flex h-11 w-fit items-center px-2 font-medium text-brand">
         <span aria-hidden="true">‹&nbsp;</span>Home
       </Link>
       <h1 className="text-2xl font-semibold">Privacy</h1>
-      <p className="mt-1 text-sm text-slate-600">Last updated: {UPDATED}</p>
+      <p className="mt-1 text-sm text-body">Last updated: {UPDATED}</p>
       <p className="mt-4">
         You can plan a trip without an account. If you sign in, we keep your email address and the trips you save. We don’t
         sell your data or show adverts.
@@ -173,7 +173,7 @@ export default function PrivacyPage() {
         <p>
           You can ask for a copy of your data, have it corrected or deleted, move it elsewhere, limit how we use it, or object to
           our using it for legitimate interests. To delete everything at once, use “Delete account” in{" "}
-          <Link href="/trips" prefetch={false} className="text-teal-800 underline">
+          <Link href="/trips" prefetch={false} className="text-brand underline">
             My trips
           </Link>
           . For anything else, email <Mail to={CONTACT_EMAIL} />. It’s free, and we answer within four weeks.

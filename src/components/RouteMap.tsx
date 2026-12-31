@@ -102,7 +102,10 @@ export default function RouteMap({
       const element = marker.getElement();
       const tapped = tappedRef.current === place.id;
       element.style.zIndex = tapped ? "30" : "";
-      element.querySelector<HTMLElement>("[data-name]")!.style.display = tapped || (withNamesRef.current && fits[i]) ? "block" : "none";
+      const name = element.querySelector<HTMLElement>("[data-name]")!;
+      name.style.display = tapped || (withNamesRef.current && fits[i]) ? "block" : "none";
+      // Without room it lies over another pin, which must still take its own taps.
+      name.style.pointerEvents = fits[i] ? "" : "none";
     });
     const extra = addPinsRef.current;
     const showing = pins.map(({ place }, i) => ({
@@ -276,7 +279,7 @@ export default function RouteMap({
         ref={buttonRef}
         type="button"
         onClick={isOpen ? close : open}
-        className={`absolute top-[max(0.5rem,env(safe-area-inset-top))] right-2 z-10 flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-400 bg-white px-3 text-sm font-semibold text-slate-900 shadow ${isOpen ? "" : "md:hidden"}`}
+        className={`absolute top-[max(0.5rem,env(safe-area-inset-top))] right-2 z-10 flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-muted bg-white px-3 text-sm font-semibold text-heading shadow ${isOpen ? "" : "md:hidden"}`}
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
           <path d={isOpen ? "m4 4 12 12M16 4 4 16" : "M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6"} />

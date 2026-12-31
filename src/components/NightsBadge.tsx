@@ -6,7 +6,7 @@ export function NightsBadge({ status }: { status: NightsStatus }) {
   return (
     <p
       role="status"
-      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${matches ? "bg-green-100 text-green-900" : "bg-amber-100 text-amber-950"}`}
+      className={`rounded-full px-2.5 py-1 text-sm font-semibold ${matches ? "bg-brand-soft text-brand" : "bg-amber-100 text-amber-950"}`}
     >
       {status.status === "matches"
         ? "Matches your dates"

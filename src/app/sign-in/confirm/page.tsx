@@ -29,8 +29,8 @@ export default async function ConfirmPage({ searchParams }: PageProps<"/sign-in/
         <form method="post" action="/api/account/confirm">
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="next" value={safeNext(next)} />
-          <p className="mt-1 text-sm text-slate-700">Press the button to finish signing in on this device.</p>
-          <button type="submit" className="mt-4 h-12 w-full cursor-pointer rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800">
+          <p className="mt-1 text-sm text-body">Press the button to finish signing in on this device.</p>
+          <button type="submit" className="mt-4 h-12 w-full cursor-pointer rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark">
             Sign in
           </button>
         </form>

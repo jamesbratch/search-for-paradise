@@ -11,7 +11,8 @@ import {
 import { buildLeg, NO_TRANSPORT } from "@/lib/legs";
 import { getPlace } from "@/lib/place-index";
 import { transportFor } from "@/lib/transport";
-import { BOAT_TIER_TEXT, legTransport, PH_LOCAL_ROAD_TEXT } from "@/lib/leg-transport";
+import { BOAT_ROUGH_GUIDE_TEXT, BOAT_TIER_TEXT, legTransport, PH_LOCAL_ROAD_TEXT, ROUGH_GUIDE_TEXT } from "@/lib/leg-transport";
+import { AFFILIATE_CARD_NOTE } from "./Affiliate";
 import { LegCardView } from "./LegCardView";
 
 const leg = (fromId: string, toId: string, withTransport = true) =>
@@ -23,7 +24,8 @@ const leg = (fromId: string, toId: string, withTransport = true) =>
     date: "2027-01-05",
   });
 
-const ROUGH_GUIDE = '<span class="text-slate-600"> (rough guide)</span>';
+/** What the card shows before "Transport options" is opened. */
+const keyLine = (html: string) => html.slice(0, html.indexOf("<details")).replace(/<[^>]+>/g, "");
 
 type CardProps = Omit<Parameters<typeof LegCardView>[0], "transport">;
 /** The view with the transport object LegCard makes for it. */
@@ -36,6 +38,17 @@ const Card = (props: CardProps) => (
 const render = (...args: Parameters<typeof leg>) => renderToStaticMarkup(<Card leg={leg(...args)} />);
 
 describe("LegCardView", () => {
+  it("shows only how people go and how far it is, until Transport options is opened", () => {
+    expect(keyLine(render("phuket", "koh-phi-phi"))).toBe("Usually by boat · 44 km in a straight line");
+    expect(keyLine(render("agoda-1622", "area-el-nido"))).toMatch(/^Usually by flight · \d+ km in a straight line$/);
+    for (const [from, to] of [["phuket", "koh-phi-phi"], ["agoda-1622", "area-el-nido"], ["area-loboc", "area-panglao"]]) {
+      const html = render(from, to);
+      expect(html).toMatch(/<details class="[^"]*"><summary/); // closed
+      expect(html.match(/Transport options/g)).toHaveLength(1);
+      expect(html.slice(html.indexOf("</details>"))).toBe("</details>");
+    }
+  });
+
   it("has one way to 12Go: a button for their search form, just under the leg's day, with nothing of 12Go's on the card yet", () => {
     for (const [from, to, words] of [
       ["phuket", "koh-phi-phi", "Search this leg on 12Go"],
@@ -43,7 +56,7 @@ describe("LegCardView", () => {
       ["agoda-1622", "area-el-nido", "Search on 12Go"],
     ]) {
       const html = render(from, to);
-      expect(html).toContain(`<p class="mt-1">Travelling Tue 5 Jan 2027 from ${getPlace(from)!.name} to ${getPlace(to)!.name}.</p><button type="button"`);
+      expect(html).toContain(`<p>Travelling Tue 5 Jan 2027 from ${getPlace(from)!.name} to ${getPlace(to)!.name}.</p><button type="button"`);
       expect(html).not.toContain("form below");
       expect(html.match(/<button/g)).toHaveLength(1);
       expect(html).toContain(words);
@@ -56,7 +69,7 @@ describe("LegCardView", () => {
     const transport = { ...legTransport({ leg: boat }), primaryCta: { provider: "12go" as const, href: "https://12go.asia/en/travel/a/b?z=17995494&date=2027-01-05" } };
     const html = renderToStaticMarkup(<LegCardView leg={boat} transport={transport} />);
     expect(html).toContain('href="https://12go.asia/en/travel/a/b?z=17995494&amp;date=2027-01-05" target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go"');
-    expect(html).toContain('<p class="mt-1">Travelling Tue 5 Jan 2027 from Phuket to Koh Phi Phi.</p><a ');
+    expect(html).toContain('<p>Travelling Tue 5 Jan 2027 from Phuket to Koh Phi Phi.</p><a ');
     expect(html).not.toContain("form below");
     expect(html).toContain("Search this leg on 12Go");
     expect(html).not.toContain("<button");
@@ -64,7 +77,7 @@ describe("LegCardView", () => {
 
   it("shows a road leg as a local trip, with no distance or time", () => {
     const html = render("area-loboc", "area-panglao");
-    expect(html).toContain(`<p>${PH_LOCAL_ROAD_TEXT}${ROUGH_GUIDE}</p>`);
+    expect(keyLine(html)).toBe(PH_LOCAL_ROAD_TEXT);
     expect(html).not.toMatch(/\d+ (km|min|h)\b/);
     expect(html).toContain("Private transfers on Klook");
     expect(render("area-sidemen", "area-lovina")).not.toMatch(/klook/i);
@@ -73,12 +86,16 @@ describe("LegCardView", () => {
   it("shows a road distance and drive time once a routing provider gives them", () => {
     const road = leg("area-loboc", "area-panglao");
     const transport = legTransport({ leg: road, road: { distanceKm: 41, driveTimeMin: 65 } });
-    expect(renderToStaticMarkup(<LegCardView leg={road} transport={transport} />)).toContain(`<p>Usually bus or van</p><p>41 km by road · about 1 h 5 min without traffic${ROUGH_GUIDE}</p>`);
+    const html = renderToStaticMarkup(<LegCardView leg={road} transport={transport} />);
+    expect(keyLine(html)).toBe("Usually bus or van · 41 km by road");
+    expect(html).toContain(`<p>About 1 h 5 min by road without traffic. ${ROUGH_GUIDE_TEXT}</p>`);
     const noTime = legTransport({ leg: road, road: { distanceKm: 83 } });
-    expect(renderToStaticMarkup(<LegCardView leg={road} transport={noTime} />)).toContain(`<p>83 km by road${ROUGH_GUIDE}</p>`);
+    const without = renderToStaticMarkup(<LegCardView leg={road} transport={noTime} />);
+    expect(keyLine(without)).toBe("Usually bus or van · 83 km by road");
+    expect(without).toContain(`<p>${ROUGH_GUIDE_TEXT}</p>`);
   });
 
-  it("says 'rough guide' once a card, after the last rough line", () => {
+  it("says 'rough guide' once a card", () => {
     const road = leg("area-loboc", "area-panglao");
     const cards = [
       render("area-loboc", "area-panglao"),
@@ -87,10 +104,10 @@ describe("LegCardView", () => {
       render("phuket", "koh-phi-phi"),
       renderToStaticMarkup(<LegCardView leg={road} transport={legTransport({ leg: road, road: { distanceKm: 25, driveTimeMin: 40 } })} />),
     ];
-    for (const html of cards) expect(html.split("(rough guide)")).toHaveLength(2);
+    for (const html of cards) expect(html.split("rough guide")).toHaveLength(2);
   });
 
-  it("tags every partner link and 12Go search 'Affiliate', with no sentence on the card", () => {
+  it("says once a card, above the links, that they are affiliate links", () => {
     const flights: FlightPreview = { status: "none", month: null, airports: null, direct: null, withStops: null, liveUrl: "https://tp.media/r?x=1" };
     const cards: [string, number][] = [
       [render("area-loboc", "area-panglao"), 2], // 12Go and Klook
@@ -98,9 +115,9 @@ describe("LegCardView", () => {
       [renderToStaticMarkup(<Card leg={leg("agoda-1622", "area-el-nido")} flights={flights} />), 2],
     ];
     for (const [html, links] of cards) {
-      expect(html.split(">Affiliate</span>")).toHaveLength(links + 1);
-      expect((html.match(/<(a|button) /g) ?? [])).toHaveLength(links);
-      expect(html).not.toContain("commission");
+      expect(html.split("Affiliate")).toHaveLength(2);
+      expect(html.slice(html.indexOf(AFFILIATE_CARD_NOTE)).match(/<(a|button) /g)).toHaveLength(links);
+      expect(html.match(/<(a|button) /g)).toHaveLength(links);
     }
   });
 
@@ -108,16 +125,17 @@ describe("LegCardView", () => {
     const road = leg("area-loboc", "area-panglao");
     const at = (distanceKm: number) => renderToStaticMarkup(<LegCardView leg={road} transport={legTransport({ leg: road, road: { distanceKm } })} />);
     const search = (html: string) => /<span class="([^"]*)">Search this leg on 12Go/.exec(html)![1];
-    expect(search(at(29))).toContain("underline-offset-2");
-    expect(search(at(29))).not.toContain("font-semibold");
-    expect(search(at(30))).toContain("font-semibold");
-    expect(search(render("area-gili-trawangan", "area-gili-air"))).toContain("font-semibold"); // by boat
+    expect(search(at(29))).toContain("text-body");
+    expect(search(at(29))).not.toContain("brand-link");
+    expect(search(at(30))).toBe("brand-link");
+    expect(search(render("area-gili-trawangan", "area-gili-air"))).toBe("brand-link"); // by boat
   });
 
-  it("shows an island leg as a boat trip, with no distance or time", () => {
+  it("shows an island leg as a boat trip, with no road distance or time", () => {
     const html = render("area-gili-trawangan", "area-gili-air");
-    expect(html).toContain(`<p>${BOAT_TIER_TEXT}${ROUGH_GUIDE}</p>`);
-    expect(html).not.toMatch(/\d+ (km|min|h)\b|drive/);
+    expect(keyLine(html)).toMatch(new RegExp(`^${BOAT_TIER_TEXT} · \\d+ km in a straight line$`));
+    expect(html).toContain(`<p>${BOAT_ROUGH_GUIDE_TEXT}</p>`);
+    expect(html).not.toMatch(/\d+ (min|h)\b|drive|by road/);
     expect(html).toContain("Search this leg on 12Go");
   });
 
@@ -164,12 +182,12 @@ describe("LegCardView", () => {
   it("shows the flight and airports on a flight leg, with 12Go as one quieter line", () => {
     const html = render("agoda-1622", "area-el-nido");
     expect(html).toContain("Usually by flight");
-    expect(html).toContain("(rough guide)");
+    expect(html).toContain(ROUGH_GUIDE_TEXT);
     expect(html).toContain("Nearest airports: Ninoy Aquino (MNL) and El Nido (ENI)");
     // Nothing about whether flights exist until recent prices are in.
     expect(html).not.toContain("Direct flights");
     expect(html).not.toContain("See live flights");
-    expect(html).toMatch(/<button [^>]*><span class="text-slate-600">Ferry or bus instead\?<\/span>/);
+    expect(html).toMatch(/<button [^>]*><span class="text-body">Ferry or bus instead\?<\/span>/);
     expect(html).toContain("Search on 12Go");
   });
 
@@ -287,20 +305,19 @@ describe("LegCardView on a flight leg", () => {
     expect(html).not.toContain("See live flights");
   });
 
-  it("links to the live search through the partner link, in a new tab, tagged as an affiliate link", () => {
+  it("links to the live search through the partner link, in a new tab, below the affiliate note", () => {
     const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 } }) });
     expect(html).toContain(`href="${LIVE.replaceAll("&", "&amp;")}"`);
     expect(html).toContain("See live flights");
     expect(html).toMatch(/data-link-source="aviasales"[^>]*><span[^>]*>See live flights/);
     expect(html).toMatch(/href="https:\/\/tp\.media[^"]*" target="_blank" rel="sponsored noopener noreferrer"/);
-    expect(html).toMatch(/See live flights.*?>Affiliate<\/span><\/a>/);
+    expect(html.indexOf(AFFILIATE_CARD_NOTE)).toBeLessThan(html.indexOf("See live flights"));
   });
 
   it("hides the button when there is no partner link, never showing a plain Aviasales link", () => {
     const html = view({ flights: preview({ direct: { priceUsd: 31, durationMinutes: 90 }, liveUrl: null }) });
     expect(html).not.toContain("See live flights");
     expect(html).not.toContain("aviasales.com");
-    expect(html.split(">Affiliate<")).toHaveLength(2); // 12Go's only
   });
 
   it("leaves ground legs as they were", () => {

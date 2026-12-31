@@ -4,7 +4,7 @@ import { tripArcs } from "@/lib/route-arcs";
 
 type Point = { lat: number; lng: number };
 
-/** The route as gentle dashed arcs on a light casing, in the Tropical colours. */
+/** The route as gentle dashed arcs on a dark casing, in the Tropical colours. */
 export function addRouteArcs(map: MapLibreMap, id: string, stops: Point[]) {
   map.addSource(id, { type: "geojson", data: tripArcs(stops) });
   map.addLayer({

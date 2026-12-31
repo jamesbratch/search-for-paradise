@@ -103,7 +103,7 @@ export function ItineraryPanel({
       aria-label="Itinerary"
       inert={inert}
       style={{ "--sheet": sheet.height } as CSSProperties}
-      className="absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-slate-200 md:shadow-none max-md:h-(--sheet) max-md:overflow-clip"
+      className="absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-line md:shadow-none max-md:h-(--sheet) max-md:overflow-clip"
     >
       {/* Its 44px reach down over the dates, which aren't for tapping. */}
       <button
@@ -112,9 +112,9 @@ export function ItineraryPanel({
         {...sheet.handle}
         className="relative z-10 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:inset-x-0 after:top-0 after:h-11"
       >
-        <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-slate-400" />
+        <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted" />
       </button>
-      <header ref={header} className="shrink-0 border-b border-slate-200 px-4 pb-3 max-md:pb-2">
+      <header ref={header} className="shrink-0 border-b border-line px-4 pb-3 max-md:pb-2">
         {/* On phones it is above the map (TripPlanner). */}
         <div className="pt-1 max-md:hidden">
           <SiteHeader small />
@@ -123,11 +123,11 @@ export function ItineraryPanel({
           <Link
             href={`/?${serializeTrip(trip)}${kept}`}
             prefetch={false}
-            className="-ml-2 flex h-11 items-center px-2 font-medium text-teal-800"
+            className="-ml-2 flex h-11 items-center px-2 brand-link"
           >
             <span aria-hidden="true">‹&nbsp;</span>Edit
           </Link>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-body">
             {formatDatesWithYear(trip.startDate, trip.endDate)}
           </p>
           <button
@@ -135,7 +135,7 @@ export function ItineraryPanel({
             onClick={sheet.toggle}
             aria-expanded={snap !== "large"}
             aria-label={snap !== "large" ? "Collapse itinerary" : "Expand itinerary"}
-            className="-mr-2 grid size-11 cursor-pointer place-items-center text-slate-700 md:hidden"
+            className="-mr-2 grid size-11 cursor-pointer place-items-center text-body md:hidden"
           >
             <svg
               aria-hidden="true"
@@ -147,13 +147,13 @@ export function ItineraryPanel({
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <h1 className="text-lg font-semibold">
+          <h1 className="text-2xl font-bold tracking-tight">
             Your route · {formatNights(assignedNights(trip.stops))}
           </h1>
           <NightsBadge status={nightsStatus(trip)} />
         </div>
         {today && isPastTrip(trip, today) && (
-          <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">
+          <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-sm text-amber-950">
             These dates are in the past
           </p>
         )}
@@ -244,18 +244,18 @@ export function ItineraryPanel({
         <RoadCredit places={places} />
         {/* A lone region still to be split has no links out. */}
         {(trip.stops.length > 1 || !splits[stopIds[0]]) && <AffiliateNote />}
-        <p className="mt-2 text-[11px] leading-4 text-slate-600">
+        <p className="mt-2 text-sm text-body">
           <PrivacyLink />
         </p>
       </div>
 
       <footer
-        className={`shrink-0 border-t border-slate-200 px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
+        className={`shrink-0 border-t border-line px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
       >
         <Link
           href={hotelsPath(trip, 1, kept)}
           prefetch={false}
-          className="flex h-11 w-full items-center justify-center rounded-lg bg-teal-700 font-semibold text-white hover:bg-teal-800"
+          className="flex h-11 w-full items-center justify-center rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark"
         >
           See hotels for each stop
         </Link>

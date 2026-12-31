@@ -31,7 +31,7 @@ export function MapBackdrop({ lng, lat, zoom }: { lng: number; lat: number; zoom
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={picture} alt="" draggable={false} className="size-full" />
-          <p className="absolute right-0 bottom-0 bg-white/70 px-1 text-[9px] leading-3.5 text-slate-800">OpenFreeMap © OpenMapTiles Data from OpenStreetMap</p>
+          <p className="absolute right-0 bottom-0 bg-white/70 px-1 text-[9px] leading-3.5 text-heading">OpenFreeMap © OpenMapTiles Data from OpenStreetMap</p>
         </>
       )}
     </div>

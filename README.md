@@ -135,6 +135,18 @@ Before going live:
 - Rate limits are per `cf-connecting-ip`, which Cloudflare sets. Without Cloudflare,
   everyone shares one limit.
 
+## Look
+
+The colours and font are Searching Paradise's, set once in `src/app/globals.css` (`bg-brand`, `text-body`…)
+and repeated in `src/lib/brand.ts` for the maps. `src/lib/brand.test.ts` keeps the two the same, checks
+every text and background pair against WCAG AA (4.5:1), and fails if a page uses a colour from outside
+them. Sky blue is an accent only: never under white text, and never text itself. Links are deep teal
+with a sky blue underline (`brand-link`). Open Sans is served by us from `src/app/fonts` (OFL).
+
+The home page's photo is made from one of ours by
+`npm run build:hero -- reports/photos/beach.jpg "What it shows"`: WebP crops for phones and wider screens
+in `public/hero/`, and `src/data/hero.json`. Commit both. While that file is `null` a marked placeholder shows.
+
 ## Getting between stops
 
 Each pair of stops on `/trip` gets a leg card on the travel day. What it shows is one
@@ -149,14 +161,18 @@ one 12Go search, and at most one of Aviasales' or Klook's), made from the facts 
   openrouteservice (below), which knows no traffic. Until the length is known, a leg of 30 km
   or more in a straight line is a bus or van, as the road is longer still. A distance or time
   is never estimated.
-- **boat**: no road goes all the way. "Usually by boat · check locally or search 12Go", never a
-  drive time.
+- **boat**: no road goes all the way. "Usually by boat" (or "Boat + van"), never a drive time.
+
+The card shows one line: how people usually go and how far it is, as "120 km by road" (a road leg gives
+no distance until openrouteservice has answered) or "44 km in a straight line" (flights and boats). All else
+is behind "Transport options" (a `<details>`): flight prices, the drive time, "This is a rough guide",
+any warning, one sentence that the links are affiliate links, then the links and 12Go's form.
 
 Road and boat legs have "Search this leg on 12Go", which opens 12Go's form on the card. Road legs also get one Klook link, a search
 for private transfers, when an end is an airport town (its airport within 15 km) or one of
 `MAJOR_HUBS` (`src/lib/traveller-places.ts`).
 
-"(rough guide)" ends the last of a card's rough lines, once. On a road leg under 30 km the
+On a road leg under 30 km the
 12Go link is quiet, plain text: few book a local ride ahead. The app never states ground or
 sea times, prices or schedules.
 
@@ -204,8 +220,9 @@ The places only boats reach are listed by hand in `src/lib/islands.ts`.
     `{ "from": "<place id>", "to": "<place id>", "url": "https://12go.asia/…" }`, one direction each and
     without a date. A leg with one shows that link, with `&date=YYYY-MM-DD` for its day, instead of the form.
 - All 12Go links carry the affiliate id `z=17995494`, open in a new tab with
-  `rel="sponsored noopener noreferrer"`, and have the "Affiliate" tag, as Aviasales' and
-  Klook's do; the route list ends with one sentence saying what it means
+  `rel="sponsored noopener noreferrer"`. A leg card says once, above its links, that they are affiliate
+  links; a stop card's Klook link has the "Affiliate" tag; the route list ends with one sentence
+  saying what it means
   (`src/components/Affiliate.tsx`).
 
 ## Road distances (openrouteservice)
@@ -230,7 +247,7 @@ or flight legs: the route refuses them (`isRoadLeg`).
 - Only the two places' coordinates are sent. The key stays on the server, in a header.
 - A drive time whose average speed is over the country's cap (`src/lib/roads/speed.ts`: 85
   km/h in Thailand, Malaysia and Singapore, 65 in Vietnam and Cambodia, 55 elsewhere, the
-  lower one across a border) is left out: the card says "83 km by road (rough guide)". It
+  lower one across a border) is left out: the card says "83 km by road". It
   stays stored as it came; times are never adjusted.
 - While a road distance shows, the route list ends with "Road distances and times: ©
   openrouteservice by HeiGIT | Data from OpenStreetMap". Results are CC BY-SA 4.0.
@@ -278,7 +295,7 @@ searches found for the two airports in the leg's month:
 - "See live flights" opens Aviasales' search (`https://www.aviasales.com/search/MNL0402CEB2`:
   origin, DDMM, destination, adults) as a Travelpayouts partner link with
   `sub_id=sfp-flight`, in a new tab (`rel="sponsored noopener noreferrer"`), with the
-  "Affiliate" tag. If the link can't be converted the button is hidden: never
+  affiliate note above it. If the link can't be converted the button is hidden: never
   a plain Aviasales link.
 - Flights lead on these legs: 12Go is one quieter line, "Ferry or bus instead? Search on 12Go".
 - A flight found by both answers (same departure, airline and flight number) counts

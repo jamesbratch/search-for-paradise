@@ -12,9 +12,9 @@ const codeProblem = (status: number, error?: string) => {
   return problem(status);
 };
 
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const BUTTON = `h-12 w-full cursor-pointer rounded-lg font-semibold disabled:cursor-wait ${FOCUS}`;
-const MAIN = "mt-3 bg-teal-700 text-white hover:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-600";
+const MAIN = "mt-3 bg-brand text-white hover:bg-brand-dark disabled:bg-line disabled:text-body";
 /** Outside the component, so React runs it when the element appears and not at every keystroke. */
 const focusOnce = (element: HTMLElement | null) => element?.focus();
 
@@ -64,7 +64,7 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
     return (
       <>
         {/* Focused, as the button that had the focus is gone. */}
-        <div ref={focusOnce} tabIndex={-1} role="status" className="space-y-2 rounded-lg bg-teal-50 p-4 outline-none">
+        <div ref={focusOnce} tabIndex={-1} role="status" className="space-y-2 rounded-lg bg-brand-soft p-4 outline-none">
           <p>
             We’ve sent an email to <strong className="wrap-anywhere">{sentTo}</strong>. Type its code below, or use its link. They
             work once, for {linkMinutes} minutes.
@@ -87,7 +87,7 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
               maxLength={20}
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              className={`mt-2 h-14 w-full rounded-lg border border-slate-500 bg-white px-3 text-center text-2xl font-semibold tracking-[0.3em] ${FOCUS}`}
+              className={`mt-2 h-14 w-full rounded-lg border border-muted bg-white px-3 text-center text-2xl font-semibold tracking-[0.3em] ${FOCUS}`}
             />
           </label>
           <button type="submit" disabled={busy} className={`${BUTTON} ${MAIN}`}>
@@ -103,7 +103,7 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
             setCode("");
             setError(null);
           }}
-          className={`mt-2 h-11 cursor-pointer font-medium text-teal-800 underline ${FOCUS}`}
+          className={`mt-2 h-11 cursor-pointer font-medium text-brand underline ${FOCUS}`}
         >
           Send another email, or use a different address
         </button>
@@ -118,12 +118,12 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
             type="button"
             onClick={openGoogle}
             disabled={busy}
-            className={`${BUTTON} flex items-center justify-center gap-3 border border-slate-500 bg-white hover:bg-slate-100`}
+            className={`${BUTTON} flex items-center justify-center gap-3 border border-muted bg-white hover:bg-section`}
           >
             <GoogleMark />
             Continue with Google
           </button>
-          <hr className="my-6 border-slate-200" />
+          <hr className="my-6 border-line" />
         </>
       )}
       <form onSubmit={sendLink}>
@@ -137,7 +137,7 @@ export function SignInForm({ next, hasGoogle, linkMinutes }: { next: string; has
             placeholder="you@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className={`mt-2 h-12 w-full rounded-lg border border-slate-500 bg-white px-3 text-base font-normal placeholder:text-slate-500 ${FOCUS}`}
+            className={`mt-2 h-12 w-full rounded-lg border border-muted bg-white px-3 text-base font-normal placeholder:text-muted ${FOCUS}`}
           />
         </label>
         <button type="submit" disabled={busy} className={`${BUTTON} ${MAIN}`}>

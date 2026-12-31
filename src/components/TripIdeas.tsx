@@ -124,12 +124,12 @@ export function TripIdeas({
   }
 
   return (
-    <section aria-label="Trip ideas" className="mt-2 rounded-lg border border-violet-300 bg-white p-3">
+    <section aria-label="Trip ideas" className="mt-2 rounded-lg border border-accent bg-white p-3">
       <div className="flex items-start justify-between gap-2">
         <h2 ref={heading} tabIndex={-1} className="min-w-0 pt-2 font-semibold break-words outline-none">
           Ideas for “{text}”
         </h2>
-        <button type="button" onClick={onClose} className="h-11 shrink-0 cursor-pointer px-1 text-sm text-slate-700 hover:underline">
+        <button type="button" onClick={onClose} className="h-11 shrink-0 cursor-pointer px-1 text-sm text-body hover:underline">
           Close
         </button>
       </div>
@@ -147,7 +147,7 @@ export function TripIdeas({
         />
       )}
 
-      <p role="status" className="mt-2 text-sm text-slate-700 empty:hidden">
+      <p role="status" className="mt-2 text-sm text-body empty:hidden">
         {loading ? (
           <FindingIdeas first={loading === "words" ? "Reading your description…" : "Finding places…"} />
         ) : error ? (
@@ -160,7 +160,7 @@ export function TripIdeas({
         <button
           type="button"
           onClick={retry}
-          className="mt-2 h-11 w-full cursor-pointer rounded-lg border border-teal-700 font-semibold text-teal-800 hover:bg-teal-50"
+          className="mt-2 h-11 w-full cursor-pointer rounded-lg border border-brand font-semibold text-brand hover:bg-brand-soft"
         >
           {error ? "Try again" : shown ? "Update ideas" : "Get ideas"}
         </button>
@@ -174,7 +174,7 @@ export function TripIdeas({
   );
 }
 
-const CHIP = "inline-flex h-11 max-w-full items-center rounded-full border border-slate-400 bg-white text-sm";
+const CHIP = "inline-flex h-11 max-w-full items-center rounded-full border border-muted bg-white text-sm";
 
 /** Everything we understood, each part to change or take away. */
 export function UnderstoodForm({ value, onChange }: { value: Understood; onChange: (value: Understood) => void }) {
@@ -241,12 +241,12 @@ export function UnderstoodForm({ value, onChange }: { value: Understood; onChang
                 key={place.id}
                 type="button"
                 onClick={() => settle(name, place)}
-                className="min-h-11 cursor-pointer rounded-full border border-teal-700 px-4 text-sm font-medium text-teal-800 hover:bg-teal-50"
+                className="min-h-11 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft"
               >
                 {place.name}, {place.country}
               </button>
             ))}
-            <button type="button" onClick={() => settle(name)} className="h-11 cursor-pointer px-1 text-sm text-slate-700 hover:underline">
+            <button type="button" onClick={() => settle(name)} className="h-11 cursor-pointer px-1 text-sm text-body hover:underline">
               None of these
             </button>
           </div>
@@ -254,7 +254,7 @@ export function UnderstoodForm({ value, onChange }: { value: Understood; onChang
       ))}
 
       {notCovered.length > 0 && (
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-body">
           <span className="font-medium">Not covered yet:</span> {notCovered.join(", ")}
         </p>
       )}
@@ -266,7 +266,7 @@ function RemovableChip({ label, onRemove }: { label: string; onRemove: () => voi
   return (
     <span className={`${CHIP} pl-3`}>
       <span className="truncate">{label}</span>
-      <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="flex size-11 shrink-0 cursor-pointer items-center justify-center text-slate-600 hover:text-slate-950">
+      <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="flex size-11 shrink-0 cursor-pointer items-center justify-center text-body hover:text-heading">
         <span aria-hidden="true">✕</span>
       </button>
     </span>
@@ -279,7 +279,7 @@ function SelectChip({ label, value, options, onChange }: { label: string; value:
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className={`${CHIP} cursor-pointer px-3 ${value ? "" : "text-slate-600"}`}
+      className={`${CHIP} cursor-pointer px-3 ${value ? "" : "text-body"}`}
     >
       {options.map(([key, name]) => (
         <option key={key} value={key}>
@@ -297,7 +297,7 @@ function AddButton({ place, added, onAdd }: { place: Place; added: boolean; onAd
       disabled={added}
       onClick={() => onAdd(place)}
       aria-label={added ? `${place.name} (added)` : `Add ${place.name}`}
-      className="h-11 shrink-0 cursor-pointer rounded-full border border-teal-700 px-4 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:cursor-default disabled:bg-teal-50 disabled:text-slate-600"
+      className="h-11 shrink-0 cursor-pointer rounded-full border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft disabled:cursor-default disabled:bg-brand-soft disabled:text-body"
     >
       {added ? "✓ Added" : "+ Add"}
     </button>
@@ -343,17 +343,17 @@ export function IdeaList({
   return (
     <>
       <h3 className="mt-3 text-sm font-semibold">Places to add</h3>
-      <ul aria-label="Places to add" className="divide-y divide-slate-200">
+      <ul aria-label="Places to add" className="divide-y divide-line">
         {ideas.map(({ place, reason, matches, close, from }) => (
           <li key={place.id} className="flex items-start justify-between gap-3 py-2">
             <div className="min-w-0">
               <p className="font-semibold">
-                {place.name} <span className="text-sm font-normal text-slate-600">{place.country}</span>
-                {close && <span className="ml-2 rounded border border-slate-400 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">Close match</span>}
+                {place.name} <span className="text-sm font-normal text-body">{place.country}</span>
+                {close && <span className="ml-2 rounded border border-muted px-1.5 py-0.5 text-[11px] font-medium text-body">Close match</span>}
               </p>
               {reason ? (
                 <p className="text-sm">
-                  <span className="mr-1 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-950">AI suggestion</span>
+                  <span className="mr-1 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-heading">AI suggestion</span>
                   {reason}
                 </p>
               ) : (
@@ -361,7 +361,7 @@ export function IdeaList({
               )}
               {DAY_TRIPS[place.id] && <p className="text-sm">{DAY_TRIPS[place.id]}</p>}
               {from && (
-                <p className="mt-0.5 text-sm text-slate-600">
+                <p className="mt-0.5 text-sm text-body">
                   {km.format(from.km)} km from {from.name} · {from.flight && <span aria-hidden="true">✈ </span>}
                   {from.how}
                 </p>
@@ -371,7 +371,7 @@ export function IdeaList({
           </li>
         ))}
       </ul>
-      <p className="mt-1 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-950">
+      <p className="mt-1 rounded-lg bg-accent-soft px-3 py-2 text-xs text-heading">
         {generatedBy && (
           <>
             <strong>AI suggestions</strong> · generated by {generatedBy}.{" "}

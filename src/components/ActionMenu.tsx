@@ -57,7 +57,7 @@ export function ActionMenu({ label, actions, disabled, buttonRef }: { label: str
           event.preventDefault();
           setOpen(true);
         }}
-        className="grid size-11 cursor-pointer place-items-center rounded-lg border border-slate-400 text-xl leading-none font-bold text-slate-700 hover:bg-slate-100 aria-disabled:cursor-wait"
+        className="grid size-11 cursor-pointer place-items-center rounded-lg border border-muted text-xl leading-none font-bold text-body hover:bg-section aria-disabled:cursor-wait"
       >
         <span aria-hidden="true">⋯</span>
       </button>
@@ -67,7 +67,7 @@ export function ActionMenu({ label, actions, disabled, buttonRef }: { label: str
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className="absolute right-0 bottom-full z-10 mb-1 w-44 rounded-lg border border-slate-300 bg-white py-1 shadow-lg"
+          className="absolute right-0 bottom-full z-10 mb-1 w-44 rounded-lg border border-line bg-white py-1 shadow-lg"
         >
           {actions.map(({ label: text, onSelect, danger }) => (
             <button
@@ -80,7 +80,7 @@ export function ActionMenu({ label, actions, disabled, buttonRef }: { label: str
                 setOpen(false);
                 onSelect();
               }}
-              className={`flex h-11 w-full cursor-pointer items-center px-4 text-left font-medium hover:bg-slate-100 focus:bg-slate-100 focus:outline-2 focus:-outline-offset-2 focus:outline-teal-700 ${danger ? "text-red-800" : "text-slate-800"}`}
+              className={`flex h-11 w-full cursor-pointer items-center px-4 text-left font-medium hover:bg-section focus:bg-section focus:outline-2 focus:-outline-offset-2 focus:outline-brand ${danger ? "text-red-800" : "text-heading"}`}
             >
               {text}
             </button>

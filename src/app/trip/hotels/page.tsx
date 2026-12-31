@@ -21,7 +21,7 @@ export default function HotelsPage({
   searchParams,
 }: PageProps<"/trip/hotels">) {
   return (
-    <Suspense fallback={<p className="p-4 text-slate-600">Loading hotels…</p>}>
+    <Suspense fallback={<p className="p-4 text-body">Loading hotels…</p>}>
       <Hotels searchParams={searchParams} />
     </Suspense>
   );

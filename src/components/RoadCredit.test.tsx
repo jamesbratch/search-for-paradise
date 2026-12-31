@@ -57,7 +57,7 @@ describe("a route's drive times and their credit", () => {
   it("show together on a road leg, the one thing the card asks for", async () => {
     const text = await show("area-loboc", "area-panglao");
     expect(asked).toEqual(["/api/road"]);
-    expect(text).toContain("Usually bus or van41 km by road · about 1 h 5 min without traffic (rough guide)");
+    expect(text).toContain("Usually bus or van · 41 km by road");
     expect(text.split(CREDIT)).toHaveLength(2);
     expect(text.endsWith(CREDIT)).toBe(true);
   });
@@ -65,7 +65,7 @@ describe("a route's drive times and their credit", () => {
   it("show the distance and the credit when the time is left out", async () => {
     answers.road = { distanceKm: 83 };
     const text = await show("area-loboc", "area-panglao");
-    expect(text).toContain("Usually bus or van83 km by road (rough guide)");
+    expect(text).toContain("Usually bus or van · 83 km by road");
     expect(text).not.toMatch(/without traffic|about \d/);
     expect(text.endsWith(CREDIT)).toBe(true);
   });
@@ -75,7 +75,7 @@ describe("a route's drive times and their credit", () => {
       resetRoadInfo();
       answers.road = road;
       const text = await show("area-loboc", "area-panglao");
-      expect(text).toContain("Local trip · usually tricycle, taxi or van (rough guide)");
+      expect(text).toContain("Local trip · usually tricycle, taxi or vanTransport options");
       expect(text).toContain("Search this leg on 12Go");
       expect(text).not.toMatch(/by road|openrouteservice/);
     }

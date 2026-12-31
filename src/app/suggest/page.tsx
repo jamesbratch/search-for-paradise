@@ -16,7 +16,7 @@ type SearchParams = PageProps<"/suggest">["searchParams"];
 
 export default function SuggestPage({ searchParams }: PageProps<"/suggest">) {
   return (
-    <Suspense fallback={<p className="p-4 text-slate-600">Loading…</p>}>
+    <Suspense fallback={<p className="p-4 text-body">Loading…</p>}>
       <Suggest searchParams={searchParams} />
     </Suspense>
   );

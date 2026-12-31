@@ -23,8 +23,8 @@ export function RegionChoices({
 }) {
   const canAddAll = offerAll && picker.addable;
   return (
-    <div role="group" aria-label={heading} className="rounded-lg border border-teal-700 bg-teal-50 px-3 py-2">
-      <p className="text-sm font-semibold text-slate-900">{heading}</p>
+    <div role="group" aria-label={heading} className="rounded-lg border border-brand bg-brand-soft px-3 py-2">
+      <p className="text-sm font-semibold text-heading">{heading}</p>
       <ul className="mt-1 flex flex-wrap gap-2">
         {picker.options.map((place) => {
           const added = chosenIds.includes(place.id);
@@ -34,7 +34,7 @@ export function RegionChoices({
                 type="button"
                 disabled={added}
                 onClick={() => onChoose(place)}
-                className="h-11 cursor-pointer rounded-full border border-teal-700 bg-white px-4 text-sm font-medium text-teal-800 hover:bg-teal-100 disabled:cursor-default disabled:bg-teal-50 disabled:text-slate-600"
+                className="h-11 cursor-pointer rounded-full border border-brand bg-white px-4 text-sm font-medium text-brand hover:bg-accent-soft disabled:cursor-default disabled:bg-brand-soft disabled:text-body"
               >
                 <span aria-hidden="true">{added ? "✓ " : "+ "}</span>
                 {place.name}
@@ -51,7 +51,7 @@ export function RegionChoices({
               type="button"
               disabled={chosenIds.includes(picker.place.id)}
               onClick={() => onChoose(picker.place)}
-              className="h-11 cursor-pointer text-sm font-semibold text-teal-800 hover:underline disabled:cursor-default disabled:text-slate-600 disabled:no-underline"
+              className="h-11 cursor-pointer text-sm font-semibold text-brand hover:underline disabled:cursor-default disabled:text-body disabled:no-underline"
             >
               {allOfLabel(picker.place.name)}
             </button>
@@ -62,7 +62,7 @@ export function RegionChoices({
             <button
               type="button"
               onClick={onCancel}
-              className="h-11 cursor-pointer px-1 text-sm text-slate-700 hover:underline"
+              className="h-11 cursor-pointer px-1 text-sm text-body hover:underline"
             >
               Back
             </button>

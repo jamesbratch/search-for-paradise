@@ -24,14 +24,14 @@ export function SuggestOrder({
   );
 
   return (
-    <div className="mb-3 border-b border-slate-200 pb-3">
+    <div className="mb-3 border-b border-line pb-3">
       <div className="flex items-center gap-3">
         <button
           type="button"
           disabled={alreadyOrdered}
           aria-describedby="suggest-order-note"
           onClick={() => onSuggest(suggested)}
-          className="h-11 cursor-pointer rounded-lg border border-teal-700 px-4 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-white disabled:text-slate-500"
+          className="h-11 cursor-pointer rounded-lg border border-brand px-4 text-sm font-semibold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:border-line disabled:bg-white disabled:text-muted"
         >
           Suggest order
         </button>
@@ -39,13 +39,13 @@ export function SuggestOrder({
           <button
             type="button"
             onClick={onUndo}
-            className="h-11 min-w-11 cursor-pointer px-2 text-sm font-medium text-teal-800 underline"
+            className="h-11 min-w-11 cursor-pointer px-2 text-sm font-medium text-brand underline"
           >
             Undo
           </button>
         )}
       </div>
-      <p id="suggest-order-note" className="mt-1 text-xs text-slate-600">
+      <p id="suggest-order-note" className="mt-1 text-sm text-body">
         {alreadyOrdered
           ? "Already in nearest-next order from your first stop."
           : "Nearest next stop, in a straight line from your first stop."}

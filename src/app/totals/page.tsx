@@ -24,14 +24,14 @@ export default async function TotalsPage() {
     <main className="mx-auto min-h-dvh max-w-5xl px-4 pt-2 pb-12">
       <SiteHeader />
       <h1 className="mt-3 text-2xl font-semibold">Daily totals</h1>
-      <p className="mt-1 text-sm text-slate-700">
+      <p className="mt-1 text-sm text-body">
         The last {DAYS} days, in UTC. Your own visits count too. Places added are single places, not those in a suggested route.
         12Go clicks are taps on our own links to 12Go.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
           <thead>
-            <tr className="border-b border-slate-300">
+            <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 text-left">Day</th>
               {COUNTED_EVENTS.map((event) => (
                 <th key={event} scope="col" className="px-2 py-2">
@@ -53,12 +53,12 @@ export default async function TotalsPage() {
 }
 
 const Row = ({ name, totals, strong = false }: { name: string; totals: Totals; strong?: boolean }) => (
-  <tr className={`border-b border-slate-200 ${strong ? "bg-slate-100 font-semibold" : ""}`}>
+  <tr className={`border-b border-line ${strong ? "bg-section font-semibold" : ""}`}>
     <th scope="row" className="py-1.5 pr-3 text-left font-medium">
       {name}
     </th>
     {COUNTED_EVENTS.map((event) => (
-      <td key={event} className={`px-2 py-1.5 ${totals[event] ? "" : "text-slate-500"}`}>
+      <td key={event} className={`px-2 py-1.5 ${totals[event] ? "" : "text-muted"}`}>
         {number.format(totals[event] ?? 0)}
       </td>
     ))}

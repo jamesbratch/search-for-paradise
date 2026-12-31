@@ -19,8 +19,8 @@ export function FindingIdeas({ first }: { first: string }) {
   return (
     <>
       Finding ideas for you…
-      <span aria-hidden="true" className="mt-2 block h-1 overflow-hidden rounded-full bg-teal-100">
-        <span className="block h-full w-1/3 animate-drift rounded-full bg-teal-600 motion-reduce:w-full motion-reduce:animate-pulse" />
+      <span aria-hidden="true" className="mt-2 block h-1 overflow-hidden rounded-full bg-accent-soft">
+        <span className="block h-full w-1/3 animate-drift rounded-full bg-brand motion-reduce:w-full motion-reduce:animate-pulse" />
       </span>
     </>
   );

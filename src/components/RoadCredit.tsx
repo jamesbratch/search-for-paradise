@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Place } from "@/lib/types";
 import { legKey, loadedRoadInfo, noRoadInfoOnServer, subscribeRoadInfo } from "./road-info";
 
-const LINK = "underline hover:text-slate-900";
+const LINK = "underline hover:text-heading";
 
 /** The credit openrouteservice asks for, while a leg of the route shows a road distance. */
 export function RoadCredit({ places }: { places: Pick<Place, "id">[] }) {
@@ -12,7 +12,7 @@ export function RoadCredit({ places }: { places: Pick<Place, "id">[] }) {
   const shown = places.slice(1).some((to, i) => roads.has(legKey(places[i].id, to.id)));
   if (!shown) return null;
   return (
-    <p className="mt-3 text-[11px] leading-4 text-slate-600">
+    <p className="mt-3 text-sm text-body">
       Road distances and times: ©{" "}
       <a href="https://openrouteservice.org/" target="_blank" rel="noopener noreferrer" className={LINK}>
         openrouteservice

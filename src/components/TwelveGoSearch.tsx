@@ -25,7 +25,7 @@ export function TwelveGoSearch({ legKey, travelling, label, className, children 
   if (open) return <TwelveGoForm travelling={travelling} label={label} />;
   return (
     <>
-      <p className="mt-1">{travelling}</p>
+      <p>{travelling}</p>
       <button
         type="button"
         onClick={() => {
@@ -67,7 +67,7 @@ function TwelveGoForm({ travelling, label }: { travelling: string; label: string
   }, []);
 
   return (
-    <div ref={region} tabIndex={-1} role="group" aria-label={label} className="mt-1 mb-2 outline-none">
+    <div ref={region} tabIndex={-1} role="group" aria-label={label} className="mb-2 outline-none">
       {/* The form opens empty, on a date of its own: we never fill it in. */}
       <p>
         {travelling}
@@ -76,7 +76,7 @@ function TwelveGoForm({ travelling, label }: { travelling: string; label: string
       {state === "failed" ? (
         <p role="status" className="py-2">
           12Go’s search form didn’t load.{" "}
-          <a href={TWELVE_GO_HOME} target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go" className="inline-block py-2 font-semibold text-teal-800 underline">
+          <a href={TWELVE_GO_HOME} target="_blank" rel="sponsored noopener noreferrer" data-link-source="12go" className="inline-block py-2 brand-link">
             Search on 12Go
             <span aria-hidden="true">&nbsp;↗</span>
             <span className="sr-only"> (opens in a new tab)</span>
@@ -84,7 +84,7 @@ function TwelveGoForm({ travelling, label }: { travelling: string; label: string
         </p>
       ) : (
         <>
-          {state === "loading" && <p role="status" className="py-1 text-slate-600">Loading 12Go’s search form…</p>}
+          {state === "loading" && <p role="status" className="py-1 text-body">Loading 12Go’s search form…</p>}
           {/* Only 12Go's code goes in here. Taps in it aren't counted (CountClicks). */}
           <div ref={slot} data-uncounted="" className="mt-1" />
         </>

@@ -1,5 +1,5 @@
 export const FIELD_CLASS =
-  "mt-0.5 block h-11 w-full min-w-0 rounded-lg border border-slate-400 bg-white px-3 text-base font-normal";
+  "mt-0.5 block h-12 w-full min-w-0 rounded-lg border border-muted bg-white px-3 text-base font-normal";
 
 export function DateField({
   label,
@@ -13,7 +13,7 @@ export function DateField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="min-w-0 text-sm font-medium">
+    <label className="min-w-0 text-sm font-semibold">
       {label}
       <input
         type="date"
@@ -39,7 +39,7 @@ export function SelectField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="min-w-0 text-sm font-medium">
+    <label className="min-w-0 text-sm font-semibold">
       {label}
       <select
         value={value}

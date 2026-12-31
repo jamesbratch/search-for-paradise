@@ -64,10 +64,14 @@ const localModes = ({ from, to }: Leg) => (from.countryCode === "PH" && to.count
 
 export const roadTierText = ({ modes }: LegTransport) =>
   modes === BUS_MODES ? BUS_ROAD_TEXT : modes === PH_LOCAL_MODES ? PH_LOCAL_ROAD_TEXT : LOCAL_ROAD_TEXT;
-export const BOAT_TIER_TEXT = "Usually by boat · check locally or search 12Go";
+export const BOAT_TIER_TEXT = "Usually by boat";
 /** Where the harbour is a road trip away (harbours.ts). */
-export const BOAT_ROAD_TIER_TEXT = "Boat + van · check locally or search 12Go";
+export const BOAT_ROAD_TIER_TEXT = "Boat + van";
 export const boatTierText = ({ modes }: LegTransport) => (modes === BOAT_ROAD_MODES ? BOAT_ROAD_TIER_TEXT : BOAT_TIER_TEXT);
+
+/** Said with the options, once a card. */
+export const ROUGH_GUIDE_TEXT = "This is a rough guide.";
+export const BOAT_ROUGH_GUIDE_TEXT = "This is a rough guide: check locally or search 12Go.";
 
 export const KLOOK_TRANSFER_LABEL = "Private transfers on Klook";
 

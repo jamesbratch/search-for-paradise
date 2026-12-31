@@ -63,24 +63,24 @@ export function StopCard({
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="grid size-7 shrink-0 place-items-center rounded-full bg-teal-700 text-sm font-semibold text-white"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-base font-bold text-white"
         >
           {number}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-x-2">
-            <h2 className="font-semibold">{name}</h2>
+            <h2 className="text-xl leading-8 font-bold">{name}</h2>
             <CoverageLabel place={place} />
           </div>
           <div className="-mb-1 flex items-center justify-between">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-body">
               {formatDates(dates.checkIn, dates.checkOut)}
             </p>
             <Link
               href={hotelsHref}
               prefetch={false}
               aria-label={`Hotels in ${name}`}
-              className="-mr-2 flex h-11 items-center px-2 text-sm font-semibold text-teal-800"
+              className="-mr-2 flex h-11 items-center px-2 text-sm brand-link"
             >
               Hotels<span aria-hidden="true">&nbsp;›</span>
             </Link>
@@ -88,11 +88,11 @@ export function StopCard({
         </div>
         {dragHandle && <div className="-mt-2 -mr-2">{dragHandle}</div>}
       </div>
-      <AdviceWarning place={place} className="mt-2 ml-10" />
-      <PierNote note={pierNote(place)} className="mt-2 ml-10 text-sm" />
-      <DayTrips trips={dayTrips} baseName={name} onRemove={onRemoveDayTrip} className="mt-2 ml-10" />
+      <AdviceWarning place={place} className="mt-2 ml-11" />
+      <PierNote note={pierNote(place)} className="mt-2 ml-11 text-sm" />
+      <DayTrips trips={dayTrips} baseName={name} onRemove={onRemoveDayTrip} className="mt-2 ml-11" />
       {townInside && (
-        <div className="mt-2 ml-10 flex items-center gap-2 rounded-lg bg-amber-50 py-1 pr-1 pl-3 text-sm text-amber-950">
+        <div className="mt-2 ml-11 flex items-center gap-2 rounded-lg bg-amber-50 py-1 pr-1 pl-3 text-sm text-amber-950">
           <p className="min-w-0 flex-1">{regionTownNote(townInside, name)}</p>
           <button
             type="button"
@@ -106,7 +106,7 @@ export function StopCard({
         </div>
       )}
       {split && onReplace && (
-        <div className="mt-2 ml-10">
+        <div className="mt-2 ml-11">
           <RegionChoices
             picker={split}
             heading={splitNote(name)}
@@ -157,7 +157,7 @@ export function StopCard({
             // A trip needs at least one stop.
             disabled={isFirst && isLast}
             onClick={onRemove}
-            className="-mr-2 h-11 cursor-pointer px-2 text-sm text-red-800 disabled:cursor-not-allowed disabled:text-slate-400"
+            className="-mr-2 h-11 cursor-pointer px-2 text-sm text-red-800 disabled:cursor-not-allowed disabled:text-muted/60"
           >
             Remove
           </button>
@@ -165,20 +165,18 @@ export function StopCard({
       </div>
       {/* A region still to be split has no things to do of its own: its towns do. */}
       {!split && (
-        <div className="ml-10">
-          <a
+        <a
             href={klookLink(name, klook).href}
             target="_blank"
             rel={KLOOK_REL}
-            className="-ml-2 flex min-h-11 items-center px-2 text-sm font-semibold text-teal-800"
+            className="mt-1 flex min-h-11 items-center gap-2 text-sm"
           >
-            <span>
-              Things to do in {klook?.linkName ?? name} on Klook<span aria-hidden="true">&nbsp;›</span>
-              <span className="sr-only"> (opens in a new tab)</span>{" "}
-              <AffiliateTag />
+            <span className="brand-link">
+              Things to do in {klook?.linkName ?? name} on Klook
+              <span className="sr-only"> (opens in a new tab)</span>
             </span>
+            <AffiliateTag />
           </a>
-        </div>
       )}
     </div>
   );
@@ -203,7 +201,7 @@ function IconButton({
       onClick={onClick}
       className="group grid size-11 cursor-pointer place-items-center disabled:cursor-not-allowed"
     >
-      <span className="grid size-8 place-items-center rounded-full border border-slate-400 text-lg leading-none group-hover:bg-slate-100 group-disabled:border-slate-200 group-disabled:bg-white group-disabled:text-slate-400">
+      <span className="grid size-8 place-items-center rounded-full border border-muted text-lg leading-none group-hover:bg-section group-disabled:border-line group-disabled:bg-white group-disabled:text-muted/60">
         {children}
       </span>
     </button>

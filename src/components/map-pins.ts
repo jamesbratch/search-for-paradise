@@ -29,7 +29,7 @@ export function createStopPin(name: string, number: number, { compact = false, o
   Object.assign(dot.style, {
     background: p.pin,
     color: p.pinText,
-    border: `${compact ? 2 : 3}px solid ${p.routeCasing}`,
+    border: `${compact ? 2 : 3}px solid ${p.pinText}`,
   });
   dot.textContent = String(number);
   if (compact) {
@@ -55,10 +55,10 @@ export function createStopPin(name: string, number: number, { compact = false, o
 export function createTether() {
   const tether = document.createElement("span");
   tether.className = "pointer-events-none block size-2.5 rounded-full";
-  Object.assign(tether.style, { background: p.route, border: `2px solid ${p.routeCasing}` });
+  Object.assign(tether.style, { background: p.routeCasing, border: `2px solid ${p.pinText}` });
   const line = document.createElement("span");
   line.className = "absolute top-1/2 left-1/2 h-0.5 origin-left";
-  line.style.background = p.route;
+  line.style.background = p.routeCasing;
   tether.append(line);
   /** Points at the pin, `x` and `y` px away; hidden while the pin is in its place. */
   function pointAt({ x, y }: { x: number; y: number }) {
@@ -83,10 +83,10 @@ export function createAddPin(name: string, onAdd: () => void) {
     "group/pin relative grid size-11 cursor-pointer place-items-center hover:z-20 focus-visible:z-20";
   const label = createName(
     name,
-    "-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-slate-900",
+    "-mt-1.5 rounded bg-white/90 px-1.5 py-0.5 text-xs font-semibold text-heading",
     "group-hover/pin:block group-focus-visible/pin:block group-data-[fits=true]/pin:block",
   );
-  pin.append(createDot("+", "size-6 bg-slate-500 text-base leading-none"), label);
+  pin.append(createDot("+", "size-6 bg-muted text-base leading-none"), label);
   pin.addEventListener("click", onAdd);
   return pin;
 }
@@ -100,7 +100,7 @@ export function createDayTripPin(name: string) {
   pin.dataset.dayTrip = "";
   // Turned inside the pin: MapLibre places the pin itself with a transform.
   const diamond = document.createElement("span");
-  diamond.className = "block size-3.5 rotate-45 rounded-sm bg-sky-600 shadow";
+  diamond.className = "block size-3.5 rotate-45 rounded-sm bg-accent shadow";
   diamond.style.border = `2px solid ${p.routeCasing}`;
   pin.append(diamond);
   return pin;
