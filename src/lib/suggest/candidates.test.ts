@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getPlace, placeEntries } from "../place-index";
 import type { SearchEntry } from "../place-search";
 import type { Place } from "../types";
-import { buildCandidates, MAX_CANDIDATES } from "./candidates";
+import { buildCandidates, MAX_CANDIDATES, routeIdeaCountries } from "./candidates";
 
 const agoda = (n: number, hotelCount: number, lat = 13 + n / 10): SearchEntry => ({
   place: {
@@ -74,5 +74,15 @@ describe("buildCandidates", () => {
     for (const code of ["SG", "BN", "TL"] as const) {
       expect(buildCandidates(code, placeEntries).length).toBeLessThan(2);
     }
+  });
+});
+
+describe("routeIdeaCountries", () => {
+  it("lists only the countries we can suggest routes in, the usual ones first", () => {
+    expect(routeIdeaCountries(placeEntries).map((c) => c.name)).toEqual([
+      "Philippines", "Thailand", "Indonesia", "Vietnam", "Malaysia", "Cambodia", "Laos",
+    ]);
+    expect(routeIdeaCountries([agoda(1, 60), agoda(2, 60)])).toEqual([{ code: "TH", name: "Thailand" }]);
+    expect(routeIdeaCountries([agoda(1, 60)])).toEqual([]);
   });
 });

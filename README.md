@@ -147,7 +147,8 @@ from `src/app/fonts` (OFL).
 
 The home page is the form beside a map (above it on phones). It starts with the search box and the
 popular places, blue pins on the map; tapping one adds it, and it turns pink with its number, as on the
-trip page. The rest of the form comes with the first place. `SiteFooter` is on every page, at the end
+trip page. "Not sure where to go?" links to `/suggest` for each country with enough places for route ideas
+(`routeIdeaCountries`). The rest of the form comes with the first place, in its stead. `SiteFooter` is on every page, at the end
 of the side panel where the map fills the screen.
 
 ## Getting between stops

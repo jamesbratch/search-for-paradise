@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SuggestScreen } from "@/components/SuggestScreen";
 import { placeEntries } from "@/lib/place-index";
-import { buildCandidates } from "@/lib/suggest/candidates";
+import { hasRouteIdeas } from "@/lib/suggest/candidates";
 import { countryName } from "@/lib/suggest/countries";
 import { parseSuggestParams } from "@/lib/suggest/links";
 import { toUrlSearchParams } from "@/lib/trip-url";
@@ -29,7 +29,7 @@ async function Suggest({ searchParams }: { searchParams: SearchParams }) {
   return (
     <SuggestScreen
       countryName={countryName(state.countryCode)}
-      canSuggest={buildCandidates(state.countryCode, placeEntries).length >= 2}
+      canSuggest={hasRouteIdeas(state.countryCode, placeEntries)}
       initial={state}
     />
   );

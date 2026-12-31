@@ -98,6 +98,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       pins: pins.map((b) => { const r = b.firstElementChild.getBoundingClientRect(); const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]; return { label: b.getAttribute("aria-label"), x, y, colour: getComputedStyle(b.firstElementChild).backgroundColor, onTop: b.contains(document.elementFromPoint(x, y)), name: ((r) => r.width ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null)(b.lastElementChild.getBoundingClientRect()) }; }),
       steps: ["Your places", "Arrive", "Adults", "Currency", "Build my route"].filter((t) => document.querySelector("form").textContent.includes(t)).length,
       pills: document.querySelectorAll("form li button").length,
+      ideas: [...document.querySelectorAll('form a[href^="/suggest?country="]')].map((a) => ({ name: a.textContent, height: a.getBoundingClientRect().height })),
       wide: document.documentElement.scrollWidth,
     };
   })()`;
@@ -115,6 +116,8 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
   /** Before the first place: only the search and the map, where every popular place has its name. */
   function assertHomeStart(home) {
     assert.deepEqual([home.steps, home.pills, home.pins.length], [0, 0, 8]);
+    assert.deepEqual(home.ideas.map((i) => i.name), ["Philippines", "Thailand", "Indonesia", "Vietnam", "Malaysia", "Cambodia", "Laos"]);
+    assert.ok(home.ideas.every((i) => i.height >= 44));
     assertHomePins(home);
     for (const [i, { label, name }] of home.pins.entries()) {
       assert.ok(name, `${label} has no name`);
@@ -149,6 +152,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         assert.ok(Math.abs(place(one, "Hoi An").x - place(first, "Hoi An").x) < 1, "the map stays where it is");
         assertHomePins(one);
         assert.equal(one.steps, 5, "the rest of the form comes with the first place");
+        assert.deepEqual(one.ideas, [], "and the route ideas go");
 
         // On the full screen too, and what was chosen is still there after it.
         const button = (text) => `[...document.querySelectorAll(".route-map button")].find((b) => b.textContent.trim() === "${text}").getBoundingClientRect().toJSON()`;
@@ -179,6 +183,11 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       assertHomeStart(home);
       const footer = await page.run(`(() => { const f = document.querySelector("footer"); f.scrollIntoView({ block: "end" }); const r = f.getBoundingClientRect(); return [r.left, r.right <= 400, r.bottom <= 900, document.documentElement.scrollHeight]; })()`);
       assert.deepEqual(footer, [0, true, true, 900]);
+      // A country's button opens its route ideas, which it can give.
+      await page.run(`[...document.querySelectorAll("form a")].find((a) => a.textContent === "Laos").click()`);
+      await page.until(`document.querySelector("h1")?.textContent === "Route ideas for Laos" && document.body.textContent.includes("AI suggestions from places on our list")`);
+      await page.goto("/");
+      await page.until(`document.querySelector("footer button") !== null`);
       // Its Feedback opens the form.
       await page.run(`[...document.querySelectorAll("footer button")].find((b) => b.textContent === "Feedback").click()`);
       await page.until(`document.querySelector("footer dialog[open] textarea") !== null`);

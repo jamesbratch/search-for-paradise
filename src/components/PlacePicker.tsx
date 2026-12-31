@@ -1,6 +1,7 @@
 "use client";
 
 import { arrayMove } from "@dnd-kit/sortable";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -17,7 +18,7 @@ import {
   DEFAULT_CURRENCY,
   serializeTrip,
 } from "@/lib/trip-url";
-import type { Currency, DayTrip, Place, PlannedTrip } from "@/lib/types";
+import type { CountryCode, Currency, DayTrip, Place, PlannedTrip } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 import { ChosenPlaces } from "./ChosenPlaces";
 import { ADULT_OPTIONS, DateField, SelectField } from "./FormFields";
@@ -50,6 +51,7 @@ export function PlacePicker({
   splits = {},
   initialSuggestions,
   popular,
+  ideaCountries,
 }: {
   header?: ReactNode;
   trip: PlannedTrip | null;
@@ -62,6 +64,8 @@ export function PlacePicker({
   initialSuggestions: Suggestions;
   /** The chips for an empty list. */
   popular: Suggestions;
+  /** The countries the route-ideas screen can help with. */
+  ideaCountries: { code: CountryCode; name: string }[];
 }) {
   const router = useRouter();
   const today = useToday();
@@ -130,6 +134,14 @@ export function PlacePicker({
     );
   }
 
+  const routeIdeasPath = (country: CountryCode) =>
+    suggestPath(country, {
+      arrive: range.ok ? arrive : "",
+      leave: range.ok ? leave : "",
+      adults,
+      currency,
+    });
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (problem || !built?.ok) return;
@@ -161,16 +173,7 @@ export function PlacePicker({
             chosenDayTripIds={dayTrips.map((d) => d.id)}
             onChoose={addPlace}
             onChooseDayTrip={addDayTrip}
-            onChooseCountry={(country) =>
-              router.push(
-                suggestPath(country.countryCode, {
-                  arrive: range.ok ? arrive : "",
-                  leave: range.ok ? leave : "",
-                  adults,
-                  currency,
-                }),
-              )
-            }
+            onChooseCountry={(country) => router.push(routeIdeasPath(country.countryCode))}
             ideasFor={ideasFor}
             onDescribe={setIdeasFor}
           />
@@ -183,7 +186,24 @@ export function PlacePicker({
             {chosen.length > 0 && `${chosen.length} ${chosen.length === 1 ? "place" : "places"} in your trip`}
           </p>
           {chosen.length === 0 ? (
-            <p className="mb-5 text-sm text-body">Or tap a popular place on the map.</p>
+            <>
+              <p className="text-sm text-body">Or tap a popular place on the map.</p>
+              <h2 className="mt-8 text-base font-semibold">Not sure where to go?</h2>
+              <p id="ideas-for" className="mt-1 text-sm text-body">Get route ideas for</p>
+              <ul aria-labelledby="ideas-for" className="mt-2 mb-6 grid grid-cols-2 gap-2">
+                {ideaCountries.map(({ code, name }) => (
+                  <li key={code}>
+                    <Link
+                      href={routeIdeasPath(code)}
+                      prefetch={false}
+                      className="flex h-11 items-center justify-center rounded-lg border border-brand bg-white px-3 text-sm font-semibold text-brand hover:bg-brand-soft"
+                    >
+                      {name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : (
             <>
               {suggestions.heading === "Near your places" && suggestions.places.length > 0 && (

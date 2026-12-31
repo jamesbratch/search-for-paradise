@@ -4,10 +4,14 @@ import { HOME_TITLE, PlacePicker } from "@/components/PlacePicker";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getPlace, isKnownPlace, placeEntries, splitsFor } from "@/lib/place-index";
 import { platform } from "@/lib/platform";
+import { routeIdeaCountries } from "@/lib/suggest/candidates";
 import { suggestPlaces } from "@/lib/suggest-places";
 import { keptParams, parseTripParams, toUrlSearchParams } from "@/lib/trip-url";
 
 type SearchParams = PageProps<"/">["searchParams"];
+
+// The place list never changes while we run, so this is worked out once, when first asked for.
+let ideaCountries: ReturnType<typeof routeIdeaCountries> | undefined;
 
 /** Phones: header, map, panel, on a page that scrolls. Wider: the panel beside a map as tall as the screen. */
 export default function Home({ searchParams }: PageProps<"/">) {
@@ -77,6 +81,7 @@ async function Picker({ searchParams, header }: { searchParams: SearchParams; he
       splits={splitsFor(tripPlaces.map((p) => p.id))}
       initialSuggestions={suggestPlaces(placeEntries, tripPlaces)}
       popular={suggestPlaces(placeEntries, [])}
+      ideaCountries={(ideaCountries ??= routeIdeaCountries(placeEntries))}
     />
   );
 }
