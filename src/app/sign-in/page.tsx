@@ -13,51 +13,30 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/** Each with a line drawing on a 24-unit grid. */
-const BENEFITS = [
-  { text: "Keep every trip you plan", icon: "M6 4h12v16l-6-4-6 4z" },
-  { text: "Open them on any device", icon: "M3 5h13v4M3 5v10h9M8 19h4M15 9h6v11h-6z" },
-  { text: "Share them with friends", icon: "M4 12v8h16v-8M12 15V3M8 7l4-4 4 4" },
-];
-
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   if (!platform.accounts) notFound();
   const { next, error } = await searchParams;
   return (
     <>
       <main className="flex-1 md:grid md:grid-cols-2">
-        <div className="bg-linear-to-b from-pink to-white px-4 pt-2 md:flex md:flex-col md:to-pink/30 md:px-12 md:pt-8">
+        <div className="bg-linear-to-b from-pink to-white px-4 pt-2 md:flex md:flex-col md:to-pink/30 md:px-6 md:pt-8 md:pb-12 lg:px-12">
           <div className="mx-auto w-full max-w-md">
             <SiteHeader />
-            <h1 className="mt-3 text-3xl font-semibold md:mt-14 md:text-4xl">Save your trips</h1>
-            <ul className="mt-4 space-y-2 md:mt-8 md:space-y-4 md:text-lg">
-              {BENEFITS.map(({ text, icon }) => (
-                <li key={text} className="flex items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-brand md:size-11">
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="size-5"
-                    >
-                      <path d={icon} />
-                    </svg>
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
+            <h1 className="mt-1 text-2xl font-semibold md:mt-14 md:text-4xl">Save your trips</h1>
+            <p className="mt-1 text-sm text-heading md:mt-4 md:text-lg">
+              Keep your trips, open them on any device, and share them with whoever you’re travelling with.
+            </p>
           </div>
-          {/* The favicon's suitcase, cut off at the bottom like the panel. Lazy, so phones don't load it. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon-512.png" alt="" loading="lazy" width={224} height={224} className="mx-auto mt-auto hidden pt-10 md:block" />
+          {/* The logo's own suitcase. Lazy, so phones don't load it. */}
+          <div className="mx-auto mt-auto hidden w-full max-w-md pt-12 md:block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/suitcase.png" alt="" loading="lazy" width={75} height={148} />
+          </div>
         </div>
-        <div className="px-4 pt-6 pb-8 md:flex md:items-center md:px-12">
+        {/* From md up, the space above puts this heading level with the other one. */}
+        <div className="px-4 pt-5 pb-8 md:px-6 md:pt-33 lg:px-12">
           <div className="mx-auto w-full max-w-md">
+            <h2 className="mb-4 text-xl font-semibold md:mb-6 lg:text-2xl">Sign in or create an account</h2>
             {error && (
               <p role="alert" className="mb-4 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
                 {error === "INVALID_TOKEN"

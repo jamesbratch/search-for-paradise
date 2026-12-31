@@ -1,5 +1,5 @@
 // Makes the logo and icon files in public/ from the originals in brand/: npm run build:brand
-// Only resizes and converts; the artwork itself is never changed. Run it after replacing an
+// Only resizes, crops and converts; the artwork itself is never changed. Run it after replacing an
 // original, and commit what it writes. sharp comes with Next.js.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -13,6 +13,9 @@ await mkdir("public", { recursive: true });
 
 // LOGO_WIDTH in src/components/SiteLogo.tsx, for 1x, 2x and 3x screens.
 for (const scale of [1, 2, 3]) await writeFile(`public/logo-${scale}x.png`, await png(sharp(LOGO).resize(228 * scale)));
+
+// The whole suitcase at the logo's right end, for the sign-in page (the favicon's is cut off): cropped, nothing else.
+await writeFile("public/suitcase.png", await png(sharp(LOGO).extract({ left: 1892, top: 195, width: 151, height: 298 })));
 
 await writeFile("public/icon.png", await icon(32));
 await writeFile("public/icon-192.png", await icon(192));

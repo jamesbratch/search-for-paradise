@@ -166,8 +166,8 @@ async function makeTables(runtime) {
   await db.batch(sql.split(";").filter((s) => s.trim()).map((s) => db.prepare(s)));
   return db;
 }
-async function startAccounts() {
-  const runtime = start(ACCOUNTS);
+async function startAccounts(bindings = {}) {
+  const runtime = start({ ...ACCOUNTS, bindings: { ...ACCOUNTS.bindings, ...bindings } });
   const url = await runtime.ready;
   return { runtime, url, db: await makeTables(runtime) };
 }
@@ -789,7 +789,7 @@ if (process.argv.includes("--accounts")) {
 
 if (process.argv.includes("--mobile")) {
   await mf.dispose();
-  const accounts = await startAccounts();
+  const accounts = await startAccounts({ GOOGLE_CLIENT_ID: "fake-google-id", GOOGLE_CLIENT_SECRET: "fake-google-secret" });
   base = accounts.url;
   await (await accounts.runtime.getR2Bucket("HOTELS")).put("places/area-ubud.json", await readFile(".cloudflare/hotels/places/area-ubud.json"));
   const { mobileChecks } = await import("./mobile-checks.mjs");

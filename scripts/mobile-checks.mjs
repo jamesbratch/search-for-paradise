@@ -402,6 +402,28 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.until(`document.body.textContent.includes("3 nights left to assign") && document.body.textContent.includes("Your route · 9 nights")`);
       assert.deepEqual(page.errors, []);
     }],
+    ["sign-in: both buttons in view without scrolling, and the two headings level on wider screens", async () => {
+      for (const [width, height] of [[390, 844], [390, 664], [768, 1024], [1440, 900]]) {
+        const page = await open({ width, height, touch: width < 768 });
+        await page.call("Network.clearBrowserCookies");
+        await page.goto("/sign-in");
+        const seen = await page.run(`(() => {
+          const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; };
+          const button = (text) => box([...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === text));
+          const suitcase = document.querySelector('img[src="/suitcase.png"]');
+          return { google: button("Continue with Google"), email: button("Email me a sign-in link"), left: box(document.querySelector("h1")), right: box(document.querySelector("h2")), suitcase: box(suitcase), panel: box(suitcase.parentElement.parentElement), wide: document.documentElement.scrollWidth };
+        })()`);
+        const at = `${width}×${height}: ${JSON.stringify(seen)}`;
+        assert.ok(seen.google.top > seen.right.bottom && seen.email.top > seen.google.bottom && seen.email.bottom <= height, `a button is out of view at ${at}`);
+        assert.ok(seen.wide <= width, `wider than the screen at ${at}`);
+        if (width >= 768) {
+          assert.ok(Math.abs(seen.left.top - seen.right.top) < 1, `the headings aren't level at ${at}`);
+          assert.ok(seen.suitcase.height === 148 && seen.panel.bottom - seen.suitcase.bottom >= 32, `the suitcase is cut off at ${at}`);
+        } else assert.equal(seen.suitcase.height, 0);
+        assert.deepEqual(page.errors, []);
+        await page.shot(`sign-in-${width}x${height}`);
+      }
+    }],
     ["sign-in: the emailed code, wrong and then right, typed on the page that asked for it", async () => {
       const page = await open();
       await page.call("Network.clearBrowserCookies");
