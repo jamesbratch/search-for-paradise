@@ -63,6 +63,8 @@ describe("the app's map style (Tropical)", () => {
       expect.arrayContaining(["route on water", "place label on land", "sea label on water", "pin label", "pin number"]),
     );
     for (const check of checks) expect(check.ratio, check.what).toBeGreaterThanOrEqual(4.5);
+    // A stop, and the hotel selected.
+    expect(contrast(TROPICAL.pin, TROPICAL.pinRing)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("never changes the style it was given", () => {

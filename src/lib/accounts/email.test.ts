@@ -33,7 +33,11 @@ describe("the sign-in email", () => {
     expect(body.text.indexOf("123456")).toBeLessThan(body.text.indexOf(URL_));
     // Every sentence of the text is in the HTML too.
     for (const line of body.text.split("\n").filter(Boolean)) expect(body.html).toContain(line.replace("&", "&amp;"));
-    expect(body.html).not.toMatch(/<img|<script|<link/);
+    expect(body.html).not.toMatch(/<img|<script|<link|<style|class=/);
+    // The brand's colours only: a deep blue button with white text, links in the same blue, near-black and grey text.
+    expect([...new Set(body.html.match(/#[0-9a-f]{3,6}\b/gi))].sort()).toEqual(["#0a0a0a", "#1a73b8", "#4a4a4a", "#ffffff"]);
+    expect(body.html).toMatch(/<td bgcolor="#1a73b8"[^>]*><a [^>]*color:#ffffff[^>]*>Sign in<\/a>/);
+    expect(body.html).toContain(`<a href="${inHtml}" style="color:#1a73b8;text-decoration:underline;word-break:break-all">${inHtml}</a>`);
   });
 
   it("throws when refused, logging neither the address nor the link", async () => {
