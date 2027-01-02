@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 import { formatDatesShort, formatDatesWithYear, formatNights } from "@/lib/format";
 import { SHEET_HEIGHT, type Snap } from "@/lib/map-sheet";
 import type { SaveState } from "@/lib/accounts/save-state";
@@ -25,7 +25,7 @@ import { useToday } from "@/lib/use-today";
 import { useDndContext } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { LegCard } from "./LegCard";
-import { NightsBadge } from "./NightsBadge";
+import { NightsBadge, NightsNote } from "./NightsBadge";
 import { RoadCredit } from "./RoadCredit";
 import { SaveTrip } from "./SaveTrip";
 import { SiteFooter } from "./SiteFooter";
@@ -86,6 +86,11 @@ export function ItineraryPanel({
 }) {
   const { panel, header, list, ...sheet } = useSheet({ snap, onSnap, onMapHeightChange });
 
+  const assigned = assignedNights(trip.stops);
+  const status = nightsStatus(trip);
+  const [explains, setExplains] = useState(false);
+  const badge = <NightsBadge status={status} isOpen={explains} onToggle={() => setExplains(!explains)} />;
+
   const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
   const stopIds = trip.stops.map((s) => s.destinationId);
@@ -105,12 +110,12 @@ export function ItineraryPanel({
       style={{ "--sheet": SHEET_HEIGHT.half } as CSSProperties}
       className="relative flex shrink-0 flex-col border-line bg-white max-md:h-(--sheet) max-md:overflow-clip max-md:border-t md:h-full md:w-[400px] md:border-r"
     >
-      {/* Its 44px reach down over the heading, which isn't for tapping. */}
+      {/* Its 44px reach down over the heading, but not over the warning at its right. */}
       <button
         type="button"
         aria-label={snap === "half" ? "Resize map: drag, or tap for the full list" : "Resize map: drag, or tap for half"}
         {...sheet.handle}
-        className="relative z-20 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:inset-x-0 after:top-0 after:h-11"
+        className={`relative z-20 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:top-0 after:left-0 after:h-11 ${status.status === "matches" ? "after:right-0" : "after:right-20"}`}
       >
         <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted" />
       </button>
@@ -128,23 +133,24 @@ export function ItineraryPanel({
           >
             <span aria-hidden="true">‹&nbsp;</span>Edit
           </Link>
-          <h1 className="min-w-0 flex-1 truncate font-semibold md:hidden">
+          {/* One line: beside a warning, the nights drop out of sight where there is no room for them. */}
+          <h1 className="flex h-6 min-w-0 flex-1 flex-wrap overflow-hidden font-semibold whitespace-nowrap md:hidden">
             <span className="sr-only">Your route, </span>
-            {formatDatesShort(trip.startDate, trip.endDate)} · {formatNights(assignedNights(trip.stops))}
+            <span>{formatDatesShort(trip.startDate, trip.endDate)}</span>
+            <span>&nbsp;· {formatNights(assigned)}</span>
           </h1>
-          <div className="md:hidden">
-            <NightsBadge status={nightsStatus(trip)} small />
-          </div>
+          <div className="md:hidden">{badge}</div>
           <p className="text-sm text-body max-md:hidden">
             {formatDatesWithYear(trip.startDate, trip.endDate)}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 max-md:hidden">
           <h1 className="text-2xl font-bold tracking-tight">
-            Your route · {formatNights(assignedNights(trip.stops))}
+            Your route · {formatNights(assigned)}
           </h1>
-          <NightsBadge status={nightsStatus(trip)} />
+          {badge}
         </div>
+        {explains && <NightsNote status={status} assigned={assigned} />}
         {today && isPastTrip(trip, today) && (
           <p className="mt-2 rounded bg-amber-100 max-md:mt-0 max-md:mb-2 px-2 py-1 text-sm text-amber-950">
             These dates are in the past

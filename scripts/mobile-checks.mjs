@@ -259,7 +259,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         const s = getComputedStyle(header); const box = (e) => e.getBoundingClientRect();
         const inBar = [...bar.querySelectorAll("a, button")].map((e) => ({ text: e.innerText.replace(/\\s+/g, " ").trim(), height: box(e).height, width: box(e).width, top: box(e).top, left: box(e).left, right: box(e).right, cut: e.scrollWidth > e.clientWidth + 1 }));
         const h1 = [...header.querySelectorAll("h1")].find((e) => e.checkVisibility());
-        return { ground: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow !== "none", z: s.zIndex, apart: Math.round(box(list).top - box(header).bottom), first: box(list.firstElementChild).top - box(header).bottom, heading: h1.innerText.replace(/^Your route,\\s*/, ""), cut: h1.scrollWidth > h1.clientWidth, status: [...header.querySelectorAll("[role=status]")].find((e) => e.checkVisibility()).textContent, header: box(header).bottom - box(panel).top, bar: box(bar).height, inBar };
+        return { ground: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow !== "none", z: s.zIndex, apart: Math.round(box(list).top - box(header).bottom), first: box(list.firstElementChild).top - box(header).bottom, heading: [...h1.children].filter((e) => !e.matches(".sr-only") && box(e).top < box(h1).bottom).map((e) => e.textContent.replace(/\u00a0/g, " ")).join(""), cut: h1.scrollWidth > h1.clientWidth, status: [...header.querySelectorAll("[role=status]")].find((e) => e.checkVisibility()).textContent, header: box(header).bottom - box(panel).top, bar: box(bar).height, inBar };
       })()`;
       const oneRow = (seen, width, what) => {
         assert.ok(seen.header <= 60 && !seen.cut, `${what}: the heading is ${seen.header} px, ${seen.heading}`);
@@ -271,9 +271,10 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         const page = await open({ width });
         // The longest dates and a chip, then a trip that is right, then one of the person's own.
         for (const [query, heading, status, buttons] of [
-          ["start=2027-09-28&end=2027-10-24&stops=area-coron:7,area-moalboal:7&adults=2&currency=USD", "28 Sept – 24 Oct · 14 nights", "12 nights left to assign12 left", ["See hotels for each stop", "Save trip"]],
-          ["start=2027-01-02&end=2027-01-30&stops=area-coron:14,area-cebu-city:7,area-moalboal:7&adults=2&currency=USD", "2–30 Jan · 28 nights", "Matches your dates", ["See hotels for each stop", "Save trip"]],
-          [`${urlOf(CLOSE).replace("adults=2", "adults=3")}&saved=${ids[0]}`, null, "Matches your dates", ["See hotels for each stop", "Save", "Save new"]],
+          ["start=2027-09-28&end=2027-10-24&stops=area-coron:7,area-moalboal:7&adults=2&currency=USD", "28 Sept – 24 Oct", "12 nights short", ["See hotels for each stop", "Save trip"]],
+          ["start=2027-09-28&end=2027-10-08&stops=area-coron:14,area-moalboal:8&adults=2&currency=USD", "28 Sept – 8 Oct", "12 nights too many", ["See hotels for each stop", "Save trip"]],
+          ["start=2027-01-02&end=2027-01-30&stops=area-coron:14,area-cebu-city:7,area-moalboal:7&adults=2&currency=USD", "2–30 Jan · 28 nights", "", ["See hotels for each stop", "Save trip"]],
+          [`${urlOf(CLOSE).replace("adults=2", "adults=3")}&saved=${ids[0]}`, null, "", ["See hotels for each stop", "Save", "Save new"]],
         ]) {
           await page.goto(`/trip?${query}`);
           await page.until(`document.querySelector("[data-stop]")?.checkVisibility() === true`);
@@ -284,6 +285,16 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
           assert.equal(seen.status, status);
           assert.deepEqual(seen.inBar.map((b) => b.text), buttons);
           oneRow(seen, width, `${buttons.at(-1)} at ${width}`);
+          if (!status) continue;
+          // A tap at the warning's left end, near the handle, explains it, and another puts that away.
+          const warning = `[...document.querySelectorAll('[aria-label="Itinerary"] header [role=status] button')].find((e) => e.checkVisibility())`;
+          for (const shown of [true, false]) {
+            const at = await page.run(`${warning}.getBoundingClientRect().toJSON()`);
+            await page.tap(at.left + 6, at.top + at.height / 2);
+            await page.until(`document.querySelector('[aria-label="Itinerary"] > header').textContent.includes("Your dates have") === ${shown}`, 3_000);
+            if (shown) await page.shot(`trip-warning-${width}`);
+          }
+          await page.panelAt("half", "after the warning");
         }
         await page.run(`[...document.querySelectorAll("button")].find((b) => b.textContent === "Save changes").click()`);
         await page.until(`document.querySelector('[aria-label="Itinerary"] > footer').textContent.includes("Saved.")`);
@@ -643,9 +654,9 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.run(`${offered}[0].click()`);
       await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 5 && document.body.textContent.includes("1 night too many")`);
       await page.run(`[...document.querySelectorAll('button[aria-label^="Remove "]')].at(-1).click()`);
-      await page.until(`document.body.textContent.includes("Matches your dates")`);
+      await page.until(`![...document.querySelectorAll("[aria-label=Itinerary] header [role=status]")].some((e) => e.textContent)`);
       await page.run(`document.querySelector('button[aria-label^="Remove "]').click()`);
-      await page.until(`document.body.textContent.includes("3 nights left to assign") && document.body.textContent.includes("Your route · 9 nights")`);
+      await page.until(`document.body.textContent.includes("3 nights short") && document.body.textContent.includes("Your route · 9 nights")`);
       assert.deepEqual(page.errors, []);
     }],
     ["sign-in: both buttons in view without scrolling, and the two headings level on wider screens", async () => {
