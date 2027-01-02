@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatOccupancy, formatPrice } from "./format";
+import { formatDatesShort, formatOccupancy, formatPrice } from "./format";
 
 describe("formatOccupancy", () => {
   it.each([
@@ -18,4 +18,10 @@ describe("formatPrice", () => {
   ] as const)("%s %s", (amount, currency, text) => {
     expect(formatPrice(amount, currency)).toBe(text);
   });
+});
+
+it("keeps the dates short for a phone's heading", () => {
+  expect(formatDatesShort("2027-01-02", "2027-01-30")).toBe("2–30 Jan");
+  expect(formatDatesShort("2027-01-28", "2027-02-24")).toBe("28 Jan – 24 Feb");
+  expect(formatDatesShort("2027-01-05", "2028-01-09")).toBe("5 Jan – 9 Jan");
 });

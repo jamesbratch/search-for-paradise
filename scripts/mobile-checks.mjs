@@ -81,8 +81,9 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.screenshot(path.join(shots, `${file}.png`));
     };
     /** The panel has come to rest, and the map has been fitted above it. */
-    page.panelAt = async (share, what) => {
-      await page.until(`(() => { const r = document.querySelector('[aria-label="Itinerary"]').getBoundingClientRect(); return Math.abs(r.height - ${share === null ? 110 : share * 844}) < ${share === null ? 40 : 4}; })()`, 5_000).catch(() => assert.fail(`${what}: the panel isn't there`));
+    page.panelAt = async (snap, what) => {
+      const height = { full: "p.parentElement.offsetHeight - 120", half: "innerHeight / 2", collapsed: "57" }[snap];
+      await page.until(`(() => { const p = document.querySelector('[aria-label="Itinerary"]'); return !p.getAnimations().length && Math.abs(p.offsetHeight - (${height})) < 3; })()`, 5_000).catch(() => assert.fail(`${what}: the panel isn't there`));
       await wait(400);
     };
     page.tapOn = async (box) => page.tap((box.left + box.right) / 2, (box.top + box.bottom) / 2);
@@ -252,47 +253,112 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         assert.deepEqual(page.errors, []);
       }
     }],
-    ["trip panel: wherever the list stops, no line is cut by the heading above it, at 375 and 390 px", async () => {
-      const cut = `(() => {
-        const list = document.querySelector('[aria-label="Itinerary"] > div'); const edge = list.getBoundingClientRect().top;
-        const found = []; const walk = document.createTreeWalker(list, NodeFilter.SHOW_TEXT); const range = document.createRange();
-        while (walk.nextNode()) {
-          const at = walk.currentNode;
-          if (!at.data.trim() || !at.parentElement.checkVisibility() || at.parentElement.closest(".sr-only")) continue;
-          range.selectNodeContents(at);
-          if ([...range.getClientRects()].some((r) => r.width > 1 && r.top < edge - 0.5 && r.bottom > edge + 1)) found.push(at.data);
-        }
-        // Nor the last of a label's grey ground.
-        for (const label of list.querySelectorAll("span.rounded-full")) {
-          const r = label.getBoundingClientRect();
-          if (label.checkVisibility() && r.width > 1 && r.top < edge - 0.5 && r.bottom > edge + 1) found.push(label.textContent);
-        }
-        return { found, top: list.scrollTop };
+    ["trip panel: one line of heading and one row of buttons, solid, with an edge, at 375 and 390 px", async () => {
+      const look = `(() => {
+        const panel = document.querySelector('[aria-label="Itinerary"]'); const [header, list, bar] = ["header", "div", "footer"].map((t) => panel.querySelector(":scope > " + t));
+        const s = getComputedStyle(header); const box = (e) => e.getBoundingClientRect();
+        const inBar = [...bar.querySelectorAll("a, button")].map((e) => ({ text: e.innerText.replace(/\\s+/g, " ").trim(), height: box(e).height, width: box(e).width, top: box(e).top, left: box(e).left, right: box(e).right, cut: e.scrollWidth > e.clientWidth + 1 }));
+        const h1 = [...header.querySelectorAll("h1")].find((e) => e.checkVisibility());
+        return { ground: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow !== "none", z: s.zIndex, apart: Math.round(box(list).top - box(header).bottom), first: box(list.firstElementChild).top - box(header).bottom, heading: h1.innerText.replace(/^Your route,\\s*/, ""), cut: h1.scrollWidth > h1.clientWidth, status: [...header.querySelectorAll("[role=status]")].find((e) => e.checkVisibility()).textContent, header: box(header).bottom - box(panel).top, bar: box(bar).height, inBar };
       })()`;
+      const oneRow = (seen, width, what) => {
+        assert.ok(seen.header <= 60 && !seen.cut, `${what}: the heading is ${seen.header} px, ${seen.heading}`);
+        assert.ok(seen.bar <= 62 && new Set(seen.inBar.map((b) => b.top)).size === 1, `${what}: the bar is ${seen.bar} px: ${JSON.stringify(seen.inBar)}`);
+        for (const b of seen.inBar) assert.ok(b.height >= 44 && b.width >= 44 && !b.cut && b.left >= 16 && b.right <= width - 16, `${what}: ${JSON.stringify(b)}`);
+        assert.ok(seen.inBar[0].width > 1.2 * Math.max(...seen.inBar.slice(1).map((b) => b.width)), `${what}: the main button isn't the largest`);
+      };
+      for (const width of [375, 390]) {
+        const page = await open({ width });
+        // The longest dates and a chip, then a trip that is right, then one of the person's own.
+        for (const [query, heading, status, buttons] of [
+          ["start=2027-09-28&end=2027-10-24&stops=area-coron:7,area-moalboal:7&adults=2&currency=USD", "28 Sept – 24 Oct · 14 nights", "12 nights left to assign12 left", ["See hotels for each stop", "Save trip"]],
+          ["start=2027-01-02&end=2027-01-30&stops=area-coron:14,area-cebu-city:7,area-moalboal:7&adults=2&currency=USD", "2–30 Jan · 28 nights", "Matches your dates", ["See hotels for each stop", "Save trip"]],
+          [`${urlOf(CLOSE).replace("adults=2", "adults=3")}&saved=${ids[0]}`, null, "Matches your dates", ["See hotels for each stop", "Save", "Save new"]],
+        ]) {
+          await page.goto(`/trip?${query}`);
+          await page.until(`document.querySelector("[data-stop]")?.checkVisibility() === true`);
+          const seen = await page.run(look);
+          assert.deepEqual([seen.ground, seen.line, seen.shadow, seen.z, seen.apart], ["rgb(255, 255, 255)", "1px", true, "10", 0]);
+          assert.ok(seen.first >= 12, `the list starts ${seen.first} px below the heading`);
+          if (heading) assert.equal(seen.heading, heading);
+          assert.equal(seen.status, status);
+          assert.deepEqual(seen.inBar.map((b) => b.text), buttons);
+          oneRow(seen, width, `${buttons.at(-1)} at ${width}`);
+        }
+        await page.run(`[...document.querySelectorAll("button")].find((b) => b.textContent === "Save changes").click()`);
+        await page.until(`document.querySelector('[aria-label="Itinerary"] > footer').textContent.includes("Saved.")`);
+        const seen = await page.run(look);
+        assert.deepEqual(seen.inBar.map((b) => b.text), ["See hotels for each stop", "My trips"]);
+        oneRow(seen, width, `saved at ${width}`);
+        // As it was, for the next width.
+        await page.run(`fetch("/api/trips/${ids[0]}", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trip: ${JSON.stringify(urlOf(CLOSE))} }) }).then((r) => { if (!r.ok) throw new Error(r.status); })`);
+        assert.deepEqual(page.errors, []);
+      }
+    }],
+    ["trip panel: the heading and the top of the list drag it, a list scrolled down only scrolls, at 375 and 390 px", async () => {
+      const list = `document.querySelector('[aria-label="Itinerary"] > div')`;
+      const button = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Show full list")`;
       for (const width of [375, 390]) {
         const page = await open({ width });
         await page.goto(TRIP);
-        await page.until(`document.querySelectorAll("[data-stop]").length === 6`);
-        const look = await page.run(`(() => { const h = document.querySelector('[aria-label="Itinerary"] > header'); const s = getComputedStyle(h); const list = h.nextElementSibling; return { ground: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow !== "none", z: s.zIndex, apart: list.getBoundingClientRect().top - h.getBoundingClientRect().bottom, first: list.firstElementChild.getBoundingClientRect().top - h.getBoundingClientRect().bottom }; })()`);
-        assert.deepEqual([look.ground, look.line, look.shadow, look.z, Math.round(look.apart)], ["rgb(255, 255, 255)", "1px", true, "10", 0]);
-        assert.ok(look.first >= 12, `the list starts ${look.first} px below the heading`);
-        let wasCut = 0;
-        for (let i = 0; i < 12; i++) {
-          const to = 50 + i * 37;
-          await page.run(`document.querySelector('[aria-label="Itinerary"] > div').scrollTop = ${to}`);
-          wasCut += (await page.run(cut)).found.length ? 1 : 0;
-          await wait(900);
-          const { found, top } = await page.run(cut);
-          assert.deepEqual(found, [], `stopped at ${to} px, ${width} px wide`);
-          assert.ok(Math.abs(top - to) <= 49, `moved from ${to} to ${top}`);
-        }
-        assert.ok(wasCut > 0, "nothing was cut to begin with: the check checks nothing");
-        // Nor with a finger.
-        const { left, top } = await page.run(`document.querySelector('[aria-label="Itinerary"] > div').getBoundingClientRect().toJSON()`);
-        await page.drag({ x: left + 200, y: top + 190 }, { x: left + 200, y: top + 87 }, 500);
-        await wait(1_500);
-        assert.deepEqual((await page.run(cut)).found, []);
-        await page.shot(`trip-list-${width}`);
+        await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
+        await page.panelAt("half", "at first");
+        const scrolled = () => page.run(`${list}.scrollTop`);
+        const inList = async () => { const { top, height } = await page.run(`${list}.getBoundingClientRect().toJSON()`); return { x: 120, top, height }; };
+        /** From the middle of the list, `by` px down. */
+        const dragList = async (by, ms) => { const { x, top, height } = await inList(); const y = top + height / 2; await page.drag({ x, y }, { x, y: y + by }, ms); };
+
+        // The button, which is there at half only.
+        await page.tapOn(await page.run(`${button}.getBoundingClientRect().toJSON()`));
+        await page.panelAt("full", "Show full list");
+        assert.equal(await page.run(`${button} === undefined`), true);
+        await page.shot(`trip-full-${width}`);
+        // At full the list scrolls, both ways, and the panel stays.
+        await dragList(-200, 500);
+        await wait(600);
+        const down = await scrolled();
+        assert.ok(down > 100, `scrolled to ${down}`);
+        await page.panelAt("full", "scrolling down the list");
+        await dragList(60, 500);
+        await wait(600);
+        assert.ok((await scrolled()) < down);
+        await page.panelAt("full", "scrolling up the list");
+        // It stays where the finger left it.
+        await page.run(`${list}.scrollTop = 133`);
+        await wait(900);
+        assert.equal(await scrolled(), 133);
+        // From its top, down: the panel comes down with the finger.
+        await page.run(`${list}.scrollTop = 0`);
+        await wait(200);
+        await dragList(200, 500);
+        await page.panelAt("half", "pulled down by the list");
+        // And up again.
+        await dragList(-180, 400);
+        await page.panelAt("full", "pulled up by the list");
+        assert.equal(await scrolled(), 0);
+        // By the heading, away from the handle, as far down as it goes; on "Edit" without opening it.
+        const edit = await page.run(`document.querySelector('[aria-label="Itinerary"] > header a[href^="/?"]').getBoundingClientRect().toJSON()`);
+        await page.drag({ x: edit.left + 20, y: edit.top + 22 }, { x: edit.left + 20, y: 820 });
+        await page.panelAt("collapsed", "dragged down by the heading");
+        assert.equal(await page.run("location.pathname"), "/trip");
+        // A flick, short but quick, goes one further.
+        const { handle } = await page.map();
+        await page.drag({ x: width / 2, y: handle.top + 14 }, { x: width / 2, y: handle.top - 130 }, 120);
+        await page.until(`document.querySelector('[aria-label="Itinerary"]').offsetHeight > 400 && !document.querySelector('[aria-label="Itinerary"]').getAnimations().length`);
+        // The keyboard has all three.
+        await page.run(`document.querySelector('[aria-label^="Resize map"]').focus()`);
+        const press = (key) => page.run(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true, cancelable: true }))`);
+        for (let i = 0; i < 2; i++) { await press("ArrowDown"); await wait(450); }
+        await page.panelAt("collapsed", "two arrows down");
+        await press("ArrowUp");
+        await wait(100);
+        assert.equal(await page.run(`document.querySelector('[aria-label="Itinerary"]').getAnimations().length`), 1, "it glides");
+        await page.panelAt("half", "one arrow up");
+        await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+        await press("ArrowUp");
+        await wait(60);
+        assert.equal(await page.run(`document.querySelector('[aria-label="Itinerary"]').getAnimations().length`), 0, "with reduced motion it doesn't");
+        await page.panelAt("full", "with reduced motion");
         assert.deepEqual(page.errors, []);
       }
     }],
@@ -342,7 +408,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.goto(TRIP);
       await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
       const over = ["panel", "label", "expand", "credit"];
-      await page.panelAt(0.5, "at first");
+      await page.panelAt("half", "at first");
       assertPins(await page.map(), 6, over);
       await page.shot("after-trip-half");
 
@@ -353,27 +419,30 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         await page.drag({ x, y: top + 14 }, { x, y }, ms);
       };
       // Not quite there: it settles at the nearest.
-      await dragTo(844 * 0.35);
-      await page.panelAt(0.7, "dragged up");
-      assertPins(await page.map(), 6, over);
-      await page.shot("after-trip-small");
+      await dragTo(260);
+      await page.panelAt("full", "dragged up");
+      const strip = await page.map();
+      assertPins(strip, 6, over);
+      // The credit's line, whether or not the map's data has come.
+      for (const pin of strip.pins) assert.ok(pin.y + pin.r <= strip.map.bottom - 24, `${pin.label} is on the credit`);
+      await page.shot("after-trip-full");
       await dragTo(800);
-      await page.panelAt(null, "dragged down");
+      await page.panelAt("collapsed", "dragged down");
       assertPins(await page.map(), 6, over);
       assert.ok((await page.map()).pins.some((p) => p.name), "names show on the large map");
-      await page.shot("after-trip-large");
-      // Then taps go between half and large.
+      await page.shot("after-trip-collapsed");
+      // Then taps go between half and full.
       await page.tapOn({ ...(await handle()), bottom: (await handle()).top + 24 });
-      await page.panelAt(0.5, "tapped at large");
+      await page.panelAt("half", "tapped when collapsed");
       await page.tapOn({ ...(await handle()), bottom: (await handle()).top + 24 });
-      await page.panelAt(null, "tapped at half");
+      await page.panelAt("full", "tapped at half");
       assert.deepEqual(page.errors, []);
     }],
     ["trip map: a tap on each pin shows its name", async () => {
       const page = await open();
       await page.goto(TRIP);
       await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
-      await page.panelAt(0.5, "at first");
+      await page.panelAt("half", "at first");
       for (let i = 0; i < 6; i++) {
         const pin = (await page.map()).pins[i];
         await page.tap(pin.x, pin.y);
@@ -385,7 +454,7 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
       await page.goto("/privacy");
       await page.goto(TRIP);
       await page.until(`document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`);
-      await page.panelAt(0.5, "at first");
+      await page.panelAt("half", "at first");
       const address = await page.run("location.href");
       const isOpen = `document.querySelector('[role="dialog"][aria-label="Route map"]') !== null`;
       for (const closeIt of [

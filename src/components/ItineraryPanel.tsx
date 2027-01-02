@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { type CSSProperties, useRef } from "react";
-import { formatDatesWithYear, formatNights } from "@/lib/format";
-import type { Snap } from "@/lib/map-sheet";
+import type { CSSProperties } from "react";
+import { formatDatesShort, formatDatesWithYear, formatNights } from "@/lib/format";
+import { SHEET_HEIGHT, type Snap } from "@/lib/map-sheet";
 import type { SaveState } from "@/lib/accounts/save-state";
 import type { KlookDestination } from "@/lib/klook";
 import { NO_TRANSPORT, type PlaceTransport } from "@/lib/legs";
@@ -35,7 +35,6 @@ import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
 import type { EditStops } from "./TripPlanner";
 import { useSheet } from "./use-sheet";
-import { useWholeLines } from "./use-whole-lines";
 
 /** Under the map below 768px, 400px side panel from 768px up. */
 export function ItineraryPanel({
@@ -74,7 +73,7 @@ export function ItineraryPanel({
   /** keptParams' text, for links that stay with this trip. */
   kept?: string;
   onReplaceStop?: (id: string, replacementId: string) => void;
-  /** How large the map above the panel is, on phones. */
+  /** How far up the panel comes, on phones. */
   snap: Snap;
   onSnap: (snap: Snap) => void;
   /** While the map is full screen. */
@@ -85,9 +84,7 @@ export function ItineraryPanel({
   onSuggestOrder: (suggested: TripStop[]) => void;
   onMapHeightChange: (height: number) => void;
 }) {
-  const { panel, header, ...sheet } = useSheet({ snap, onSnap, onMapHeightChange });
-  const list = useRef<HTMLDivElement>(null);
-  useWholeLines(list);
+  const { panel, header, list, ...sheet } = useSheet({ snap, onSnap, onMapHeightChange });
 
   const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
@@ -104,58 +101,52 @@ export function ItineraryPanel({
       ref={panel}
       aria-label="Itinerary"
       inert={inert}
-      style={{ "--sheet": sheet.height } as CSSProperties}
+      // At first; from then on useSheet sets it.
+      style={{ "--sheet": SHEET_HEIGHT.half } as CSSProperties}
       className="relative flex shrink-0 flex-col border-line bg-white max-md:h-(--sheet) max-md:overflow-clip max-md:border-t md:h-full md:w-[400px] md:border-r"
     >
-      {/* Its 44px reach down over the dates, which aren't for tapping. */}
+      {/* Its 44px reach down over the heading, which isn't for tapping. */}
       <button
         type="button"
-        aria-label={snap === "large" ? "Resize map: drag, or tap for half" : "Resize map: drag, or tap for a large map"}
+        aria-label={snap === "half" ? "Resize map: drag, or tap for the full list" : "Resize map: drag, or tap for half"}
         {...sheet.handle}
         className="relative z-20 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:inset-x-0 after:top-0 after:h-11"
       >
         <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted" />
       </button>
-      <header ref={header} className="relative z-10 shrink-0 border-b border-line bg-white px-4 pb-3 max-md:pb-2 max-md:shadow-[0_3px_6px_rgb(0_0_0/0.1)]">
+      <header ref={header} {...sheet.draggable} className="relative z-10 shrink-0 border-b border-line bg-white px-4 md:pb-3 max-md:touch-none max-md:select-none max-md:shadow-[0_3px_6px_rgb(0_0_0/0.1)]">
         {/* On phones it is above the map (TripPlanner). */}
         <div className="pt-1 max-md:hidden">
           <SiteHeader small />
         </div>
-        <div className="flex h-11 items-center justify-between gap-2">
+        <div className="flex h-11 items-center gap-3 md:justify-between md:gap-2">
           <Link
             href={`/?${serializeTrip(trip)}${kept}`}
             prefetch={false}
+            draggable={false}
             className="-ml-2 flex h-11 items-center px-2 brand-link"
           >
             <span aria-hidden="true">‹&nbsp;</span>Edit
           </Link>
-          <p className="text-sm text-body">
+          <h1 className="min-w-0 flex-1 truncate font-semibold md:hidden">
+            <span className="sr-only">Your route, </span>
+            {formatDatesShort(trip.startDate, trip.endDate)} · {formatNights(assignedNights(trip.stops))}
+          </h1>
+          <div className="md:hidden">
+            <NightsBadge status={nightsStatus(trip)} small />
+          </div>
+          <p className="text-sm text-body max-md:hidden">
             {formatDatesWithYear(trip.startDate, trip.endDate)}
           </p>
-          <button
-            type="button"
-            onClick={sheet.toggle}
-            aria-expanded={snap !== "large"}
-            aria-label={snap !== "large" ? "Collapse itinerary" : "Expand itinerary"}
-            className="-mr-2 grid size-11 cursor-pointer place-items-center text-body md:hidden"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              className={`size-5 fill-none stroke-current stroke-2 ${snap !== "large" ? "" : "rotate-180"}`}
-            >
-              <path d="m5 7.5 5 5 5-5" />
-            </svg>
-          </button>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 max-md:hidden">
           <h1 className="text-2xl font-bold tracking-tight">
             Your route · {formatNights(assignedNights(trip.stops))}
           </h1>
           <NightsBadge status={nightsStatus(trip)} />
         </div>
         {today && isPastTrip(trip, today) && (
-          <p className="mt-2 rounded bg-amber-100 px-2 py-1 text-sm text-amber-950">
+          <p className="mt-2 rounded bg-amber-100 max-md:mt-0 max-md:mb-2 px-2 py-1 text-sm text-amber-950">
             These dates are in the past
           </p>
         )}
@@ -171,7 +162,20 @@ export function ItineraryPanel({
           canUndo={undoStops !== null}
           onSuggest={onSuggestOrder}
           onUndo={() => undoStops && onEditStops(() => undoStops)}
-        />
+        >
+          {snap === "half" && (
+            <button
+              type="button"
+              onClick={sheet.showFull}
+              className="ml-auto flex h-11 cursor-pointer items-center gap-1 rounded-lg bg-brand-soft px-3 text-sm font-semibold text-brand md:hidden"
+            >
+              Show full list
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
+                <path d="m5 12.5 5-5 5 5" />
+              </svg>
+            </button>
+          )}
+        </SuggestOrder>
         <SortableList
           id="route"
           items={trip.stops.map((stop, index) => ({
@@ -250,16 +254,16 @@ export function ItineraryPanel({
       </div>
 
       <footer
-        className={`shrink-0 border-t border-line bg-white px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
+        className={`shrink-0 border-t max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 border-line bg-white px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
       >
         <Link
           href={hotelsPath(trip, 1, kept)}
           prefetch={false}
-          className="flex h-11 w-full items-center justify-center rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark"
+          className="flex h-11 items-center justify-center rounded-lg bg-brand font-semibold text-white hover:bg-brand-dark max-md:flex-1 max-md:whitespace-nowrap"
         >
           See hotels for each stop
         </Link>
-        {save && <SaveTrip key={save.saved?.id} trip={serializeTrip(trip)} {...save} />}
+        {save && <SaveTrip key={save.saved?.id} trip={serializeTrip(trip)} {...save} inBar />}
       </footer>
     </section>
   );

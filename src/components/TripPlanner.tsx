@@ -169,8 +169,8 @@ export function TripPlanner({
             <RouteMap
               stops={places}
               mapHeight={mapHeight}
-              // Names collide in the small strip of map above an open sheet.
-              showNames={mapHeight === 0 || snap === "large"}
+              // Names collide in the small piece of map above an open sheet.
+              showNames={mapHeight === 0 || snap === "collapsed"}
               suggestions={suggestions}
               dayTrips={dayTrips}
               onAdd={handleAdd}

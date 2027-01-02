@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { suggestOrder } from "@/lib/trip-logic";
 import type { Place, TripStop } from "@/lib/types";
 
@@ -8,14 +9,17 @@ export function SuggestOrder({
   canUndo,
   onSuggest,
   onUndo,
+  children,
 }: {
   stops: TripStop[];
   places: Place[];
   canUndo: boolean;
   onSuggest: (suggested: TripStop[]) => void;
   onUndo: () => void;
+  /** At the end of the same row, which is there for it alone with two stops. */
+  children?: ReactNode;
 }) {
-  if (stops.length < 3) return null;
+  if (stops.length < 3) return children ? <div className="mb-2 flex justify-end md:hidden">{children}</div> : null;
 
   const placeById = new Map(places.map((p) => [p.id, p]));
   const suggested = suggestOrder(stops, (id) => placeById.get(id)!);
@@ -25,7 +29,7 @@ export function SuggestOrder({
 
   return (
     <div className="mb-3 border-b border-line pb-3">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:gap-3">
         <button
           type="button"
           disabled={alreadyOrdered}
@@ -44,6 +48,7 @@ export function SuggestOrder({
             Undo
           </button>
         )}
+        {children}
       </div>
       <p id="suggest-order-note" className="mt-1 text-sm text-body">
         {alreadyOrdered

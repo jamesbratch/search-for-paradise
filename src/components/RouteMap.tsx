@@ -37,6 +37,11 @@ const NAME_ROOM = 28;
 /** The map's credit, on one line. */
 const CREDIT_LINE = 24;
 
+/** A map lower than this is a strip. */
+const STRIP = 180;
+/** Kept free of pins at its right, for the button. */
+const STRIP_BUTTON = 60;
+
 const position = ({ lng, lat }: Place): [number, number] => [lng, lat];
 
 const NONE: Place[] = [];
@@ -85,8 +90,12 @@ export default function RouteMap({
   const iconsRef = useRef<Marker[]>([]);
   /** The stop whose pin was tapped last: its name shows whatever is under it. */
   const tappedRef = useRef<string | null>(null);
+  /** In a strip, where the pins' middles stay until the reader moves the map: clear of the credit and the button. */
+  const boundsRef = useRef<Box | undefined>(undefined);
   const { isOpen, open, close } = fullScreen;
   const withNames = showNames || isOpen;
+  /** Above a full list there is only room for the pins. */
+  const isStrip = mapHeight > 0 && mapHeight < STRIP && !isOpen;
   const withNamesRef = useRef(withNames);
 
   /** The map's credit line. It is empty, with no height, until the map's data has come. */
@@ -98,7 +107,7 @@ export default function RouteMap({
     if (!map) return;
     const pins = pinsRef.current;
     const places = pins.map(({ place }) => map.project(position(place)));
-    const spots = spread(places, PIN_GAP);
+    const spots = spread(places, PIN_GAP, boundsRef.current);
     const fits = namesThatFit(spots, pins.map(({ place }) => place.name), PIN_RADIUS);
     pins.forEach(({ place, marker, tether }, i) => {
       const aside = { x: spots[i].x - places[i].x, y: spots[i].y - places[i].y };
@@ -137,6 +146,9 @@ export default function RouteMap({
     mapRef.current = map;
 
     for (const change of ["zoom", "rotate", "pitch"] as const) map.on(change, layOut);
+    map.on("movestart", (event) => {
+      if (event.originalEvent) boundsRef.current = undefined;
+    });
     map.on("click", () => {
       tappedRef.current = null;
       layOut();
@@ -226,6 +238,7 @@ export default function RouteMap({
     const wrapper = wrapperRef.current;
     if (!map || !wrapper) return;
     withNamesRef.current = withNames;
+    boundsRef.current = undefined;
     const points: [number, number][] = JSON.parse(stopPositions);
 
     if (mapHeight === 0 && !isOpen) {
@@ -251,12 +264,21 @@ export default function RouteMap({
     });
     const credit = creditHeight();
     const side = withNames ? 24 : 6;
+    const inset = { left: side, right: isStrip ? STRIP_BUTTON : side, top: 6, bottom: credit + 4 + names };
+    if (isStrip) {
+      boundsRef.current = {
+        left: inset.left + PIN_RADIUS,
+        top: inset.top + PIN_RADIUS,
+        right: width - inset.right - PIN_RADIUS,
+        bottom: height - inset.bottom - PIN_RADIUS,
+      };
+    }
     const { center, zoom } = fitStops(
       points.map(([lng, lat]) => ({ lng, lat })),
       {
         width,
         height,
-        inset: { left: side, right: side, top: 6, bottom: credit + 4 + names },
+        inset,
         obstacles,
         radius: PIN_RADIUS,
         gap: PIN_GAP,
@@ -265,7 +287,7 @@ export default function RouteMap({
     );
     map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
     layOut();
-  }, [stopPositions, mapHeight, withNames, isOpen, layOut]);
+  }, [stopPositions, mapHeight, withNames, isOpen, isStrip, layOut]);
 
   // The keyboard goes with the button that was pressed: to "Close", and back.
   const wasOpen = useRef(false);
@@ -289,9 +311,9 @@ export default function RouteMap({
         <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-none stroke-current stroke-2">
           <path d={isOpen ? "m4 4 12 12M16 4 4 16" : "M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6"} />
         </svg>
-        {isOpen ? "Close" : "Expand map"}
+        <span className={isStrip ? "sr-only" : ""}>{isOpen ? "Close" : "Expand map"}</span>
       </button>
-      {stops.length > 1 && (
+      {stops.length > 1 && !isStrip && (
         <p
           ref={labelRef}
           className="pointer-events-none absolute bottom-7 left-2 z-10 rounded px-2 py-1 text-xs font-medium shadow-sm"

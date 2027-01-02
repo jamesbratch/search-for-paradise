@@ -26,6 +26,10 @@ const toDate = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
 export const formatDates = (start: string, end: string) =>
   `${dayMonth.format(toDate(start))} – ${dayMonth.format(toDate(end))}`;
 
+/** "2–30 Jan", or "28 Jan – 24 Feb": for one line on a phone. */
+export const formatDatesShort = (start: string, end: string) =>
+  start.slice(0, 7) === end.slice(0, 7) ? `${toDate(start).getUTCDate()}–${dayMonth.format(toDate(end))}` : formatDates(start, end);
+
 /** "3 Nov – 24 Nov 2026" */
 export const formatDatesWithYear = (start: string, end: string) =>
   `${dayMonth.format(toDate(start))} – ${dayMonthYear.format(toDate(end))}`;

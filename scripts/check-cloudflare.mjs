@@ -8,7 +8,7 @@
 // check: their secrets are missing.
 // --mobile checks the maps in Chrome at 390 px (scripts/mobile-checks.mjs); with
 // --shots=<folder> it also saves screenshots there, on the real map; --only=<words> runs the checks named so.
-// --serve keeps the Worker running with the same mocks, to try it in a browser.
+// --serve keeps the Worker running with the same mocks, to try it in a browser; with --accounts, accounts too.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -172,9 +172,10 @@ async function startAccounts(bindings = {}) {
   return { runtime, url, db: await makeTables(runtime) };
 }
 
-let mf = start(process.argv.includes("--serve") ? { port: 8790 } : {});
+const serving = process.argv.includes("--serve");
+let mf = start(serving ? { port: 8790, ...(process.argv.includes("--accounts") && ACCOUNTS) } : {});
 let base = await mf.ready;
-if (!process.argv.includes("--accounts")) await makeTables(mf); // the cron run cleans them
+if (serving || !process.argv.includes("--accounts")) await makeTables(mf); // the cron run cleans them
 let visitor = 0;
 const basic = (password, user = "anyone") => `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
 /** Each call is a new visitor unless given an address, so limits don't get in the way. */
@@ -513,7 +514,8 @@ async function accountsFlow() {
   assert.match(shared, /name="robots" content="noindex, nofollow"/);
 
   // Its owner changes it; anyone else signed in can only copy it.
-  const text = async (url, asCookie) => (await get(url, { headers: { cookie: asCookie } })).text();
+  // Without the tags: on phones a button may show only some of its words.
+  const text = async (url, asCookie) => (await (await get(url, { headers: { cookie: asCookie } })).text()).replace(/<[^>]*>/g, "");
   const other = cookiesOf(await press(await newLink()));
   assert.match(await text(`/trip?${TRIP}&saved=${id}`, cookie), /Save changes/);
   assert.match(await text(`/trip?${TRIP}&saved=${id}`, other), /Save trip/);
@@ -753,7 +755,7 @@ async function measureStart() {
   console.log(`\nFirst GET /trip after a start: ${times.map((t) => t.toFixed(0)).join(", ")} ms`);
 }
 
-if (process.argv.includes("--serve")) {
+if (serving) {
   const bucket = await mf.getR2Bucket("HOTELS");
   for (const file of await readdir(".cloudflare/hotels/places")) {
     await bucket.put(`places/${file}`, await readFile(`.cloudflare/hotels/places/${file}`));
