@@ -111,7 +111,7 @@ describe("the trip page's affiliate sentence", () => {
         onEditStops={noop}
         undoStops={null}
         onSuggestOrder={noop}
-        onCoveredHeightChange={noop}
+        onMapHeightChange={noop}
       />,
     );
   };
@@ -254,7 +254,7 @@ describe("dragging stops into a new order", () => {
         onEditStops={noop}
         undoStops={null}
         onSuggestOrder={noop}
-        onCoveredHeightChange={noop}
+        onMapHeightChange={noop}
       />,
     );
     for (const name of ["Lombok", "Ubud", "Gili Trawangan"]) {

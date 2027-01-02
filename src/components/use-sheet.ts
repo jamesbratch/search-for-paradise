@@ -10,17 +10,17 @@ const SETTLE_MS = 200;
 const REPORT_MS = 80;
 
 /**
- * The route panel on phones: dragged by its handle to one of three heights. Reports how
- * much of the map it covers, 0 on wider screens, where it stands beside the map.
+ * The route panel on phones: dragged by its handle to one of three heights. Reports the
+ * height left for the map above it, 0 on wider screens, where it stands beside the map.
  */
 export function useSheet({
   snap,
   onSnap,
-  onCoveredHeightChange,
+  onMapHeightChange,
 }: {
   snap: Snap;
   onSnap: (snap: Snap) => void;
-  onCoveredHeightChange: (height: number) => void;
+  onMapHeightChange: (height: number) => void;
 }) {
   const panel = useRef<HTMLElement>(null);
   /** What still shows at "large", with the handle. */
@@ -33,8 +33,9 @@ export function useSheet({
 
   const report = useCallback(() => {
     if (!panel.current || drag.current) return;
-    onCoveredHeightChange(window.matchMedia("(min-width: 768px)").matches ? 0 : panel.current.offsetHeight);
-  }, [onCoveredHeightChange]);
+    const beside = window.matchMedia("(min-width: 768px)").matches;
+    onMapHeightChange(beside ? 0 : panel.current.parentElement!.offsetHeight - panel.current.offsetHeight);
+  }, [onMapHeightChange]);
 
   useEffect(() => {
     if (!panel.current) return;
@@ -47,6 +48,8 @@ export function useSheet({
       first = false;
     });
     observer.observe(panel.current);
+    // Safari's toolbar coming or going, and turning the phone, change the map's height only.
+    observer.observe(panel.current.parentElement!);
     return () => {
       clearTimeout(timer);
       observer.disconnect();

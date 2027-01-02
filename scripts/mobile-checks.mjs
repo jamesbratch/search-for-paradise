@@ -199,6 +199,59 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         }
       }
     }],
+    ["every map on phones: nothing of the panel's on it, and every part of the panel solid, at 375 and 390 px", async () => {
+      // iOS Safari draws a live map over what lies on it, so the two must never share any room.
+      const read = (panel, map) => `(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const map = box(document.querySelector('${map}'));
+        const on = (r) => r.width > 1 && r.height > 1 && r.left < map.right - 0.5 && r.right > map.left + 0.5 && r.top < map.bottom - 0.5 && r.bottom > map.top + 0.5;
+        const parts = [...document.querySelectorAll('${panel}')];
+        const text = [];
+        for (const part of parts) {
+          const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+          while (walk.nextNode()) {
+            if (!walk.currentNode.data.trim()) continue;
+            const range = document.createRange(); range.selectNodeContents(walk.currentNode);
+            // Rows further down the list are cut off by it.
+            if ([...range.getClientRects()].some((r) => on(r) && r.bottom > box(part).top)) text.push(walk.currentNode.data);
+          }
+        }
+        return { map: map.height, parts: parts.length, on: parts.filter((e) => on(box(e))).length, text,
+          clear: parts.filter((e) => box(e).height && !/^rgb\\(/.test(getComputedStyle(e).backgroundColor)).map((e) => e.tagName) };
+      })()`;
+      const PANEL = '[aria-label="Itinerary"], [aria-label="Itinerary"] > header, [aria-label="Itinerary"] > div, [aria-label="Itinerary"] > footer';
+      for (const width of [375, 390]) {
+        const page = await open({ width });
+        const assertApart = async (what, panel, map, solid = true) => {
+          const seen = await page.run(read(panel, map));
+          assert.ok(seen.map >= 100 && seen.parts >= 2, `${what} at ${width}: ${JSON.stringify(seen)}`);
+          assert.deepEqual([seen.on, seen.text], [0, []], `${what} at ${width}: on the map`);
+          if (solid) assert.deepEqual(seen.clear, [], `${what} at ${width}: no background`);
+        };
+        const ready = `document.querySelectorAll('.route-map button[aria-label^="Stop "]').length === 6`;
+        await page.goto(TRIP);
+        await page.until(ready);
+        await assertApart("trip", PANEL, ".route-map");
+        // As most come to it, which is when it went wrong.
+        await page.goto(`/?${urlOf(CLOSE)}`);
+        await page.until(`document.querySelector("main form button[type=submit]:enabled") !== null`);
+        await wait(300);
+        await page.run(`document.querySelector("main form button[type=submit]").click()`);
+        await page.until(`location.pathname === "/trip" && ${ready}`);
+        await assertApart("trip after Build my route", PANEL, ".route-map");
+        // Safari's toolbar going away, and a shorter screen.
+        for (const height of [940, 664, 844]) {
+          await page.setSize(width, height);
+          await wait(400);
+          await assertApart(`trip, ${height} px high`, PANEL, ".route-map");
+          assertPins(await page.map(), 6, ["panel", "label", "expand", "credit"]);
+        }
+        await page.goto(`/trip/hotels?${urlOf(["area-ubud"])}&stop=1`);
+        await page.until(`document.querySelector("[data-hotel-id]") !== null`);
+        await assertApart("hotels", "main > header, main > div:not(.isolate), [data-price-note]", "main > .isolate", false);
+        assert.deepEqual(page.errors, []);
+      }
+    }],
     ["trip map: every pin clear of the others, the panel, the label and the header, at all three sizes", async () => {
       const page = await open();
       await page.goto(TRIP);

@@ -5,7 +5,7 @@ import {
   type Map as MapLibreMap,
   Marker,
 } from "maplibre-gl";
-import { type CSSProperties, useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { createMap } from "@/lib/create-map";
 import { distanceKm } from "@/lib/geo";
 import { isLocalTrip, legGuide, type PlaceTransport } from "@/lib/legs";
@@ -44,7 +44,7 @@ const NO_DAY_TRIPS: DayTrip[] = [];
 
 export default function RouteMap({
   stops,
-  coveredHeight,
+  mapHeight,
   showNames,
   suggestions = NONE,
   dayTrips = NO_DAY_TRIPS,
@@ -55,8 +55,8 @@ export default function RouteMap({
 }: {
   /** The trip's places, in order. */
   stops: Place[];
-  /** Pixels at the bottom of the map hidden behind the mobile sheet. */
-  coveredHeight: number;
+  /** The map's height on phones, which it is fitted to again when that changes; 0 beside the panel. */
+  mapHeight: number;
   showNames: boolean;
   /** Places to offer as "+" pins, the nearest first. */
   suggestions?: Place[];
@@ -228,7 +228,7 @@ export default function RouteMap({
     withNamesRef.current = withNames;
     const points: [number, number][] = JSON.parse(stopPositions);
 
-    if (coveredHeight === 0 && !isOpen) {
+    if (mapHeight === 0 && !isOpen) {
       const bounds = new LngLatBounds();
       for (const lngLat of points) bounds.extend(lngLat);
       map.fitBounds(bounds, {
@@ -240,7 +240,7 @@ export default function RouteMap({
       return layOut();
     }
 
-    // Going to full screen or back has just changed its size.
+    // Its size has just changed.
     map.resize();
     const { left, top, width, height } = wrapper.getBoundingClientRect();
     const names = withNames ? NAME_ROOM : 0;
@@ -256,7 +256,7 @@ export default function RouteMap({
       {
         width,
         height,
-        inset: { left: side, right: side, top: 6, bottom: (isOpen ? 0 : coveredHeight) + credit + 4 + names },
+        inset: { left: side, right: side, top: 6, bottom: credit + 4 + names },
         obstacles,
         radius: PIN_RADIUS,
         gap: PIN_GAP,
@@ -265,7 +265,7 @@ export default function RouteMap({
     );
     map.jumpTo({ center, zoom, bearing: 0, pitch: 0 });
     layOut();
-  }, [stopPositions, coveredHeight, withNames, isOpen, layOut]);
+  }, [stopPositions, mapHeight, withNames, isOpen, layOut]);
 
   // The keyboard goes with the button that was pressed: to "Close", and back.
   const wasOpen = useRef(false);
@@ -277,7 +277,6 @@ export default function RouteMap({
   return (
     <div
       ref={wrapperRef}
-      style={{ "--covered-height": `${isOpen ? 0 : coveredHeight}px` } as CSSProperties}
       className="route-map h-full w-full"
     >
       <div ref={containerRef} className="h-full w-full" />
@@ -295,7 +294,7 @@ export default function RouteMap({
       {stops.length > 1 && (
         <p
           ref={labelRef}
-          className="pointer-events-none absolute bottom-[calc(var(--covered-height)+1.75rem)] left-2 z-10 rounded px-2 py-1 text-xs font-medium shadow-sm"
+          className="pointer-events-none absolute bottom-7 left-2 z-10 rounded px-2 py-1 text-xs font-medium shadow-sm"
           style={{ background: TROPICAL.pinLabelBg, color: TROPICAL.pinLabelText }}
         >
           Route order, not a travel path

@@ -59,7 +59,7 @@ describe("reordering stops with the keyboard", () => {
         }}
         undoStops={null}
         onSuggestOrder={noop}
-        onCoveredHeightChange={noop}
+        onMapHeightChange={noop}
       />,
     );
   }

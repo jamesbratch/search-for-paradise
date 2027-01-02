@@ -36,7 +36,7 @@ import { SuggestOrder } from "./SuggestOrder";
 import type { EditStops } from "./TripPlanner";
 import { useSheet } from "./use-sheet";
 
-/** Bottom sheet over the map below 768px, 400px side panel from 768px up. */
+/** Under the map below 768px, 400px side panel from 768px up. */
 export function ItineraryPanel({
   trip,
   places,
@@ -54,7 +54,7 @@ export function ItineraryPanel({
   onRemoveDayTrip,
   undoStops,
   onSuggestOrder,
-  onCoveredHeightChange,
+  onMapHeightChange,
 }: {
   /** Day trips from the stops, each shown on its stop's card. */
   dayTrips?: DayTrip[];
@@ -82,9 +82,9 @@ export function ItineraryPanel({
   /** The stops before "Suggest order", while that can still be undone. */
   undoStops: TripStop[] | null;
   onSuggestOrder: (suggested: TripStop[]) => void;
-  onCoveredHeightChange: (height: number) => void;
+  onMapHeightChange: (height: number) => void;
 }) {
-  const { panel, header, ...sheet } = useSheet({ snap, onSnap, onCoveredHeightChange });
+  const { panel, header, ...sheet } = useSheet({ snap, onSnap, onMapHeightChange });
 
   const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
@@ -102,7 +102,7 @@ export function ItineraryPanel({
       aria-label="Itinerary"
       inert={inert}
       style={{ "--sheet": sheet.height } as CSSProperties}
-      className="absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl bg-white shadow-[0_-4px_16px_rgb(0_0_0/0.15)] md:static md:h-full md:w-[400px] md:shrink-0 md:rounded-none md:border-r md:border-line md:shadow-none max-md:h-(--sheet) max-md:overflow-clip"
+      className="relative flex shrink-0 flex-col border-line bg-white max-md:h-(--sheet) max-md:overflow-clip max-md:border-t md:h-full md:w-[400px] md:border-r"
     >
       {/* Its 44px reach down over the dates, which aren't for tapping. */}
       <button
@@ -113,7 +113,7 @@ export function ItineraryPanel({
       >
         <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted" />
       </button>
-      <header ref={header} className="shrink-0 border-b border-line px-4 pb-3 max-md:pb-2">
+      <header ref={header} className="shrink-0 border-b border-line bg-white px-4 pb-3 max-md:pb-2">
         {/* On phones it is above the map (TripPlanner). */}
         <div className="pt-1 max-md:hidden">
           <SiteHeader small />
@@ -159,7 +159,7 @@ export function ItineraryPanel({
       </header>
 
       <div
-        className={`min-h-0 flex-1 flex flex-col overflow-y-auto overscroll-contain px-4 pt-3 ${body}`}
+        className={`min-h-0 flex-1 flex flex-col overflow-y-auto bg-white overscroll-contain px-4 pt-3 ${body}`}
       >
         <SuggestOrder
           stops={trip.stops}
@@ -246,7 +246,7 @@ export function ItineraryPanel({
       </div>
 
       <footer
-        className={`shrink-0 border-t border-line px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
+        className={`shrink-0 border-t border-line bg-white px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${body}`}
       >
         <Link
           href={hotelsPath(trip, 1, kept)}

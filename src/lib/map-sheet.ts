@@ -1,11 +1,11 @@
-// The route panel over the map on phones: how far up it comes.
+// The route panel under the map on phones: how far up it comes.
 
 /** Named by the map that is left: the panel is tallest at "small". */
 export const SNAPS = ["small", "half", "large"] as const;
 export type Snap = (typeof SNAPS)[number];
 
-/** The panel's height; at "large" only its header shows. */
-export const SHEET_HEIGHT: Record<Snap, string> = { small: "70dvh", half: "50dvh", large: "auto" };
+/** The panel's height; at "large" only its header shows. svh: it stays as it is while Safari's toolbar comes and goes. */
+export const SHEET_HEIGHT: Record<Snap, string> = { small: "70svh", half: "50svh", large: "auto" };
 
 export const sheetHeights = (viewport: number, header: number): Record<Snap, number> => ({
   small: viewport * 0.7,
