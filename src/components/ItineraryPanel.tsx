@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useRef } from "react";
 import { formatDatesWithYear, formatNights } from "@/lib/format";
 import type { Snap } from "@/lib/map-sheet";
 import type { SaveState } from "@/lib/accounts/save-state";
@@ -35,6 +35,7 @@ import { StopCard } from "./StopCard";
 import { SuggestOrder } from "./SuggestOrder";
 import type { EditStops } from "./TripPlanner";
 import { useSheet } from "./use-sheet";
+import { useWholeLines } from "./use-whole-lines";
 
 /** Under the map below 768px, 400px side panel from 768px up. */
 export function ItineraryPanel({
@@ -85,6 +86,8 @@ export function ItineraryPanel({
   onMapHeightChange: (height: number) => void;
 }) {
   const { panel, header, ...sheet } = useSheet({ snap, onSnap, onMapHeightChange });
+  const list = useRef<HTMLDivElement>(null);
+  useWholeLines(list);
 
   const today = useToday();
   const dates = stopDates(trip.startDate, trip.stops);
@@ -109,11 +112,11 @@ export function ItineraryPanel({
         type="button"
         aria-label={snap === "large" ? "Resize map: drag, or tap for half" : "Resize map: drag, or tap for a large map"}
         {...sheet.handle}
-        className="relative z-10 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:inset-x-0 after:top-0 after:h-11"
+        className="relative z-20 mx-auto h-3 w-40 shrink-0 cursor-grab touch-none active:cursor-grabbing md:hidden after:absolute after:inset-x-0 after:top-0 after:h-11"
       >
         <span aria-hidden="true" className="mx-auto mt-2 block h-1 w-10 rounded-full bg-muted" />
       </button>
-      <header ref={header} className="shrink-0 border-b border-line bg-white px-4 pb-3 max-md:pb-2">
+      <header ref={header} className="relative z-10 shrink-0 border-b border-line bg-white px-4 pb-3 max-md:pb-2 max-md:shadow-[0_3px_6px_rgb(0_0_0/0.1)]">
         {/* On phones it is above the map (TripPlanner). */}
         <div className="pt-1 max-md:hidden">
           <SiteHeader small />
@@ -159,7 +162,8 @@ export function ItineraryPanel({
       </header>
 
       <div
-        className={`min-h-0 flex-1 flex flex-col overflow-y-auto bg-white overscroll-contain px-4 pt-3 ${body}`}
+        ref={list}
+        className={`min-h-0 flex-1 flex flex-col overflow-y-auto bg-white overscroll-contain px-4 pt-4 ${body}`}
       >
         <SuggestOrder
           stops={trip.stops}

@@ -252,6 +252,91 @@ export async function mobileChecks({ base, db, password, cookie, save, share, da
         assert.deepEqual(page.errors, []);
       }
     }],
+    ["trip panel: wherever the list stops, no line is cut by the heading above it, at 375 and 390 px", async () => {
+      const cut = `(() => {
+        const list = document.querySelector('[aria-label="Itinerary"] > div'); const edge = list.getBoundingClientRect().top;
+        const found = []; const walk = document.createTreeWalker(list, NodeFilter.SHOW_TEXT); const range = document.createRange();
+        while (walk.nextNode()) {
+          const at = walk.currentNode;
+          if (!at.data.trim() || !at.parentElement.checkVisibility() || at.parentElement.closest(".sr-only")) continue;
+          range.selectNodeContents(at);
+          if ([...range.getClientRects()].some((r) => r.width > 1 && r.top < edge - 0.5 && r.bottom > edge + 1)) found.push(at.data);
+        }
+        // Nor the last of a label's grey ground.
+        for (const label of list.querySelectorAll("span.rounded-full")) {
+          const r = label.getBoundingClientRect();
+          if (label.checkVisibility() && r.width > 1 && r.top < edge - 0.5 && r.bottom > edge + 1) found.push(label.textContent);
+        }
+        return { found, top: list.scrollTop };
+      })()`;
+      for (const width of [375, 390]) {
+        const page = await open({ width });
+        await page.goto(TRIP);
+        await page.until(`document.querySelectorAll("[data-stop]").length === 6`);
+        const look = await page.run(`(() => { const h = document.querySelector('[aria-label="Itinerary"] > header'); const s = getComputedStyle(h); const list = h.nextElementSibling; return { ground: s.backgroundColor, line: s.borderBottomWidth, shadow: s.boxShadow !== "none", z: s.zIndex, apart: list.getBoundingClientRect().top - h.getBoundingClientRect().bottom, first: list.firstElementChild.getBoundingClientRect().top - h.getBoundingClientRect().bottom }; })()`);
+        assert.deepEqual([look.ground, look.line, look.shadow, look.z, Math.round(look.apart)], ["rgb(255, 255, 255)", "1px", true, "10", 0]);
+        assert.ok(look.first >= 12, `the list starts ${look.first} px below the heading`);
+        let wasCut = 0;
+        for (let i = 0; i < 12; i++) {
+          const to = 50 + i * 37;
+          await page.run(`document.querySelector('[aria-label="Itinerary"] > div').scrollTop = ${to}`);
+          wasCut += (await page.run(cut)).found.length ? 1 : 0;
+          await wait(900);
+          const { found, top } = await page.run(cut);
+          assert.deepEqual(found, [], `stopped at ${to} px, ${width} px wide`);
+          assert.ok(Math.abs(top - to) <= 49, `moved from ${to} to ${top}`);
+        }
+        assert.ok(wasCut > 0, "nothing was cut to begin with: the check checks nothing");
+        // Nor with a finger.
+        const { left, top } = await page.run(`document.querySelector('[aria-label="Itinerary"] > div').getBoundingClientRect().toJSON()`);
+        await page.drag({ x: left + 200, y: top + 190 }, { x: left + 200, y: top + 87 }, 500);
+        await wait(1_500);
+        assert.deepEqual((await page.run(cut)).found, []);
+        await page.shot(`trip-list-${width}`);
+        assert.deepEqual(page.errors, []);
+      }
+    }],
+    ["search results: names and descriptions large, dark and whole, on a solid ground, at 375 and 390 px", async () => {
+      for (const width of [375, 390]) {
+        const page = await open({ width });
+        await page.goto("/");
+        await page.until(`Object.keys(document.querySelector("[role=combobox]") ?? {}).some((k) => k.startsWith("__reactProps"))`);
+        for (const query of ["cebu", "islands", "bali", "philippines", "mactan", "phong nha", "somewhere quiet with beaches and good food"]) {
+          await page.run(`document.querySelector("[role=combobox]").select()`);
+          await page.call("Input.insertText", { text: query });
+          await page.until(`document.querySelector("[role=combobox]").value === ${JSON.stringify(query)} && document.querySelectorAll("[role=option]").length > 0`);
+          await wait(400);
+          const seen = await page.run(`(() => {
+            const list = document.querySelector("[role=listbox]"); const ground = getComputedStyle(list).backgroundColor; const edge = list.getBoundingClientRect();
+            const small = [], pale = [], cut = [], tight = [];
+            for (const row of list.children) {
+              const box = row.getBoundingClientRect(); const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+              if (parseFloat(getComputedStyle(row).paddingTop) < 8) tight.push(row.textContent);
+              while (walk.nextNode()) {
+                const e = walk.currentNode.parentElement; const s = getComputedStyle(e); const text = walk.currentNode.data;
+                // The arrow is a sign, not words.
+                if (!text.trim() || text === "›") continue;
+                const range = document.createRange(); range.selectNodeContents(walk.currentNode);
+                if (parseFloat(s.fontSize) < 14) small.push(text);
+                if (parseFloat(s.lineHeight) < 1.3 * parseFloat(s.fontSize)) tight.push(text);
+                const [r, g, b] = s.color.match(/[\\d.]+/g).map(Number);
+                // #4A4A4A or darker, by brightness: the advice line is dark red, the coverage label deep blue.
+                const own = e.closest(".rounded-full");
+                if (!own && 0.2126 * r + 0.7152 * g + 0.0722 * b > 74) pale.push(text + " " + s.color);
+                if (s.textOverflow === "ellipsis" || s.wordBreak === "break-all" || [...range.getClientRects()].some((t) => t.right > box.right - 8 || t.left < box.left + 8 || t.bottom > box.bottom || t.top < box.top)) cut.push(text);
+              }
+            }
+            return { ground, inside: edge.left >= 0 && edge.right <= ${width}, small, pale, cut, tight };
+          })()`);
+          assert.deepEqual(seen, { ground: "rgb(255, 255, 255)", inside: true, small: [], pale: [], cut: [], tight: [] }, `"${query}" at ${width}`);
+          if (query === "cebu" || query === "islands") await page.shot(`search-${query}-${width}`);
+        }
+        // The results stay under the pinned button.
+        const over = await page.run(`(() => { const b = document.querySelector("main form button[type=submit]").getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.textContent; })()`);
+        assert.equal(over, "Build my route");
+        assert.deepEqual(page.errors, []);
+      }
+    }],
     ["trip map: every pin clear of the others, the panel, the label and the header, at all three sizes", async () => {
       const page = await open();
       await page.goto(TRIP);

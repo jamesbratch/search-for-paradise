@@ -197,7 +197,7 @@ export function PlaceSearch({
         id={`${id}-list`}
         role="listbox"
         aria-label="Places"
-        className="mt-1 divide-y divide-line rounded-lg border border-line empty:hidden"
+        className="mt-1 divide-y divide-line overflow-clip rounded-lg border border-muted bg-white shadow-md empty:hidden"
       >
         {options.map((option, index) => {
           const common = {
@@ -207,7 +207,7 @@ export function PlaceSearch({
               event.preventDefault(),
             onClick: () => choose(option),
             className:
-              "flex min-h-14 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-section aria-disabled:cursor-default aria-disabled:text-muted aria-selected:bg-accent-soft",
+              "flex min-h-16 cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-section aria-disabled:cursor-default aria-selected:bg-accent-soft",
           } as const;
           if (option.type === "ideas") {
             return (
@@ -216,7 +216,7 @@ export function PlaceSearch({
                   <span className="block font-semibold text-heading break-words">
                     <span aria-hidden="true">✨ </span>Get ideas: “{option.text}”
                   </span>
-                  <span className="block text-sm text-body">
+                  <span className="mt-0.5 block text-[15px] leading-snug text-body">
                     Your words go to Cloudflare’s AI. Leave out personal details.
                   </span>
                 </span>
@@ -231,7 +231,7 @@ export function PlaceSearch({
                   <span className="block font-semibold text-heading">
                     Get suggestions for {country.name}
                   </span>
-                  <span className="block text-sm text-body">
+                  <span className="mt-0.5 block text-[15px] leading-snug text-body">
                     Routes for your dates and interests
                   </span>
                 </span>
@@ -251,7 +251,7 @@ export function PlaceSearch({
                     {trip.name}
                     {added && <span className="font-normal"> (added)</span>}
                   </span>
-                  <span className="block text-sm text-body">
+                  <span className="mt-0.5 block text-[15px] leading-snug text-body">
                     {base.country} · {dayTripFrom(base.name)}
                   </span>
                 </span>
@@ -269,14 +269,14 @@ export function PlaceSearch({
                   {place.name}
                   {added && <span className="font-normal"> (added)</span>}
                 </span>
-                <span className="block text-sm text-body">
+                <span className="mt-0.5 block text-[15px] leading-snug text-body">
                   {picker
                     ? `${place.country} · ${picker.kind}: choose where to stay`
                     : placeSubtitle(place)}
                 </span>
                 {/* The link to GOV.UK is on the place once it is added: a result is one button. */}
                 {place.advice && (
-                  <span className="block text-sm font-medium text-red-800">
+                  <span className="mt-0.5 block text-[15px] leading-snug font-medium text-red-800">
                     <span aria-hidden="true">⚠ </span>
                     {adviceText(place.advice)}
                   </span>
